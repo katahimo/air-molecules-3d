@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>分子モデル教材</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #f4f2ec;
+        font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+        color: #222;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 28px 20px 40px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 6px;
+      }
+      rt {
+        font-size: 10px;
+      }
+      #lead {
+        margin: 0 0 20px;
+        line-height: 1.7;
+        color: #444;
+        font-size: 14px;
+      }
+      #textMode {
+        display: flex;
+        flex-shrink: 0;
+        border: 1px solid #888;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      #textMode button {
+        padding: 4px 12px;
+        font-size: 13px;
+        border: none;
+        background: #fff;
+        color: #333;
+        cursor: pointer;
+      }
+      #textMode button.active {
+        background: #333;
+        color: #fff;
+      }
+      #pages {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 16px 18px;
+        color: inherit;
+        text-decoration: none;
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+      .card:hover,
+      .card:focus-visible {
+        border-color: #333;
+        box-shadow: 0 4px 14px #0002;
+        outline: none;
+      }
+      .atoms {
+        display: flex;
+        gap: 3px;
+        margin-bottom: 10px;
+        height: 18px;
+        align-items: center;
+      }
+      .atoms i {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1px solid #0003;
+      }
+      .atoms i.gap {
+        width: 8px;
+        border: none;
+      }
+      .card h2 {
+        font-size: 17px;
+        margin: 0 0 6px;
+      }
+      .card p {
+        margin: 0 0 10px;
+        font-size: 13.5px;
+        line-height: 1.7;
+        color: #444;
+        flex: 1;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tags span {
+        font-size: 12px;
+        padding: 1px 8px;
+        border-radius: 10px;
+        background: #eeece6;
+        color: #555;
+      }
+      footer {
+        margin-top: 28px;
+        font-size: 12.5px;
+        color: #666;
+        line-height: 1.7;
+      }
+      footer a {
+        color: #2050d8;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 data-t="title"></h1>
+        <div id="textMode">
+          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+        </div>
+      </header>
+      <p id="lead" data-t="lead"></p>
+      <div id="pages"></div>
+      <footer data-t="footer"></footer>
+    </main>
+
+    <script>
+      // atom colours used by the models (CPK)
+      const O = '#d42020';
+      const N = '#2050d8';
+      const H = '#f4f4f4';
+      const GAP = null;
+
+      // teaching pages, in the suggested order; add an entry here when a new page is added
+      const PAGES = [
+        {
+          href: 'air_quiz.html',
+          atoms: [O, O, GAP, N, N],
+          detail: {
+            title: '予想問題：空気の分子の数',
+            text: '1 辺 10 nm の箱に入っている空気の分子の数を予想する問題。窒素と酸素の数の比も扱う。解答後、3D モデルで確認できる。',
+            tags: ['空気', '予想・クイズ'],
+          },
+          easy: {
+            title: 'よそう もんだい：空気の つぶは いくつ？',
+            text: '小さな 箱の 中に、空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）が いくつ 入っているか よそうしよう。答えは 動く もけいで たしかめられるよ。',
+            tags: ['空気', 'クイズ'],
+          },
+        },
+        {
+          href: 'air_molecules.html',
+          atoms: [N, N, GAP, O, O, GAP, H, O, H],
+          detail: {
+            title: '空気分子モデル 3D',
+            text: '窒素 22・酸素 5・水 1 分子を長さ 1 億倍で表示する空間充填モデル。温度・再生速度・分子の大きさを変えられる。速さの分布をマクスウェル・ボルツマン分布と比較する。',
+            tags: ['空気', '気体分子運動論', 'マクスウェル分布'],
+          },
+          easy: {
+            title: '空気の つぶの 動き',
+            text: '空気の つぶを 1億倍に 大きくして、飛び回る ようすを 見よう。温度を 変えると つぶの 速さが 変わるよ。',
+            tags: ['空気', '温度と 速さ'],
+          },
+        },
+        {
+          href: 'water_states.html',
+          atoms: [H, O, H, GAP, H, O, H],
+          detail: {
+            title: '氷・水・水蒸気の分子モデル 3D',
+            text: '氷 Ih（−10 ℃）、液体の水（25 ℃）、水蒸気（100 ℃・1 気圧）の分子の配置と運動を並べて比較する。水素結合による氷の結晶構造、液体の拡散、気体の体積を扱う。',
+            tags: ['水', '状態変化', '水素結合'],
+          },
+          easy: {
+            title: '氷・水・水蒸気の つぶ',
+            text: '氷も 水も 水蒸気も、同じ 水の つぶで できているよ。つぶの ならび方や 動き方の ちがいを くらべよう。',
+            tags: ['水', 'すがたの 変化'],
+          },
+        },
+      ];
+
+      const TEXTS = {
+        detail: {
+          title: '分子モデル教材',
+          lead:
+            '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。各ページは「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の 2 種類の説明に切り替えられる。',
+          footer:
+            '動作環境：WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）。three.js と Rapier を CDN から読み込むため、インターネット接続が必要。<br />' +
+            'ソースコード：<a href="https://github.com/katahimo-dev/air-molecules-3d">GitHub</a>',
+        },
+        easy: {
+          title: '分子の もけい',
+          lead:
+            '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。',
+          footer:
+            'パソコンや タブレットの ブラウザーで 動きます。インターネットに つながっている 必要が あります。<br />' +
+            '<a href="https://github.com/katahimo-dev/air-molecules-3d">GitHub</a>',
+        },
+      };
+
+      // shared with the teaching pages, so the chosen text level carries over
+      const TEXT_MODE_KEY = 'airModelTextMode';
+      let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
+
+      function render() {
+        const t = TEXTS[textMode];
+        for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t[el.dataset.t];
+        document.title = textMode === 'easy' ? '分子の もけい' : '分子モデル教材';
+        for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
+        document.getElementById('pages').innerHTML = PAGES.map((p) => {
+          const c = p[textMode];
+          const atoms = p.atoms.map((col) => (col ? `<i style="background:${col}"></i>` : '<i class="gap"></i>')).join('');
+          return (
+            `<a class="card" href="${p.href}?mode=${textMode}">` +
+            `<div class="atoms">${atoms}</div>` +
+            `<h2>${c.title}</h2><p>${c.text}</p>` +
+            `<div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div></a>`
+          );
+        }).join('');
+      }
+
+      for (const b of document.querySelectorAll('#textMode button')) {
+        b.addEventListener('click', () => {
+          textMode = b.dataset.mode;
+          localStorage.setItem(TEXT_MODE_KEY, textMode);
+          render();
+        });
+      }
+      render();
+    </script>
+  </body>
+</html>
