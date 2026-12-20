@@ -1,0 +1,1446 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>空気分子モデル 3D（1 億倍スケール）</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #f4f2ec;
+        font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+        color: #222;
+      }
+      canvas {
+        display: block;
+      }
+      #side {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        width: 340px;
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+        background: #ffffffe6;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+      }
+      #panel {
+        padding: 12px 14px;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      #panel h1 {
+        font-size: 15px;
+        margin: 0;
+      }
+      #titleRow {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      #textMode {
+        display: flex;
+        flex-shrink: 0;
+        border: 1px solid #888;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      #textMode button {
+        padding: 2px 8px;
+        font-size: 12px;
+        border: none;
+        background: #fff;
+        color: #333;
+        cursor: pointer;
+      }
+      #textMode button.active {
+        background: #333;
+        color: #fff;
+      }
+      rt {
+        font-size: 9px;
+      }
+      #panel .note {
+        color: #555;
+        font-size: 12px;
+        margin: 0 0 8px;
+      }
+      .legend div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid #0003;
+      }
+      .ctrl {
+        margin-top: 8px;
+      }
+      .ctrl label {
+        display: flex;
+        justify-content: space-between;
+      }
+      .ctrl.check {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .ctrl input[type="range"] {
+        width: 100%;
+      }
+      .buttons {
+        margin-top: 10px;
+        display: flex;
+        gap: 6px;
+      }
+      .buttons button {
+        flex: 1;
+        padding: 5px 0;
+        font-size: 13px;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+      }
+      #dist {
+        padding: 10px 14px 10px;
+        border-top: 1px solid #ddd;
+        font-size: 12px;
+      }
+      #distHead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      #dist h2 {
+        font-size: 13px;
+        margin: 0;
+      }
+      #distMode {
+        font-size: 12px;
+      }
+      #distLegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        color: #333;
+        margin-bottom: 2px;
+      }
+      #distLegend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      #distLegend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+      }
+      #distLegend i.line {
+        width: 16px;
+        height: 0;
+        border-radius: 0;
+        border-top: 2px solid #222;
+      }
+      #distLegend i.dash {
+        width: 16px;
+        height: 0;
+        border-radius: 0;
+        border-top: 2px dashed #666;
+      }
+      #distCanvas {
+        display: block;
+        width: 312px;
+        height: 200px;
+      }
+      #distTip {
+        position: fixed;
+        display: none;
+        pointer-events: none;
+        padding: 5px 8px;
+        background: #fff;
+        border: 1px solid #999;
+        border-radius: 4px;
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      #distNote {
+        color: #555;
+        font-variant-numeric: tabular-nums;
+      }
+      .info {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 15px;
+        height: 15px;
+        margin-left: 4px;
+        border: 1px solid #888;
+        border-radius: 50%;
+        font: italic bold 10px Georgia, serif;
+        color: #555;
+        background: #fff;
+        cursor: help;
+        vertical-align: 1px;
+        user-select: none;
+      }
+      .info::before {
+        content: "i";
+      }
+      .info:hover,
+      .info:focus-visible,
+      .info.open {
+        background: #333;
+        border-color: #333;
+        color: #fff;
+        outline: none;
+      }
+      .legend {
+        position: relative;
+      }
+      .legend > .info {
+        position: absolute;
+        top: 1px;
+        right: 0;
+      }
+      #infoPop {
+        position: fixed;
+        display: none;
+        width: 400px;
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 10px 14px;
+        background: #fff;
+        border: 1px solid #999;
+        border-radius: 6px;
+        box-shadow: 0 4px 14px #0002;
+        font-size: 12.5px;
+        line-height: 1.6;
+        z-index: 10;
+      }
+      #infoPop h3 {
+        font-size: 13.5px;
+        margin: 0 0 4px;
+      }
+      #infoPop h4 {
+        font-size: 12.5px;
+        margin: 8px 0 2px;
+      }
+      #infoPop p {
+        margin: 0 0 4px;
+      }
+      #infoPop ul {
+        margin: 0 0 4px;
+        padding-left: 18px;
+      }
+      #infoPop table {
+        border-collapse: collapse;
+        margin: 2px 0 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      #infoPop th,
+      #infoPop td {
+        border: 1px solid #ddd;
+        padding: 1px 6px;
+        text-align: right;
+      }
+      #infoPop th {
+        background: #f2f2f2;
+        font-weight: 600;
+      }
+      #infoPop td.l,
+      #infoPop td:first-child,
+      #infoPop th:first-child {
+        text-align: left;
+      }
+      #infoPop .eq {
+        margin: 2px 0 4px 10px;
+        font-family: "Cambria Math", "Times New Roman", serif;
+        font-size: 14px;
+      }
+      #infoPop .src {
+        color: #666;
+        font-size: 11.5px;
+      }
+      #hint {
+        position: fixed;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        color: #555;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+          "@dimforge/rapier3d-compat": "https://unpkg.com/@dimforge/rapier3d-compat@0.14.0/rapier.es.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="side">
+    <div id="panel">
+      <div id="titleRow">
+        <h1 data-t="title"></h1>
+        <div id="textMode">
+          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+        </div>
+      </div>
+      <p class="note" data-t="note"></p>
+      <div class="legend">
+        <span class="info" data-info="molecule" tabindex="0"></span>
+        <div><span class="dot" style="background: #d42020"></span><span data-t="lgO2"></span></div>
+        <div><span class="dot" style="background: #2050d8"></span><span data-t="lgN2"></span></div>
+        <div>
+          <span class="dot" style="background: #d42020"></span><span class="dot" style="background: #f4f4f4"></span
+          ><span data-t="lgH2O"></span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <label
+          ><span><span data-t="tempLbl"></span><span class="info" data-info="temp" tabindex="0"></span></span
+          ><span id="tempVal"></span
+        ></label>
+        <input id="temp" type="range" min="50" max="1500" step="10" value="300" />
+      </div>
+      <div class="ctrl">
+        <label
+          ><span><span data-t="speedLbl"></span><span class="info" data-info="speed" tabindex="0"></span></span
+          ><span id="speedVal"></span
+        ></label>
+        <input id="speed" type="range" min="0" max="6" step="1" value="4" />
+      </div>
+      <div class="ctrl">
+        <label
+          ><span><span data-t="sizeLbl"></span><span class="info" data-info="size" tabindex="0"></span></span
+          ><span id="sizeVal"></span
+        ></label>
+        <input id="size" type="range" min="1" max="4" step="0.5" value="1" />
+      </div>
+      <div class="ctrl check">
+        <input id="thermostat" type="checkbox" checked /><label for="thermostat" data-t="thermoLbl"></label
+        ><span class="info" data-info="thermo" tabindex="0"></span>
+      </div>
+      <div class="buttons">
+        <button id="pause"></button>
+        <button id="reset" data-t="reset"></button>
+      </div>
+    </div>
+    <div id="dist">
+      <div id="distHead">
+        <h2><span data-t="distTitle"></span><span class="info" data-info="maxwell" tabindex="0"></span></h2>
+        <select id="distMode">
+          <option value="0" data-t="mode0"></option>
+          <option value="2" data-t="mode2"></option>
+          <option value="5" data-t="mode5"></option>
+          <option value="10" selected data-t="mode10"></option>
+        </select>
+      </div>
+      <div id="distLegend">
+        <span><i style="background: #2050d8"></i><span data-t="sN2"></span></span>
+        <span><i style="background: #d42020"></i><span data-t="sO2"></span></span>
+        <span><i style="background: #20a070"></i><span data-t="sH2O"></span></span>
+        <span><i class="line"></i><span data-t="lgMean"></span></span>
+        <span><i class="dash"></i><span data-t="lgTheory"></span></span>
+      </div>
+      <canvas id="distCanvas"></canvas>
+      <div id="distNote"></div>
+    </div>
+    </div>
+    <div id="distTip"></div>
+    <div id="infoPop" role="tooltip"></div>
+    <div id="hint" data-t="hint"></div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import RAPIER from '@dimforge/rapier3d-compat';
+
+      // ---- physical constants ----
+      const KB = 1.380649e-23; // J/K
+      const AMU = 1.66053907e-27; // kg
+      const LENGTH_SCALE = 1e8; // 1 m in the scene = 10 nm in reality
+      const BOX = 1.0; // box edge in scene metres
+      const HALF = BOX / 2;
+
+      // pm -> scene metres (x1e8)
+      const pm = (v) => v * 1e-12 * LENGTH_SCALE;
+
+      // van der Waals radii (Bondi) and atomic masses
+      const ATOMS = {
+        O: { radius: pm(152), mass: 15.999, color: 0xd42020 },
+        N: { radius: pm(155), mass: 14.007, color: 0x2050d8 },
+        H: { radius: pm(120), mass: 1.008, color: 0xf4f4f4 },
+      };
+
+      // atom layouts in molecule-local coordinates (pm), centred near the centre of mass
+      function diatomic(el, bondPm) {
+        return [
+          { el, pos: [-bondPm / 2, 0, 0] },
+          { el, pos: [bondPm / 2, 0, 0] },
+        ];
+      }
+      function water() {
+        const oh = 95.84;
+        const half = THREE.MathUtils.degToRad(104.45 / 2);
+        const hx = Math.sin(half) * oh;
+        const hy = -Math.cos(half) * oh;
+        const comY = (2 * ATOMS.H.mass * hy) / (ATOMS.O.mass + 2 * ATOMS.H.mass);
+        return [
+          { el: 'O', pos: [0, -comY, 0] },
+          { el: 'H', pos: [hx, hy - comY, 0] },
+          { el: 'H', pos: [-hx, hy - comY, 0] },
+        ];
+      }
+
+      const SPECIES = [
+        { name: 'O2', count: 5, atoms: diatomic('O', 120.74) },
+        { name: 'N2', count: 22, atoms: diatomic('N', 109.76) },
+        { name: 'H2O', count: 1, atoms: water() },
+      ];
+
+      // ---- UI state ----
+      const ui = {
+        temp: document.getElementById('temp'),
+        speed: document.getElementById('speed'),
+        size: document.getElementById('size'),
+        thermostat: document.getElementById('thermostat'),
+        pause: document.getElementById('pause'),
+        reset: document.getElementById('reset'),
+        tempVal: document.getElementById('tempVal'),
+        speedVal: document.getElementById('speedVal'),
+        sizeVal: document.getElementById('sizeVal'),
+        distMode: document.getElementById('distMode'),
+      };
+      let targetT = Number(ui.temp.value);
+      // playback presets: picoseconds of real time shown per displayed second
+      const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
+      let psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
+      let sizeFactor = Number(ui.size.value);
+      let paused = false;
+
+      // scene velocity = real velocity * velocityScale
+      // (length x1e8, time stretched so that 1 displayed second = psPerSecond picoseconds)
+      const velocityScale = () => LENGTH_SCALE * psPerSecond * 1e-12;
+      // kT expressed in scene units (amu * (scene m/s)^2)
+      const kTScene = (T) => ((KB * T) / AMU) * velocityScale() ** 2;
+
+      // 5e10 -> "500億", 1e12 -> "1兆"
+      function formatJaNumber(n) {
+        if (n >= 1e12) return `${+(n / 1e12).toPrecision(3)}兆`;
+        if (n >= 1e8) return `${+(n / 1e8).toPrecision(4)}億`;
+        return n.toLocaleString('ja-JP');
+      }
+
+      const celsius = (K) => (K - 273.15).toFixed(0);
+      const JET_KMH = 900; // cruising speed of a passenger jet, used for comparison in the easy texts
+
+      const infoIcon = (key) => `<span class="info" data-info="${key}" tabindex="0"></span>`;
+
+      // every user-visible string, in a detailed version and a version for elementary-school pupils
+      const TEXTS = {
+        detail: {
+          title: '空気分子モデル（長さ 1 億倍）',
+          note:
+            `1 m 立方 = 実寸 10 nm 立方（1×10<sup>-24</sup> m<sup>3</sup>）。${infoIcon('scale')}<br />` +
+            `原子半径・結合距離は実寸の 1 億倍。空間充填モデル。重力なし、反発係数 1。${infoIcon('physics')}`,
+          lgO2: '酸素 O<sub>2</sub> × 5',
+          lgN2: '窒素 N<sub>2</sub> × 22',
+          lgH2O: '水 H<sub>2</sub>O × 1（O 赤・H 白）',
+          tempLbl: '温度',
+          speedLbl: '再生速度',
+          sizeLbl: '分子の大きさ（実寸比、変更でリセット）',
+          thermoLbl: '温度を設定値に保持（数値誤差の補正）',
+          reset: 'リセット',
+          distTitle: '全分子の速さの分布（実寸）',
+          mode0: '瞬時値',
+          mode2: '直近 2 秒の平均',
+          mode5: '直近 5 秒の平均',
+          mode10: '直近 10 秒の平均',
+          sN2: 'N₂',
+          sO2: 'O₂',
+          sH2O: 'H₂O',
+          lgMean: '平均の速さ',
+          lgTheory: '理論分布',
+          hint: '左ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
+          pause: (p) => (p ? '再開' : '一時停止'),
+          tempVal: (T) => `${T} K（${celsius(T)} ℃）`,
+          speedVal: (ps) => `× 1/${formatJaNumber(1e12 / ps)}（表示 1 秒 = ${ps} ps）`,
+          sizeVal: (f) => (f === 1 ? '実寸' : `${f} 倍`),
+          yLabel: (avg) => (avg ? '平均分子数（個）' : '分子数（個）'),
+          xLabel: '速さ（m/s）',
+          meanLabel: (v) => ` 平均 ${v.toFixed(0)} m/s `,
+          tempMeasured: (T) => `測定温度 ${T.toFixed(0)} K`,
+          tempSet: (T) => `設定 ${T} K`,
+          distNote: ({ windowSec, ps, nSnap, mean, theory, overflow, vMax }) =>
+            (windowSec ? `直近 ${windowSec} 秒（実時間 ${windowSec * ps} ps）の ${nSnap} 回分を平均。` : '') +
+            `実測平均 ${mean.toFixed(0)} m/s / 理論平均 ${theory.toFixed(0)} m/s` +
+            (overflow ? ` / ${vMax} m/s 超は右端の区間に計上` : ''),
+          tipRange: (lo, hi) => `${lo}〜${hi} m/s`,
+          tipCount: (label, x, avg) => `${label}: ${avg ? x.toFixed(2) : x} 個`,
+          tipTheory: (x) => `理論値: ${x.toFixed(2)} 個`,
+        },
+        easy: {
+          title: '空気の つぶの 動き',
+          note:
+            '目に見えない 空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）を <b>1億倍</b>に 大きくして 見ています。' +
+            `本当の 箱の 大きさは 1 mm の 10万分の1。${infoIcon('scale')} ` +
+            `つぶは 止まらずに 飛び回り、ぶつかると はね返ります。${infoIcon('physics')}`,
+          lgO2: '<ruby>酸素<rt>さんそ</rt></ruby> 5こ（空気の 約5分の1）',
+          lgN2: '<ruby>窒素<rt>ちっそ</rt></ruby> 22こ（空気の 約5分の4）',
+          lgH2O: '水（<ruby>水蒸気<rt>すいじょうき</rt></ruby>）1こ（赤＝酸素、白＝<ruby>水素<rt>すいそ</rt></ruby>）',
+          tempLbl: '温度',
+          speedLbl: 'スローモーション',
+          sizeLbl: 'つぶの 大きさ',
+          thermoLbl: '温度を いつも 同じに たもつ',
+          reset: 'はじめから',
+          distTitle: 'つぶの 速さの グラフ',
+          mode0: 'いまの しゅんかん',
+          mode2: '2秒間の 平均',
+          mode5: '5秒間の 平均',
+          mode10: '10秒間の 平均',
+          sN2: '窒素',
+          sO2: '酸素',
+          sH2O: '水',
+          lgMean: '平均の 速さ',
+          lgTheory: '計算で 出した 形',
+          hint: 'マウスの 左ボタンで ぐるっと 回す / ホイールで 近づく・はなれる / 右ボタンで 動かす / スペースキーで とめる',
+          pause: (p) => (p ? 'うごかす' : 'とめる'),
+          tempVal: (T) => `${celsius(T)} ℃`,
+          speedVal: (ps) => `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ`,
+          sizeVal: (f) => (f === 1 ? '本当の 大きさ' : `本当の ${f}倍`),
+          yLabel: (avg) => (avg ? 'つぶの 数（平均）' : 'つぶの 数（こ）'),
+          xLabel: '速さ（1秒間に 進む m）',
+          meanLabel: (v) => ` 平均 秒速 ${v.toFixed(0)} m `,
+          tempMeasured: (T) => `いまの 温度 ${celsius(T)} ℃`,
+          tempSet: (T) => `目標 ${celsius(T)} ℃`,
+          distNote: ({ windowSec, mean }) => {
+            const kmh = mean * 3.6;
+            return (
+              (windowSec ? `${windowSec}秒間の ようすを 平均しています。` : '') +
+              `平均の 速さは 秒速 ${mean.toFixed(0)} m（時速 ${Math.round(kmh / 10) * 10} km）。` +
+              `ジェット機（時速 約${JET_KMH} km）の 約${(kmh / JET_KMH).toFixed(1)}倍！`
+            );
+          },
+          tipRange: (lo, hi) => `秒速 ${lo}〜${hi} m`,
+          tipCount: (label, x, avg) => `${label}: ${avg ? x.toFixed(1) : x} こ`,
+          tipTheory: (x) => `計算: ${x.toFixed(1)} こ`,
+        },
+      };
+      // ---- explanation popups (shown on hover / focus / tap of the "i" icons) ----
+      const molMass = (name) => SPECIES.find((s) => s.name === name).atoms.reduce((s, a) => s + ATOMS[a.el].mass, 0);
+      const vProbable = (name, T) => Math.sqrt((2 * KB * T) / (molMass(name) * AMU));
+      const vMeanOf = (name, T) => Math.sqrt((8 * KB * T) / (Math.PI * molMass(name) * AMU));
+      const vRms = (name, T) => Math.sqrt((3 * KB * T) / (molMass(name) * AMU));
+      const BOX_VOLUME_REAL = (BOX / LENGTH_SCALE) ** 3; // m^3
+      const MOLECULE_COUNT = SPECIES.reduce((s, sp) => s + sp.count, 0);
+      // fraction of the box filled by the 28 molecules at real size (union of the atom spheres, Monte Carlo estimate)
+      const FILL_FRACTION_REAL = 6.5e-4;
+      const fmt = (x, d = 0) => x.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d });
+      const MOLS = '<sub>2</sub>';
+
+      const INFO = {
+        detail: {
+          scale: () => {
+            const P = (MOLECULE_COUNT * KB * targetT) / BOX_VOLUME_REAL;
+            return `
+              <h3>スケールと箱の中身</h3>
+              <h4>長さ</h4>
+              <p>表示 1 m = 実寸 10 nm（拡大率 1×10<sup>8</sup>）。箱の一辺 1 m = 実寸 10 nm、
+              体積 1×10<sup>-24</sup> m<sup>3</sup>（= 1×10<sup>6</sup> Å<sup>3</sup>）。原子半径 1.5 Å は表示 1.5 cm。</p>
+              <h4>分子数と組成</h4>
+              <table>
+                <tr><th>分子</th><th>個数</th><th>モル分率</th><th>実在の空気</th></tr>
+                <tr><td>N${MOLS}</td><td>22</td><td>78.6 %</td><td>78.08 %（乾燥空気）</td></tr>
+                <tr><td>O${MOLS}</td><td>5</td><td>17.9 %</td><td>20.95 %（乾燥空気）</td></tr>
+                <tr><td>H${MOLS}O</td><td>1</td><td>3.6 %</td><td>0〜4 %（湿度で変化）</td></tr>
+              </table>
+              <p>Ar（0.93 %）と CO${MOLS}（0.04 %）は省略。この体積では Ar も 1 個未満（約 0.2 個）。
+              H${MOLS}O 1 個（3.6 %）は 25 ℃ の飽和水蒸気圧 3.17 kPa（1 atm の 3.1 %）とほぼ同じで、湿度 100 % 前後の空気に相当。</p>
+              <h4>圧力</h4>
+              <p>理想気体の状態方程式 P = Nk<sub>B</sub>T / V に N = 28、V = 1×10<sup>-24</sup> m<sup>3</sup>、
+              T = ${targetT} K を代入すると P = ${fmt(P / 1000, 1)} kPa（${fmt(P / 101325, 2)} atm）。
+              1 atm・300 K の空気なら同じ体積に 24.5 個（n = P / k<sub>B</sub>T から算出）。</p>
+              <h4>分子間距離と平均自由行程</h4>
+              <p>1 分子あたりの体積の立方根 (V/N)<sup>1/3</sup> = 3.3 nm（表示 33 cm）。分子の大きさ（約 0.4 nm）の約 8 倍。</p>
+              <p>実在の空気の平均自由行程 λ = k<sub>B</sub>T / (√2 π d<sup>2</sup> P) は 1 atm・300 K で約 70 nm
+              （N${MOLS} の衝突直径 d = 0.364 nm）。箱の一辺 10 nm の約 7 倍のため、この箱の中では分子どうしの衝突より壁との衝突が多い。</p>`;
+          },
+          physics: `
+            <h3>物理モデルと簡略化</h3>
+            <ul>
+              <li><b>剛体分子</b>：結合距離・結合角を固定。分子振動は扱わない。振動の特性温度は N${MOLS} 約 3,400 K、O${MOLS} 約 2,300 K で、
+              300 K では振動はほぼ励起されない。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
+              <li><b>衝突</b>：各原子を剛体球とし、反発係数 1・摩擦 0 の完全弾性衝突。実在の分子間力（Lennard-Jones 型の近距離斥力と遠距離の引力）は扱わない。
+              引力がないため凝縮（液化）は起きない。</li>
+              <li><b>並進と回転のエネルギー交換</b>：分子が非球形のため、分子どうしの衝突でも壁との衝突でも、重心から外れた点に力が働き、
+              並進と回転の間でエネルギーが移る。</li>
+              <li><b>壁</b>：平らで固定、反発係数 1。熱をやり取りしない断熱壁。</li>
+              <li><b>重力</b>：なし。実寸 10 nm の高さの差による位置エネルギー mgh は k<sub>B</sub>T の約 1×10<sup>-12</sup> 倍で無視できる。</li>
+              <li><b>量子効果</b>：なし（古典力学）。300 K の熱的ド・ブロイ波長は N${MOLS} で約 0.02 nm で、分子間距離 3.3 nm より十分短い。
+              N${MOLS} の回転の特性温度は 2.9 K で、回転も古典的に扱える。</li>
+              <li><b>物理エンジン</b>：Rapier 3D（剛体シミュレーション）。1 フレームを最大 60 の部分ステップに分割し、1 ステップの移動量を
+              H 原子半径の 30 % 以下に抑える。連続衝突判定（CCD）を有効化。</li>
+            </ul>`,
+          molecule: `
+            <h3>分子の形と大きさ</h3>
+            <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。結合した原子の球は互いに重なる。</p>
+            <h4>原子の van der Waals 半径（Bondi, 1964）</h4>
+            <table>
+              <tr><th>元素</th><th>半径</th><th>直径</th><th>表示上の半径</th><th>原子量</th></tr>
+              <tr><td>O</td><td>1.52 Å</td><td>3.04 Å</td><td>1.52 cm</td><td>15.999</td></tr>
+              <tr><td>N</td><td>1.55 Å</td><td>3.10 Å</td><td>1.55 cm</td><td>14.007</td></tr>
+              <tr><td>H</td><td>1.20 Å</td><td>2.40 Å</td><td>1.20 cm</td><td>1.008</td></tr>
+            </table>
+            <p>球の<b>半径</b>に van der Waals 半径をそのまま使う（1 Å = 0.1 nm = 100 pm）。
+            van der Waals 半径は、結合していない 2 原子が接するときの核間距離の 1/2 で、主に分子結晶中の最近接原子間距離から決める。
+            文献により値が異なる。例：Pauling（1939）は O 1.40 Å、N 1.50 Å、H 1.20 Å。</p>
+            <h4>結合距離・結合角（気相の実測値）</h4>
+            <table>
+              <tr><th>分子</th><th>結合</th><th>結合距離</th><th>分子量</th></tr>
+              <tr><td>O${MOLS}</td><td class="l">O=O 二重結合</td><td>1.2074 Å</td><td>31.998</td></tr>
+              <tr><td>N${MOLS}</td><td class="l">N≡N 三重結合</td><td>1.0976 Å</td><td>28.014</td></tr>
+              <tr><td>H${MOLS}O</td><td class="l">O–H、∠HOH 104.45°</td><td>0.9584 Å</td><td>18.015</td></tr>
+            </table>
+            <p>分子の全長（結合距離 + 両端の原子半径）：N${MOLS} 4.20 Å、O${MOLS} 4.25 Å。
+            H${MOLS}O は重心が O 原子の近くにあり、分子はこの重心のまわりに回転する。</p>
+            <h4>実在の分子との違い</h4>
+            <p>実在の原子は硬い表面を持たない。電子密度は核からの距離とともに連続的に減少し、van der Waals 半径は
+            「これより近づくと強い斥力が働く距離」の目安。本モデルはこの距離で接触する剛体球として扱う。</p>
+            <p class="src">色は CPK 配色（O 赤、N 青、H 白）。</p>`,
+          temp: () => `
+            <h3>温度と分子の運動</h3>
+            <p>気体の温度は分子の並進運動エネルギーの平均で決まる。1 分子あたり</p>
+            <div class="eq">⟨½ m v<sup>2</sup>⟩ = (3/2) k<sub>B</sub>T</div>
+            <p>k<sub>B</sub> = 1.380649×10<sup>-23</sup> J/K（ボルツマン定数）。現在 ${targetT} K で 1 分子あたり
+            ${fmt(1.5 * KB * targetT * 1e21, 2)}×10<sup>-21</sup> J。</p>
+            <h4>初期速度</h4>
+            <p>速度の x・y・z 成分を、平均 0・分散 k<sub>B</sub>T/m の正規分布から独立に抽出（マクスウェル・ボルツマン分布）。
+            角速度も分散 k<sub>B</sub>T/I の正規分布から抽出（I は原子の質量と位置から求めた簡略化した慣性モーメント）。
+            28 個の抽出誤差を除くため、最後に全分子の速度を一律に倍率調整し、測定温度を設定温度に合わせる。</p>
+            <h4>温度の変更</h4>
+            <p>スライダー操作時、全分子の速度と角速度を √(T<sub>新</sub> / T<sub>旧</sub>) 倍する。速さの分布は形を保ったまま横軸方向に伸縮する。</p>
+            <h4>測定温度（グラフ右上）</h4>
+            <p>T = Σ m<sub>i</sub>v<sub>i</sub><sup>2</sup> / (3N k<sub>B</sub>)。並進運動のみから算出し、回転のエネルギーは含めない。
+            N = 28 のため瞬時値は揺らぐ（カノニカル分布での相対標準偏差 √(2/3N) ≈ 15 %）。</p>
+            <h4>温度範囲</h4>
+            <p>50〜1,500 K（−223〜1,227 ℃）。実在の N${MOLS} は 77 K、O${MOLS} は 90 K で液化するが、本モデルには分子間引力がないため気体のまま。</p>`,
+          speed: () => {
+            const ps = psPerSecond;
+            const v = vMeanOf('N2', 300);
+            return `
+              <h3>再生速度（時間の拡大）</h3>
+              <p>300 K の N${MOLS} の平均の速さ ${fmt(v)} m/s では、1 ps（10<sup>-12</sup> s）に約 0.5 nm 進む。
+              実時間では観察できないため、時間を引き伸ばして表示する。</p>
+              <div class="eq">表示上の速度 = 実際の速度 × 10<sup>8</sup> × t<sub>ps</sub> × 10<sup>-12</sup></div>
+              <p>10<sup>8</sup> は長さの拡大率、t<sub>ps</sub> は表示 1 秒あたりの実時間（ps）。</p>
+              <h4>現在の設定（t<sub>ps</sub> = ${ps}）</h4>
+              <ul>
+                <li>${fmt(v)} m/s → 表示上 ${fmt(v * 1e8 * ps * 1e-12, 2)} m/s</li>
+                <li>箱（実寸 10 nm）を横切る時間：実時間 ${fmt(10e-9 / v * 1e12)} ps = 表示 ${fmt((10e-9 / v * 1e12) / ps, 1)} 秒</li>
+                <li>実時間 1 秒の再生に要する表示時間：${fmt(1e12 / ps / 31557600)} 年</li>
+              </ul>
+              <h4>計算への影響</h4>
+              <p>再生速度を変えても実時間での軌跡は変わらない。変更時は全分子の速度を新旧の t<sub>ps</sub> の比で一律に倍率調整し、
+              表示上の時間刻みと速度を同じ比で変える。</p>
+              <p>参考：実在の空気（1 atm、300 K）の 1 分子あたりの平均衝突間隔は約 150 ps（平均自由行程 70 nm ÷ 476 m/s）。</p>`;
+          },
+          size: () => {
+            const f = sizeFactor;
+            return `
+              <h3>分子の大きさ倍率</h3>
+              <p>原子半径と結合距離を同じ倍率 f で拡大する。質量・分子数・箱の大きさは変えない。変更時は分子を再配置する。</p>
+              <h4>倍率による変化</h4>
+              <table>
+                <tr><th>量</th><th>倍率</th><th>現在（f = ${f}）</th></tr>
+                <tr><td>分子の体積</td><td>f<sup>3</sup></td><td>${fmt(f ** 3, 1)} 倍</td></tr>
+                <tr><td>衝突断面積・衝突頻度</td><td>f<sup>2</sup></td><td>${fmt(f ** 2, 2)} 倍</td></tr>
+                <tr><td>平均自由行程</td><td>1/f<sup>2</sup></td><td>${fmt(1 / f ** 2, 2)} 倍</td></tr>
+                <tr><td>体積占有率</td><td>—</td><td>${fmt(FILL_FRACTION_REAL * f ** 3 * 100, 3)} %</td></tr>
+              </table>
+              <p>実寸では 28 個の分子の体積の合計は約 650 Å<sup>3</sup>（N${MOLS} 23.5、O${MOLS} 23.0、H${MOLS}O 19.3 Å<sup>3</sup>。
+              重なった球の和集合の体積）で、箱の 0.065 %。</p>
+              <h4>用途</h4>
+              <p>実寸では分子どうしの衝突が少なく、各分子の速さが長時間変わらない。倍率を上げると衝突頻度が増え、
+              時間平均のヒストグラムが理論分布に早く近づく。f = 4 では占有率が約 4 % になり、
+              分子の排除体積（van der Waals 状態方程式の b）による理想気体からのずれが生じ始める。</p>`;
+          },
+          thermo: `
+            <h3>温度保持（速度スケーリング熱浴）</h3>
+            <p>完全弾性衝突だけの孤立系では全エネルギーは保存される。実際には物理エンジンの数値誤差（時間の離散化、拘束解法の誤差）で
+            エネルギーが少しずつ増減する。この補正のため、毎フレーム全分子の速度と角速度に一律の倍率 λ を掛ける。</p>
+            <div class="eq">λ = √(1 + (Δt / τ)(T<sub>設定</sub> / T<sub>測定</sub> − 1))</div>
+            <p>Δt：フレーム時間（表示秒）。τ = 0.5 表示秒：緩和時間。Berendsen 熱浴と同じ形式。</p>
+            <ul>
+              <li>全分子に同じ倍率を掛けるため、速さの分布の形は変わらない。</li>
+              <li>Berendsen 熱浴は厳密なカノニカル分布を与えず、運動エネルギーの揺らぎを実際より小さくする。</li>
+              <li>オフにすると外部とのエネルギー出入りのない孤立系（ミクロカノニカル、NVE）になり、数値誤差による温度のずれをそのまま観察できる。</li>
+            </ul>`,
+          maxwell: () => {
+            const T = targetT;
+            const row = (name, label) =>
+              `<tr><td>${label}</td><td>${fmt(vProbable(name, T))}</td><td>${fmt(vMeanOf(name, T))}</td><td>${fmt(vRms(name, T))}</td></tr>`;
+            return `
+              <h3>マクスウェル・ボルツマン分布（速さの分布）</h3>
+              <p>温度 T の熱平衡にある気体で、質量 m の分子の速さ v の確率密度：</p>
+              <div class="eq">f(v) = 4π (m / 2πk<sub>B</sub>T)<sup>3/2</sup> v<sup>2</sup> exp(−mv<sup>2</sup> / 2k<sub>B</sub>T)</div>
+              <h4>導出の要点</h4>
+              <ul>
+                <li>エネルギー E の状態の出現確率はボルツマン因子 exp(−E / k<sub>B</sub>T) に比例する。</li>
+                <li>運動エネルギーは ½m(v<sub>x</sub><sup>2</sup> + v<sub>y</sub><sup>2</sup> + v<sub>z</sub><sup>2</sup>) のため、各成分は独立に
+                平均 0・分散 k<sub>B</sub>T/m の正規分布に従う。</li>
+                <li>速さ v の分布は、速度空間の半径 v・厚さ dv の球殻（体積 4πv<sup>2</sup>dv）に入る確率。
+                v<sup>2</sup> の因子で v = 0 では 0 になり、高速側は exp 因子で減衰する。そのため右に裾の長い非対称な形になる。</li>
+              </ul>
+              <h4>特徴的な速さ（${T} K、単位 m/s）</h4>
+              <table>
+                <tr><th>分子</th><th>最確 v<sub>p</sub></th><th>平均 ⟨v⟩</th><th>二乗平均平方根 v<sub>rms</sub></th></tr>
+                ${row('N2', `N${MOLS}`)}${row('O2', `O${MOLS}`)}${row('H2O', `H${MOLS}O`)}
+              </table>
+              <p>v<sub>p</sub> = √(2k<sub>B</sub>T/m)、⟨v⟩ = √(8k<sub>B</sub>T/πm)、v<sub>rms</sub> = √(3k<sub>B</sub>T/m)。
+              比は 1 : 1.128 : 1.225。いずれも √(T/m) に比例し、軽い分子ほど速い。v<sub>p</sub> は分布の極大、
+              v<sub>rms</sub> は運動エネルギーの平均に対応する速さ。</p>
+              <h4>グラフの理論分布（破線）</h4>
+              <p>分子数 N<sub>i</sub> で重み付けした 3 種の混合分布に区間幅 Δv を掛けた、区間あたりの期待分子数：</p>
+              <div class="eq">n(v) = Σ<sub>i</sub> N<sub>i</sub> f<sub>i</sub>(v) Δv</div>
+              <p>横軸の範囲は N${MOLS} の v<sub>p</sub> の 3.6 倍を 200 m/s 単位で切り上げた値で、16 区間に分割。
+              範囲を超えた分子は右端の区間に計上。実線は全分子の実測平均。理論平均は各分子種の ⟨v⟩ の分子数加重平均。</p>
+              <h4>ヒストグラムと理論分布の差</h4>
+              <p>分子数が 28 のため、瞬時値は理論分布から大きくずれる。「直近 N 秒の平均」は 0.1 表示秒ごとのスナップショットの平均。
+              各分子の速さは衝突のときだけ変わるため、連続するスナップショットの相関は強く、平均しても独立なサンプル数は
+              スナップショット数ほどには増えない。分子の大きさ倍率を上げると衝突が増え、平均が理論分布に早く近づく。</p>`;
+          },
+        },
+        easy: {
+          scale: `
+            <h3>どれくらい 大きく しているの？</h3>
+            <p>この 箱の 1辺は、本当は 1 mm の 10万分の1。それを <b>1億倍</b>に して、1 m に しています。</p>
+            <p>1億倍は、1 mm の アリが 100 km（東京から 富士山くらい）の 大きさに なる 倍率です。</p>
+            <p>箱の 中の つぶは 28こ。窒素 22こ、酸素 5こ、水 1こ。本当の 空気も だいたい この わりあいです。</p>
+            <p>つぶと つぶの 間は すきまだらけ。つぶの 体積を 全部 合わせても、箱の 約1500分の1 しか ありません。</p>`,
+          physics: `
+            <h3>この モデルの きまり</h3>
+            <ul>
+              <li>つぶは かたい ボールの ように ぶつかって、スピードを なくさずに はね返ります。</li>
+              <li>つぶが ぶつかると、くるくる 回る 速さも 変わります。</li>
+              <li>重力は ありません。つぶが とても 軽いので、重力は ほとんど 効かないからです。</li>
+              <li>本物の つぶは、近づくと 少し 引っぱり合う 力も あります。この モデルでは それを 省いています。</li>
+            </ul>`,
+          molecule: `
+            <h3>つぶの 形と 大きさ</h3>
+            <p>空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）は、もっと 小さい「<ruby>原子<rt>げんし</rt></ruby>」が くっついて できています。</p>
+            <ul>
+              <li>酸素の つぶ：酸素の 原子 2こ</li>
+              <li>窒素の つぶ：窒素の 原子 2こ</li>
+              <li>水の つぶ：酸素の 原子 1こ ＋ 水素の 原子 2こ（「く」の 字の 形）</li>
+            </ul>
+            <p>ボールの 大きさは「ほかの つぶが これより 近づけない きょり」から 決めています。
+            酸素の 原子の ボールの 半径は、本当は 0.000000152 mm。画面では 1.52 cm です。</p>
+            <p>重さは、窒素の つぶを 1 と すると、酸素は 1.14、水は 0.64。</p>`,
+          temp: () => `
+            <h3>温度と つぶの 速さ</h3>
+            <p>温度が 高いほど、つぶは 速く 動きます。温度は、つぶが どれだけ 元気に 動いているかを 表しています。</p>
+            <p>いまの ${celsius(targetT)} ℃ では、窒素の つぶの 平均の 速さは 秒速 ${fmt(vMeanOf('N2', targetT))} m。</p>
+            <p>−273 ℃ で つぶの 動きは ほぼ 止まります。これより 低い 温度は ありません。</p>`,
+          speed: () => `
+            <h3>スローモーション</h3>
+            <p>つぶは とても 速いので、そのままでは 見えません。だから すごい スローモーションに しています。いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さです。</p>
+            <p>いまの 速さで 見ると、本当の 1秒ぶんを 見終わるのに 約 ${fmt(Number((1e12 / psPerSecond / 31557600).toPrecision(2)))} 年 かかります。</p>`,
+          size: `
+            <h3>つぶの 大きさを 変える</h3>
+            <p>本物の 大きさでは すきまが 広いので、つぶ どうしが ぶつかる ことは あまり ありません。</p>
+            <p>つぶを 大きく すると、ぶつかる 回数が 増えます。大きさを 2倍に すると、ぶつかる 回数は 約 4倍に なります。</p>`,
+          thermo: `
+            <h3>温度を 同じに たもつ</h3>
+            <p>コンピューターの 計算には ほんの 少し ずれが あり、そのままだと 温度が 少しずつ 変わります。</p>
+            <p>チェックを 入れると、ずれを 少しずつ 直して、温度を 目標の ままに します。</p>`,
+          maxwell: () => `
+            <h3>速さの グラフの 見方</h3>
+            <p>同じ 温度でも、つぶの 速さは みんな ちがいます。速い つぶも 遅い つぶも いて、まん中くらいの 速さの つぶが いちばん 多く なります。</p>
+            <p>点線は 計算で 出した 形（マクスウェル<ruby>分布<rt>ぶんぷ</rt></ruby>）。長い 時間で 平均すると、ぼうグラフが 点線に 近づきます。</p>
+            <p>軽い つぶほど 速く 動きます。いまの 温度での 平均の 速さ：</p>
+            <ul>
+              <li>水（いちばん 軽い）：秒速 ${fmt(vMeanOf('H2O', targetT))} m</li>
+              <li>窒素：秒速 ${fmt(vMeanOf('N2', targetT))} m</li>
+              <li>酸素（いちばん 重い）：秒速 ${fmt(vMeanOf('O2', targetT))} m</li>
+            </ul>`,
+        },
+      };
+
+      const infoPop = document.getElementById('infoPop');
+      const sidePanel = document.getElementById('side');
+      let infoAnchor = null;
+      let infoPinned = false;
+      let infoHideTimer = 0;
+
+      function showInfo(icon) {
+        clearTimeout(infoHideTimer);
+        const entry = INFO[textMode][icon.dataset.info];
+        infoPop.innerHTML = typeof entry === 'function' ? entry() : entry;
+        infoAnchor?.classList.remove('open');
+        infoAnchor = icon;
+        icon.classList.add('open');
+        infoPop.style.display = 'block';
+        infoPop.scrollTop = 0;
+        // to the right of the side panel, top edge level with the icon, kept inside the viewport
+        const iconTop = icon.getBoundingClientRect().top;
+        infoPop.style.left = `${sidePanel.getBoundingClientRect().right + 8}px`;
+        infoPop.style.top = `${Math.max(12, Math.min(iconTop - 10, innerHeight - infoPop.offsetHeight - 12))}px`;
+      }
+      function hideInfo() {
+        clearTimeout(infoHideTimer);
+        infoPinned = false;
+        infoAnchor?.classList.remove('open');
+        infoAnchor = null;
+        infoPop.style.display = 'none';
+      }
+      function scheduleHideInfo() {
+        clearTimeout(infoHideTimer);
+        if (!infoPinned) infoHideTimer = setTimeout(hideInfo, 200);
+      }
+      const infoIconOf = (target) => (target instanceof Element ? target.closest('.info') : null);
+
+      document.addEventListener('pointerover', (e) => {
+        const icon = infoIconOf(e.target);
+        if (icon && !infoPinned) showInfo(icon);
+      });
+      document.addEventListener('pointerout', (e) => {
+        const icon = infoIconOf(e.target);
+        if (icon && !icon.contains(e.relatedTarget)) scheduleHideInfo();
+      });
+      infoPop.addEventListener('pointerenter', () => clearTimeout(infoHideTimer));
+      infoPop.addEventListener('pointerleave', scheduleHideInfo);
+      document.addEventListener('focusin', (e) => {
+        const icon = infoIconOf(e.target);
+        if (icon && !infoPinned) showInfo(icon);
+      });
+      document.addEventListener('focusout', (e) => {
+        if (infoIconOf(e.target)) scheduleHideInfo();
+      });
+      // click / tap pins the popup open; a second click on the same icon or a click elsewhere closes it
+      document.addEventListener('click', (e) => {
+        const icon = infoIconOf(e.target);
+        if (icon) {
+          e.preventDefault(); // icons inside <label> must not activate the input
+          if (infoPinned && infoAnchor === icon) {
+            hideInfo();
+          } else {
+            showInfo(icon);
+            infoPinned = true;
+          }
+        } else if (infoPinned && !infoPop.contains(e.target)) {
+          hideInfo();
+        }
+      });
+      addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideInfo();
+      });
+
+      const TEXT_MODE_KEY = 'airModelTextMode';
+      // ?mode=easy|detail (e.g. linked from air_quiz.html) overrides the remembered choice
+      const urlMode = new URLSearchParams(location.search).get('mode');
+      if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
+      let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
+      const tx = () => TEXTS[textMode];
+
+      function refreshLabels() {
+        ui.tempVal.textContent = tx().tempVal(targetT);
+        ui.speedVal.textContent = tx().speedVal(psPerSecond);
+        ui.sizeVal.textContent = tx().sizeVal(sizeFactor);
+        ui.pause.textContent = tx().pause(paused);
+      }
+
+      function applyTextMode() {
+        for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+        for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
+        document.title = textMode === 'easy' ? '空気の つぶの 動き' : '空気分子モデル 3D（1 億倍スケール）';
+        refreshLabels();
+      }
+      for (const b of document.querySelectorAll('#textMode button')) {
+        b.addEventListener('click', () => {
+          textMode = b.dataset.mode;
+          hideInfo();
+          localStorage.setItem(TEXT_MODE_KEY, textMode);
+          applyTextMode();
+          drawDistribution();
+        });
+      }
+      applyTextMode();
+
+      // ---- three.js ----
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf4f2ec);
+
+      const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 50);
+      camera.position.set(1.7, 1.05, 2.05);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      document.body.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(-0.3, -0.05, 0); // shift the box right of the left column
+      controls.enableDamping = true;
+      controls.minDistance = 0.3;
+      controls.maxDistance = 8;
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(2, 3, 2.5);
+      scene.add(sun);
+
+      // box: edges + faint faces
+      const boxGeo = new THREE.BoxGeometry(BOX, BOX, BOX);
+      scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 })));
+      scene.add(
+        new THREE.Mesh(
+          boxGeo,
+          new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, side: THREE.BackSide, depthWrite: false })
+        )
+      );
+
+      const atomMaterials = Object.fromEntries(
+        Object.entries(ATOMS).map(([el, a]) => [el, new THREE.MeshStandardMaterial({ color: a.color, roughness: 0.35, metalness: 0.05 })])
+      );
+      const unitSphere = new THREE.SphereGeometry(1, 32, 24);
+
+      // ---- physics ----
+      await RAPIER.init();
+      const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+      // Rapier's defaults (speculative contacts 2 mm ahead, error tolerances sized for 1 m objects)
+      // dissipate up to ~90 % of the kinetic energy in 10 s for centimetre-sized atoms.
+      // Scaling the length unit to the atom size and disabling prediction keeps e = 1 collisions elastic.
+      world.integrationParameters.lengthUnit = 0.01;
+      world.integrationParameters.normalizedPredictionDistance = 0;
+      world.integrationParameters.contact_natural_frequency = 1e6;
+
+      const ELASTIC = RAPIER.CoefficientCombineRule.Max;
+      const FRICTIONLESS = RAPIER.CoefficientCombineRule.Min;
+
+      // six thick walls whose inner faces are the box faces
+      const WALL_T = 0.5;
+      for (const axis of [0, 1, 2]) {
+        for (const sign of [-1, 1]) {
+          const half = [HALF + WALL_T, HALF + WALL_T, HALF + WALL_T];
+          half[axis] = WALL_T / 2;
+          const pos = [0, 0, 0];
+          pos[axis] = sign * (HALF + WALL_T / 2);
+          const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...pos));
+          world.createCollider(
+            RAPIER.ColliderDesc.cuboid(...half)
+              .setRestitution(1)
+              .setFriction(0)
+              .setRestitutionCombineRule(ELASTIC)
+              .setFrictionCombineRule(FRICTIONLESS),
+            body
+          );
+        }
+      }
+
+      // ---- molecules ----
+      let molecules = [];
+      // speed snapshots for the time-averaged distribution: { t: display seconds, speeds: [{ species, v }] }
+      const speedSamples = [];
+
+      function gaussian() {
+        let u = 0;
+        while (u === 0) u = Math.random();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+      }
+
+      function randomQuaternion() {
+        const q = new THREE.Quaternion(gaussian(), gaussian(), gaussian(), gaussian());
+        return q.normalize();
+      }
+
+      function buildMolecule(species, position) {
+        const atoms = species.atoms.map((a) => ({
+          el: a.el,
+          pos: new THREE.Vector3(...a.pos.map((v) => pm(v) * sizeFactor)),
+          radius: ATOMS[a.el].radius * sizeFactor,
+          mass: ATOMS[a.el].mass,
+        }));
+        const totalMass = atoms.reduce((s, a) => s + a.mass, 0);
+        const boundRadius = Math.max(...atoms.map((a) => a.pos.length() + a.radius));
+        // scalar moment of inertia used only to draw a thermal angular velocity
+        const inertia = atoms.reduce((s, a) => s + a.mass * (a.pos.lengthSq() + 0.4 * a.radius ** 2), 0);
+
+        const group = new THREE.Group();
+        for (const a of atoms) {
+          const m = new THREE.Mesh(unitSphere, atomMaterials[a.el]);
+          m.scale.setScalar(a.radius);
+          m.position.copy(a.pos);
+          group.add(m);
+        }
+        scene.add(group);
+
+        const q = randomQuaternion();
+        const body = world.createRigidBody(
+          RAPIER.RigidBodyDesc.dynamic()
+            .setTranslation(position.x, position.y, position.z)
+            .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+            .setLinearDamping(0)
+            .setAngularDamping(0)
+            .setCcdEnabled(true)
+            .setCanSleep(false)
+        );
+        for (const a of atoms) {
+          world.createCollider(
+            RAPIER.ColliderDesc.ball(a.radius)
+              .setTranslation(a.pos.x, a.pos.y, a.pos.z)
+              .setMass(a.mass)
+              .setRestitution(1)
+              .setFriction(0)
+              .setRestitutionCombineRule(ELASTIC)
+              .setFrictionCombineRule(FRICTIONLESS),
+            body
+          );
+        }
+        return { species: species.name, body, mesh: group, mass: totalMass, inertia, boundRadius };
+      }
+
+      // Maxwell-Boltzmann velocity: each component ~ N(0, kT/m)
+      function giveThermalVelocity(mol) {
+        const kT = kTScene(targetT);
+        const s = Math.sqrt(kT / mol.mass);
+        mol.body.setLinvel({ x: gaussian() * s, y: gaussian() * s, z: gaussian() * s }, true);
+        const w = Math.sqrt(kT / mol.inertia);
+        mol.body.setAngvel({ x: gaussian() * w, y: gaussian() * w, z: gaussian() * w }, true);
+      }
+
+      function clearMolecules() {
+        for (const m of molecules) {
+          scene.remove(m.mesh);
+          world.removeRigidBody(m.body);
+        }
+        molecules = [];
+      }
+
+      function populate() {
+        clearMolecules();
+        const placed = [];
+        for (const sp of SPECIES) {
+          for (let i = 0; i < sp.count; i++) {
+            const probe = buildMolecule(sp, new THREE.Vector3(0, 0, 0));
+            const r = probe.boundRadius;
+            let p;
+            for (let tries = 0; tries < 1000; tries++) {
+              const lim = HALF - r - 0.01;
+              p = new THREE.Vector3((Math.random() * 2 - 1) * lim, (Math.random() * 2 - 1) * lim, (Math.random() * 2 - 1) * lim);
+              if (placed.every((o) => o.p.distanceTo(p) > o.r + r + 0.01)) break;
+            }
+            placed.push({ p, r });
+            probe.body.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
+            giveThermalVelocity(probe);
+            molecules.push(probe);
+          }
+        }
+        // remove the sampling error of 28 draws so the run starts exactly at the set temperature
+        scaleAllVelocities(Math.sqrt(targetT / measuredTemperature()));
+        speedSamples.length = 0;
+      }
+      populate();
+
+      // ---- energy bookkeeping ----
+      function translationalKE() {
+        let ke = 0;
+        for (const m of molecules) {
+          const v = m.body.linvel();
+          ke += 0.5 * m.mass * (v.x * v.x + v.y * v.y + v.z * v.z);
+        }
+        return ke; // amu * (scene m/s)^2
+      }
+      function rotationalKEApprox() {
+        let ke = 0;
+        for (const m of molecules) {
+          const w = m.body.angvel();
+          ke += 0.5 * m.inertia * (w.x * w.x + w.y * w.y + w.z * w.z);
+        }
+        return ke;
+      }
+      // instantaneous translational temperature: <KE> = 3/2 N k T
+      function measuredTemperature() {
+        const keScene = translationalKE();
+        return (2 * keScene) / (3 * molecules.length * kTScene(1));
+      }
+
+      function scaleAllVelocities(factor) {
+        for (const m of molecules) {
+          const v = m.body.linvel();
+          m.body.setLinvel({ x: v.x * factor, y: v.y * factor, z: v.z * factor }, true);
+          const w = m.body.angvel();
+          m.body.setAngvel({ x: w.x * factor, y: w.y * factor, z: w.z * factor }, true);
+        }
+      }
+
+      // ---- UI events ----
+      ui.temp.addEventListener('input', () => {
+        const next = Number(ui.temp.value);
+        scaleAllVelocities(Math.sqrt(next / targetT));
+        targetT = next;
+        speedSamples.length = 0;
+        refreshLabels();
+      });
+      ui.speed.addEventListener('input', () => {
+        const next = SPEED_PRESETS_PS[Number(ui.speed.value)];
+        scaleAllVelocities(next / psPerSecond);
+        psPerSecond = next;
+        refreshLabels();
+      });
+      ui.size.addEventListener('change', () => {
+        sizeFactor = Number(ui.size.value);
+        refreshLabels();
+        populate();
+      });
+      ui.size.addEventListener('input', () => {
+        sizeFactor = Number(ui.size.value);
+        refreshLabels();
+      });
+      function togglePause() {
+        paused = !paused;
+        refreshLabels();
+      }
+      ui.pause.addEventListener('click', togglePause);
+      ui.reset.addEventListener('click', populate);
+      addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        }
+      });
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+
+      // ---- simulation loop ----
+      const clock = new THREE.Clock();
+      let simClock = 0; // displayed seconds, frozen while paused
+      let sampleTimer = 0;
+      let chartTimer = 0;
+      const SAMPLE_INTERVAL = 0.1;
+      const MAX_WINDOW = 10;
+      const smallestRadius = () => ATOMS.H.radius * sizeFactor;
+
+      function stepPhysics(frameDt) {
+        let vmax = 0;
+        for (const m of molecules) {
+          const v = m.body.linvel();
+          vmax = Math.max(vmax, Math.hypot(v.x, v.y, v.z));
+        }
+        // keep travel per sub-step below 30 % of the smallest atom radius
+        const substeps = THREE.MathUtils.clamp(Math.ceil((frameDt * vmax) / (0.3 * smallestRadius())), 1, 60);
+        world.timestep = frameDt / substeps;
+        for (let i = 0; i < substeps; i++) world.step();
+        simClock += frameDt;
+        sampleTimer += frameDt;
+        if (sampleTimer >= SAMPLE_INTERVAL) {
+          sampleTimer = 0;
+          speedSamples.push({ t: simClock, speeds: snapshotSpeeds() });
+          while (speedSamples.length && speedSamples[0].t < simClock - MAX_WINDOW) speedSamples.shift();
+        }
+
+        if (ui.thermostat.checked) {
+          // velocity rescaling toward the set temperature (relaxation ~ 0.5 s of display time);
+          // a uniform scale factor leaves the shape of the speed distribution unchanged
+          const T = measuredTemperature();
+          if (T > 0) {
+            const lambda = Math.sqrt(1 + (frameDt / 0.5) * (targetT / T - 1));
+            scaleAllVelocities(lambda);
+          }
+        }
+      }
+
+      // real-scale speeds (m/s) of every molecule right now
+      function snapshotSpeeds() {
+        const vs = velocityScale();
+        return molecules.map((m) => {
+          const v = m.body.linvel();
+          return { species: m.species, v: Math.hypot(v.x, v.y, v.z) / vs };
+        });
+      }
+
+      // ---- speed distribution chart ----
+      const SERIES = [
+        { species: 'N2', labelKey: 'sN2', color: '#2050d8' },
+        { species: 'O2', labelKey: 'sO2', color: '#d42020' },
+        { species: 'H2O', labelKey: 'sH2O', color: '#20a070' },
+      ];
+      const speciesMass = Object.fromEntries(
+        SPECIES.map((sp) => [sp.name, sp.atoms.reduce((s, a) => s + ATOMS[a.el].mass, 0)])
+      );
+      const totalCount = SPECIES.reduce((s, sp) => s + sp.count, 0);
+      const BIN_COUNT = 16;
+      const distCanvas = document.getElementById('distCanvas');
+      const distCtx = distCanvas.getContext('2d');
+      const distNote = document.getElementById('distNote');
+      const distTip = document.getElementById('distTip');
+      const CHART = { w: 312, h: 200, left: 34, right: 18, top: 18, bottom: 32 };
+      let lastBins = null;
+      let hoverBin = -1;
+
+      function sizeCanvas() {
+        const dpr = Math.min(devicePixelRatio, 2);
+        distCanvas.width = CHART.w * dpr;
+        distCanvas.height = CHART.h * dpr;
+        distCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      sizeCanvas();
+
+      // Maxwell speed density for one species (per m/s)
+      function maxwellPdf(v, massAmu, T) {
+        const a = (massAmu * AMU) / (2 * KB * T);
+        return 4 * Math.PI * (a / Math.PI) ** 1.5 * v * v * Math.exp(-a * v * v);
+      }
+      const theoryMean = (massAmu, T) => Math.sqrt((8 * KB * T) / (Math.PI * massAmu * AMU));
+
+      function collectSamples() {
+        const windowSec = Number(ui.distMode.value);
+        if (windowSec === 0 || speedSamples.length === 0) return { windowSec: 0, snapshots: [snapshotSpeeds()] };
+        const from = simClock - windowSec;
+        return { windowSec, snapshots: speedSamples.filter((s) => s.t > from).map((s) => s.speeds) };
+      }
+
+      function drawDistribution() {
+        const T = targetT;
+        // axis range follows the set temperature: 3.6 x most-probable N2 speed, rounded up to 200 m/s
+        const vpN2 = Math.sqrt((2 * KB * T) / (speciesMass.N2 * AMU));
+        const vMax = Math.ceil((3.6 * vpN2) / 200) * 200;
+        const binW = vMax / BIN_COUNT;
+
+        // histogram summed over the snapshots, then divided by their number -> average count per bin
+        const { windowSec, snapshots } = collectSamples();
+        const nSnap = snapshots.length;
+        const bins = Array.from({ length: BIN_COUNT }, () => ({ N2: 0, O2: 0, H2O: 0 }));
+        let sum = 0;
+        let sumMv2 = 0;
+        let n = 0;
+        let overflow = 0;
+        for (const snap of snapshots) {
+          for (const { species, v } of snap) {
+            sum += v;
+            sumMv2 += speciesMass[species] * AMU * v * v;
+            n++;
+            let i = Math.floor(v / binW);
+            if (i >= BIN_COUNT) {
+              i = BIN_COUNT - 1;
+              overflow++;
+            }
+            bins[i][species] += 1 / nSnap;
+          }
+        }
+        const measuredMean = sum / n;
+        // translational temperature: <m v^2> = 3 k T
+        const measuredT = sumMv2 / (3 * KB * n);
+
+        // expected molecules per bin from the count-weighted Maxwell mixture
+        const expected = (v) =>
+          SPECIES.reduce((s, sp) => s + sp.count * maxwellPdf(v, speciesMass[sp.name], T), 0) * binW;
+        let theoryPeak = 0;
+        for (let k = 0; k <= 200; k++) theoryPeak = Math.max(theoryPeak, expected((vMax * k) / 200));
+        const stackMax = Math.max(...bins.map((b) => b.N2 + b.O2 + b.H2O));
+        const yMax = Math.max(4, Math.ceil(Math.max(theoryPeak * 1.8, stackMax) / 2) * 2);
+        const theoryMixMean = SPECIES.reduce((s, sp) => s + sp.count * theoryMean(speciesMass[sp.name], T), 0) / totalCount;
+
+        const { w, h, left, right, top, bottom } = CHART;
+        const pw = w - left - right;
+        const ph = h - top - bottom;
+        const xOf = (v) => left + (v / vMax) * pw;
+        const yOf = (c) => top + ph - (c / yMax) * ph;
+        const ctx = distCtx;
+        ctx.clearRect(0, 0, w, h);
+        ctx.font = '11px "Segoe UI", "Yu Gothic UI", sans-serif';
+
+        // grid + y axis
+        const yStep = yMax <= 8 ? 1 : 2;
+        ctx.strokeStyle = '#e4e4e4';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#555';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let c = 0; c <= yMax; c += yStep) {
+          const y = Math.round(yOf(c)) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(left, y);
+          ctx.lineTo(w - right, y);
+          ctx.stroke();
+          ctx.fillText(String(c), left - 5, y);
+        }
+        ctx.save();
+        ctx.translate(10, top + ph / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillText(tx().yLabel(windowSec > 0), 0, 0);
+        ctx.restore();
+
+        // x axis
+        ctx.strokeStyle = '#888';
+        ctx.beginPath();
+        ctx.moveTo(left, top + ph + 0.5);
+        ctx.lineTo(w - right, top + ph + 0.5);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        // tick step: smallest "nice" step giving at most 6 intervals
+        const xStep = [100, 200, 250, 500, 1000].find((st) => vMax / st <= 6) ?? 1000;
+        for (let v = 0; v <= vMax; v += xStep) ctx.fillText(String(v), xOf(v), top + ph + 4);
+        ctx.fillText(tx().xLabel, left + pw / 2, top + ph + 18);
+
+        // stacked bars, 2px gap between bins, 1px gap between segments, rounded top
+        for (let i = 0; i < BIN_COUNT; i++) {
+          const x0 = xOf(i * binW) + 1;
+          const bw = xOf((i + 1) * binW) - 1 - x0;
+          let acc = 0;
+          const total = bins[i].N2 + bins[i].O2 + bins[i].H2O;
+          for (const s of SERIES) {
+            const n = bins[i][s.species];
+            if (!n) continue;
+            const yTop = yOf(acc + n);
+            const yBot = yOf(acc) - (acc > 0 ? 1 : 0);
+            const isTop = Math.abs(acc + n - total) < 1e-9;
+            ctx.fillStyle = s.color;
+            ctx.globalAlpha = hoverBin === -1 || hoverBin === i ? 1 : 0.45;
+            ctx.beginPath();
+            ctx.roundRect(x0, yTop, bw, yBot - yTop, isTop ? [3, 3, 0, 0] : 0);
+            ctx.fill();
+            acc += n;
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        // theoretical Maxwell curve
+        ctx.strokeStyle = '#666';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let k = 0; k <= 200; k++) {
+          const v = (vMax * k) / 200;
+          const x = xOf(v);
+          const y = yOf(expected(v));
+          k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // measured mean speed line
+        const mx = Math.round(xOf(Math.min(measuredMean, vMax))) + 0.5;
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mx, top - 2);
+        ctx.lineTo(mx, top + ph);
+        ctx.stroke();
+        ctx.fillStyle = '#222';
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = mx > left + pw * 0.7 ? 'right' : 'left';
+        ctx.fillText(tx().meanLabel(measuredMean), mx, top - 3);
+
+        // measured temperature, top-right inside the plot
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 12px "Segoe UI", "Yu Gothic UI", sans-serif';
+        ctx.fillText(tx().tempMeasured(measuredT), w - right - 2, top + 4);
+        ctx.font = '11px "Segoe UI", "Yu Gothic UI", sans-serif';
+        ctx.fillStyle = '#555';
+        ctx.fillText(tx().tempSet(T), w - right - 2, top + 20);
+
+        distNote.textContent = tx().distNote({
+          windowSec,
+          ps: psPerSecond,
+          nSnap,
+          mean: measuredMean,
+          theory: theoryMixMean,
+          overflow,
+          vMax,
+        });
+
+        lastBins = { bins, binW, measuredMean, expected, averaged: windowSec > 0 };
+        if (hoverBin !== -1) showTip();
+      }
+
+      function showTip() {
+        if (!lastBins || hoverBin < 0) return;
+        const { bins, binW, expected, averaged } = lastBins;
+        const b = bins[hoverBin];
+        const lo = hoverBin * binW;
+        distTip.innerHTML =
+          `<b>${tx().tipRange(lo.toFixed(0), (lo + binW).toFixed(0))}</b><br>` +
+          SERIES.map((s) => `<span style="color:${s.color}">■</span> ${tx().tipCount(tx()[s.labelKey], b[s.species], averaged)}`).join('<br>') +
+          `<br>${tx().tipTheory(expected(lo + binW / 2))}`;
+        distTip.style.display = 'block';
+      }
+
+      distCanvas.addEventListener('pointermove', (e) => {
+        const rect = distCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const pw = CHART.w - CHART.left - CHART.right;
+        const i = Math.floor(((x - CHART.left) / pw) * BIN_COUNT);
+        hoverBin = i >= 0 && i < BIN_COUNT ? i : -1;
+        if (hoverBin === -1) {
+          distTip.style.display = 'none';
+          return;
+        }
+        showTip();
+        const tw = distTip.offsetWidth;
+        distTip.style.left = `${Math.min(e.clientX + 14, innerWidth - tw - 8)}px`;
+        distTip.style.top = `${e.clientY - distTip.offsetHeight - 10}px`;
+        drawDistribution();
+      });
+      ui.distMode.addEventListener('change', drawDistribution);
+      distCanvas.addEventListener('pointerleave', () => {
+        hoverBin = -1;
+        distTip.style.display = 'none';
+        drawDistribution();
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const frameDt = Math.min(clock.getDelta(), 1 / 30);
+        if (!paused) stepPhysics(frameDt);
+
+        for (const m of molecules) {
+          const t = m.body.translation();
+          const r = m.body.rotation();
+          m.mesh.position.set(t.x, t.y, t.z);
+          m.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+        }
+
+        chartTimer += frameDt;
+        if (chartTimer > 0.25) {
+          chartTimer = 0;
+          drawDistribution();
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      drawDistribution();
+      animate();
+
+      // exposed for automated checks
+      window.__sim = { molecules, measuredTemperature, translationalKE, rotationalKEApprox, thermostat: ui.thermostat, get list() { return molecules; } };
+    </script>
+  </body>
+</html>

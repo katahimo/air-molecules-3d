@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>よそう もんだい：空気の 分子は いくつ？</title>
+    <style>
+      :root {
+        --ink: #222;
+        --sub: #555;
+        --line: #bbb;
+        --accent: #2050d8;
+        --good: #1a8a4a;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #f6f4ee;
+        color: var(--ink);
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+        font-size: 18px;
+        line-height: 1.9;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px 20px 60px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 0 0 8px;
+        padding-left: 10px;
+        border-left: 6px solid var(--accent);
+      }
+      section {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 18px 22px;
+        margin-bottom: 20px;
+      }
+      rt {
+        font-size: 11px;
+      }
+      p {
+        margin: 0 0 10px;
+      }
+
+      /* molecule illustration */
+      .mols {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        align-items: flex-end;
+        margin: 8px 0 4px;
+      }
+      .mols figure {
+        margin: 0;
+        text-align: center;
+      }
+      .mols figcaption {
+        font-size: 16px;
+      }
+      .mols .row {
+        display: flex;
+        gap: 10px;
+      }
+
+      /* choices */
+      .question {
+        font-size: 20px;
+        font-weight: bold;
+        background: #fff8dc;
+        border: 2px solid #e0c060;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 12px 0;
+      }
+      .choices {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+      }
+      @media (max-width: 900px) {
+        .choices {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .card {
+        position: relative;
+        border: 3px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        padding: 8px 8px 10px;
+        text-align: center;
+        cursor: pointer;
+        user-select: none;
+      }
+      .card:hover {
+        border-color: #888;
+      }
+      .card.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px #2050d833;
+      }
+      .card.correct {
+        border-color: var(--good);
+        box-shadow: 0 0 0 4px #1a8a4a44;
+      }
+      .card canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+      }
+      .card .mark {
+        position: absolute;
+        top: 6px;
+        left: 10px;
+        font-size: 26px;
+        font-weight: bold;
+      }
+      .card .badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        font-size: 13px;
+        padding: 0 8px;
+        border-radius: 10px;
+        color: #fff;
+        display: none;
+      }
+      .card.selected .badge.mine {
+        display: block;
+        background: var(--accent);
+      }
+      .card.correct .badge.ok {
+        display: block;
+        background: var(--good);
+      }
+      .card.correct.selected .badge.mine {
+        top: 34px;
+      }
+      .card .count {
+        font-size: 22px;
+        font-weight: bold;
+        line-height: 1.4;
+      }
+      .card .desc {
+        font-size: 16px;
+        color: var(--sub);
+        line-height: 1.4;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+      }
+      .actions button,
+      .actions a {
+        font: inherit;
+        font-size: 18px;
+        padding: 8px 20px;
+        border-radius: 8px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .actions .primary {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      #answer {
+        display: none;
+        border-color: var(--good);
+        border-width: 2px;
+      }
+      #answer.show {
+        display: block;
+      }
+      #answer h2 {
+        border-left-color: var(--good);
+      }
+      .big {
+        font-size: 26px;
+        font-weight: bold;
+        color: var(--good);
+      }
+      table.breakdown {
+        border-collapse: collapse;
+        margin: 6px 0 12px;
+      }
+      table.breakdown td {
+        border-bottom: 1px solid #ddd;
+        padding: 2px 14px 2px 0;
+      }
+      table.breakdown td.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .dot {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        vertical-align: -1px;
+        margin-right: 4px;
+        border: 1px solid #0003;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>よそう もんだい：空気の <ruby>分子<rt>ぶんし</rt></ruby>は いくつ？</h1>
+
+      <section>
+        <h2>空気の 中の 分子</h2>
+        <p>
+          空気は、目に 見えない とても 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）が たくさん 集まって できています。<br />
+          空気の 中で いちばん 多いのは <ruby>窒素<rt>ちっそ</rt></ruby>分子、つぎに 多いのは
+          <ruby>酸素<rt>さんそ</rt></ruby>分子です。 窒素分子の 数は、酸素分子の 約4倍も あります。
+        </p>
+        <div class="mols">
+          <figure>
+            <div class="row" id="o2Pic"></div>
+            <figcaption><span class="dot" style="background: #d42020"></span><ruby>酸素<rt>さんそ</rt></ruby>分子 1こ</figcaption>
+          </figure>
+          <figure>
+            <div class="row" id="n2Pic"></div>
+            <figcaption><span class="dot" style="background: #2050d8"></span><ruby>窒素<rt>ちっそ</rt></ruby>分子 4こ</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>もんだい</h2>
+        <p>
+          分子を <b>1<ruby>億<rt>おく</rt></ruby>倍</b>に 大きくした もけいを 使って、空気の もけいを 作って みましょう。<br />
+          1億倍に すると、窒素分子や 酸素分子の もけいは、直径 約3 cm の 丸い <ruby>原子<rt>げんし</rt></ruby>が 2こ くっついた 形に なります。
+        </p>
+        <div class="question">
+          たて・よこ・高さが どれも 1 m（100 cm）の 箱の 中に、窒素分子や 酸素分子の もけいを
+          いくつぐらい 入れると、本物の 空気と 同じに なるでしょうか。
+        </div>
+        <p style="font-size: 16px; color: var(--sub)">
+          自分の よそうを クリックして えらびましょう。
+        </p>
+
+        <div class="choices" id="choices"></div>
+
+        <div class="actions">
+          <button class="primary" id="showAnswer">こたえを 見る</button>
+          <button id="restart">さいしょから</button>
+        </div>
+      </section>
+
+      <section id="answer">
+        <h2>こたえ</h2>
+        <p class="big">ウ　30こ ぐらい（けっこう すかすか）</p>
+        <p>
+          本物の 空気では、1辺が 1 mm の 10万分の1（10 nm）の 箱の 中に、分子が 25〜30こ ぐらい 入っています。<br />
+          これを 1億倍に すると、1 m の 箱に 30こ ぐらい です。
+        </p>
+        <table class="breakdown">
+          <tr>
+            <td><span class="dot" style="background: #2050d8"></span><ruby>窒素<rt>ちっそ</rt></ruby>分子</td>
+            <td class="num">22こ</td>
+          </tr>
+          <tr>
+            <td><span class="dot" style="background: #d42020"></span><ruby>酸素<rt>さんそ</rt></ruby>分子</td>
+            <td class="num">5こ</td>
+          </tr>
+          <tr>
+            <td><span class="dot" style="background: #d42020"></span><span class="dot" style="background: #f0f0f0"></span>水（<ruby>水蒸気<rt>すいじょうき</rt></ruby>）分子</td>
+            <td class="num">1こ</td>
+          </tr>
+          <tr>
+            <td><b>合計</b></td>
+            <td class="num"><b>28こ</b></td>
+          </tr>
+        </table>
+        <p>
+          空気の 分子と 分子の 間は、とても 広く あいて いて、そこには 何も ありません。<br />
+          そして 分子は じっと して いません。1秒間に 約500 m（ジェット機の 約2倍の 速さ）で 飛び回り、
+          かべや ほかの 分子に ぶつかっては はね返って います。
+        </p>
+        <div class="actions">
+          <a class="primary" href="air_molecules.html?mode=easy">動く もけいで たしかめる</a>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import * as THREE from 'three';
+
+      // ---- molecule geometry at x1e8 scale (metres), same values as air_molecules.html ----
+      const R_N = 0.0155;
+      const R_O = 0.0152;
+      const BOND_N = 0.0110;
+      const BOND_O = 0.0121;
+      const COLOR_N = 0x2050d8;
+      const COLOR_O = 0xd42020;
+      const N2_SHARE = 0.8; // N2 : O2 ~ 4 : 1
+
+      const CHOICES = [
+        { mark: 'ア', count: 3000, label: '3000こ ぐらい', desc: 'かなり つまっている' },
+        { mark: 'イ', count: 300, label: '300こ ぐらい', desc: 'ちょっと つまっている' },
+        { mark: 'ウ', count: 30, label: '30こ ぐらい', desc: 'けっこう すかすか' },
+        { mark: 'エ', count: 3, label: '3こ ぐらい', desc: 'すかすか' },
+      ];
+      const CORRECT = 2;
+
+      // ---- 2D illustration of O2 / N2 (two overlapping spheres) ----
+      function moleculeSvg(color) {
+        const id = `g${Math.random().toString(36).slice(2)}`;
+        return `<svg width="76" height="46" viewBox="0 0 76 46">
+          <defs><radialGradient id="${id}" cx="0.35" cy="0.35" r="0.7">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
+            <stop offset="0.35" stop-color="${color}"/>
+            <stop offset="1" stop-color="${color}" stop-opacity="0.85"/>
+          </radialGradient></defs>
+          <circle cx="26" cy="23" r="20" fill="url(#${id})" stroke="#0004"/>
+          <circle cx="50" cy="23" r="20" fill="url(#${id})" stroke="#0004"/>
+        </svg>`;
+      }
+      document.getElementById('o2Pic').innerHTML = moleculeSvg('#d42020');
+      document.getElementById('n2Pic').innerHTML = moleculeSvg('#2050d8').repeat(4);
+
+      // ---- choice cards ----
+      const choicesEl = document.getElementById('choices');
+      const cards = CHOICES.map((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = `
+          <div class="mark">${c.mark}</div>
+          <div class="badge mine">わたしの よそう</div>
+          <div class="badge ok">せいかい</div>
+          <canvas></canvas>
+          <div class="count">${c.label}</div>
+          <div class="desc">${c.desc}</div>`;
+        choicesEl.appendChild(el);
+        el.addEventListener('click', () => {
+          cards.forEach((other) => other.el.classList.toggle('selected', other.el === el));
+        });
+        return { el, canvas: el.querySelector('canvas'), choice: c };
+      });
+
+      // ---- 3D boxes ----
+      function mulberry32(seed) {
+        return () => {
+          seed |= 0;
+          seed = (seed + 0x6d2b79f5) | 0;
+          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const sphereGeo = new THREE.SphereGeometry(1, 16, 12);
+      const matN = new THREE.MeshStandardMaterial({ color: COLOR_N, roughness: 0.4 });
+      const matO = new THREE.MeshStandardMaterial({ color: COLOR_O, roughness: 0.4 });
+
+      function buildBoxView(canvas, count, seed) {
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xffffff);
+        const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
+        camera.position.set(1.75, 1.25, 2.3);
+        camera.lookAt(0, 0, 0);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.0));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+        sun.position.set(2, 3, 2.5);
+        scene.add(sun);
+
+        const group = new THREE.Group();
+        scene.add(group);
+        group.add(
+          new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+            new THREE.LineBasicMaterial({ color: 0x222222 })
+          )
+        );
+
+        // random, non-overlapping molecule positions
+        const rand = mulberry32(seed);
+        const nCount = Math.round(count * N2_SHARE);
+        const boundR = BOND_O / 2 + R_O + 0.002;
+        const minDist = 2 * boundR;
+        const lim = 0.5 - boundR;
+        const placed = [];
+        while (placed.length < count) {
+          const p = new THREE.Vector3((rand() * 2 - 1) * lim, (rand() * 2 - 1) * lim, (rand() * 2 - 1) * lim);
+          if (placed.every((q) => q.distanceToSquared(p) > minDist * minDist)) placed.push(p);
+        }
+
+        const meshN = new THREE.InstancedMesh(sphereGeo, matN, nCount * 2);
+        const meshO = new THREE.InstancedMesh(sphereGeo, matO, (count - nCount) * 2);
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const axis = new THREE.Vector3();
+        let iN = 0;
+        let iO = 0;
+        placed.forEach((p, k) => {
+          const isN = k < nCount;
+          const r = isN ? R_N : R_O;
+          const half = (isN ? BOND_N : BOND_O) / 2;
+          q.set(rand() - 0.5, rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
+          for (const sgn of [-1, 1]) {
+            axis.set(sgn * half, 0, 0).applyQuaternion(q).add(p);
+            m.compose(axis, q, new THREE.Vector3(r, r, r));
+            if (isN) meshN.setMatrixAt(iN++, m);
+            else meshO.setMatrixAt(iO++, m);
+          }
+        });
+        group.add(meshN, meshO);
+
+        function resize() {
+          const w = canvas.clientWidth;
+          renderer.setSize(w, w, false);
+        }
+        resize();
+        return { renderer, scene, camera, group, resize };
+      }
+
+      const views = cards.map((c, i) => buildBoxView(c.canvas, c.choice.count, 1000 + i * 77));
+      addEventListener('resize', () => views.forEach((v) => v.resize()));
+
+      let angle = 0;
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        angle += clock.getDelta() * 0.25;
+        for (const v of views) {
+          v.group.rotation.y = angle;
+          v.renderer.render(v.scene, v.camera);
+        }
+      }
+      animate();
+
+      // ---- answer ----
+      const answer = document.getElementById('answer');
+      document.getElementById('showAnswer').addEventListener('click', () => {
+        cards[CORRECT].el.classList.add('correct');
+        answer.classList.add('show');
+        answer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.getElementById('restart').addEventListener('click', () => {
+        for (const c of cards) {
+          c.el.classList.remove('selected', 'correct');
+        }
+        answer.classList.remove('show');
+        scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    </script>
+  </body>
+</html>

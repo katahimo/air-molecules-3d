@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>氷・水・水蒸気の分子モデル 3D</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #f4f2ec;
+        color: #222;
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+      }
+      header {
+        padding: 12px 18px 6px;
+      }
+      #titleRow {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0;
+      }
+      #textMode {
+        display: flex;
+        border: 1px solid #888;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      #textMode button {
+        padding: 3px 10px;
+        font-size: 13px;
+        border: none;
+        background: #fff;
+        color: #333;
+        cursor: pointer;
+      }
+      #textMode button.active {
+        background: #333;
+        color: #fff;
+      }
+      #lead {
+        margin: 6px 0 8px;
+        font-size: 14px;
+        color: #444;
+        line-height: 1.7;
+      }
+      #controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 20px;
+        font-size: 14px;
+      }
+      #controls label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #controls input[type="range"] {
+        width: 160px;
+      }
+      #controls button {
+        font: inherit;
+        padding: 3px 14px;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+      }
+      #speedVal {
+        min-width: 15em;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        padding: 8px 18px 18px;
+      }
+      @media (max-width: 1000px) {
+        main {
+          grid-template-columns: 1fr;
+          max-width: 560px;
+          margin: 0 auto;
+        }
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 10px 12px 12px;
+        display: flex;
+        flex-direction: column;
+      }
+      .panel h2 {
+        font-size: 19px;
+        margin: 0;
+      }
+      .panel .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        min-height: 30px;
+      }
+      .panel .head button {
+        font: inherit;
+        font-size: 13px;
+        padding: 2px 10px;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .panel canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        margin: 6px 0;
+        border-radius: 4px;
+        touch-action: none;
+      }
+      .panel .meta {
+        font-size: 13px;
+        color: #555;
+        margin-bottom: 4px;
+      }
+      .panel ul {
+        margin: 0;
+        padding-left: 1.2em;
+        font-size: 15px;
+        line-height: 1.75;
+      }
+      rt {
+        font-size: 9px;
+      }
+      #hint {
+        text-align: center;
+        font-size: 12px;
+        color: #666;
+        padding-bottom: 12px;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div id="titleRow">
+        <h1 data-t="title"></h1>
+        <div id="textMode">
+          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+        </div>
+      </div>
+      <p id="lead" data-t="lead"></p>
+      <div id="controls">
+        <label><span data-t="speedLbl"></span><input id="speed" type="range" min="0" max="3" step="1" value="2" /><span id="speedVal"></span></label>
+        <label><input id="small" type="checkbox" /><span data-t="smallLbl"></span></label>
+        <button id="pause"></button>
+        <button id="reset" data-t="reset"></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel" id="p-ice">
+        <div class="head">
+          <h2 data-t="iceTitle"></h2>
+          <button id="iceView"></button>
+        </div>
+        <canvas></canvas>
+        <div class="meta" data-t="iceMeta"></div>
+        <ul data-t="iceText"></ul>
+      </section>
+      <section class="panel" id="p-water">
+        <div class="head"><h2 data-t="waterTitle"></h2></div>
+        <canvas></canvas>
+        <div class="meta" data-t="waterMeta"></div>
+        <ul data-t="waterText"></ul>
+      </section>
+      <section class="panel" id="p-vapor">
+        <div class="head"><h2 data-t="vaporTitle"></h2></div>
+        <canvas></canvas>
+        <div class="meta" data-t="vaporMeta"></div>
+        <ul data-t="vaporText"></ul>
+      </section>
+    </main>
+    <div id="hint" data-t="hint"></div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+      // ================= units: Å, ps, amu, K =================
+      const KB = 0.831446; // Boltzmann constant in amu·Å²/(ps²·K)
+      const MASS = 18.015; // H2O
+      const SCENE = 0.01; // 1 Å -> 1 cm in the scene (length x1e8)
+      const DT = 0.004; // integration step, ps (0.0075 of the Lennard-Jones time unit)
+
+      // intermolecular attraction (hydrogen bonding lumped into an isotropic Lennard-Jones force between molecules).
+      // eps/k = 600 K keeps 240 molecules liquid at 25 °C (D ~ 0.1 Å²/ps, real water 0.23) with only a few
+      // evaporated molecules; tested over 600 ps without crystallising.
+      const SIGMA = 2.8;
+      const EPS = 600 * KB;
+      const RC = 2.5 * SIGMA;
+      const RC2 = RC * RC;
+      const SKIN = 1.0; // neighbour-list margin, Å
+      const RL = RC + SKIN;
+      const RL2 = RL * RL;
+      const WALL_R = 1.5; // closest approach of a molecule centre to a wall
+
+      // space-filling geometry
+      const R_O = 1.52;
+      const R_H = 1.2;
+      const D_OH = 0.9572;
+      const HALF_HOH = THREE.MathUtils.degToRad(104.52 / 2);
+      // local frame: O at origin, H atoms in the xy plane, bisector along -y
+      const H_LOCAL = [
+        new THREE.Vector3(Math.sin(HALF_HOH) * D_OH, -Math.cos(HALF_HOH) * D_OH, 0),
+        new THREE.Vector3(-Math.sin(HALF_HOH) * D_OH, -Math.cos(HALF_HOH) * D_OH, 0),
+      ];
+
+      const T_ICE = 263.15;
+      const T_WATER = 298.15;
+      const T_VAPOR = 373.15;
+      const BOX_CONDENSED = 25; // Å (25 cm in the scene)
+      const BOX_VAPOR = 100; // Å (1 m in the scene)
+      const N_VAPOR = 20; // 100 °C, 1 atm: n = P/kT = 1.97e25 /m^3 -> 19.7 in (10 nm)^3
+
+      // ================= text =================
+      const SPEED_PRESETS_PS = [1, 2, 5, 10];
+      function formatJaNumber(n) {
+        if (n >= 1e12) return `${+(n / 1e12).toPrecision(3)}兆`;
+        if (n >= 1e8) return `${+(n / 1e8).toPrecision(4)}億`;
+        return n.toLocaleString('ja-JP');
+      }
+      const li = (items) => items.map((s) => `<li>${s}</li>`).join('');
+
+      const TEXTS = {
+        detail: {
+          title: '氷・水・水蒸気の分子モデル（長さ 1 億倍）',
+          lead:
+            '空間充填モデル（O 赤・H 白）。原子半径・結合距離は実寸の 1 億倍。' +
+            '氷と水は 1 辺 25 cm（実寸 2.5 nm）の箱に同じ 240 分子、水蒸気は 1 辺 1 m（実寸 10 nm）の箱に 20 分子。',
+          speedLbl: '再生速度',
+          smallLbl: '原子を縮小表示（配置を見る）',
+          reset: 'リセット',
+          hint: 'ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
+          iceTitle: '氷 Ih（−10 ℃）',
+          iceMeta: '箱 1 辺 25 cm（実寸 2.5 nm）・240 分子・密度 0.92 g/cm³',
+          iceText: li([
+            '六方晶（a = 4.52 Å, c = 7.36 Å）。各分子は隣接 4 分子と水素結合し、水素の配置は氷の規則（2-in-2-out）を満たす。',
+            '分子は格子点のまわりで熱振動（振幅 約 0.15 Å）と回転振動（約 10°）をするだけで、位置は入れ替わらない。',
+            'すき間の多い構造のため、同じ 240 分子で水より体積が約 9 % 大きい。',
+          ]),
+          waterTitle: '液体の水（25 ℃）',
+          waterMeta: '箱 1 辺 25 cm（実寸 2.5 nm）・240 分子',
+          waterText: li([
+            '分子間の引力（水素結合を等方的な Lennard-Jones 力 σ = 2.8 Å、ε/k = 600 K で近似）で凝集する。容器の底面と側面はぬれる壁（ガラスを想定）とし、重力は含まない。',
+            '分子は隣の分子と入れ替わりながら拡散する（このモデルの拡散係数 約 0.1 Å²/ps、実際の水 0.23 Å²/ps）。向きも絶えず変わる。',
+            '液面の分子の一部は蒸発し、また液面に戻る。',
+          ]),
+          vaporTitle: '水蒸気（100 ℃・1 気圧）',
+          vaporMeta: '箱 1 辺 1 m（実寸 10 nm）・20 分子・数密度 2.0×10²⁵ /m³',
+          vaporText: li([
+            '分子は 1 個ずつ離れて直進し、壁や他の分子に当たってはね返る。平均の速さ 約 660 m/s。',
+            '分子は自由に回転する（壁に当たるたびに回転の向きが変わる）。',
+            '点線の箱は氷・水の箱と同じ大きさ（体積 1/64）。液体から気体になると体積は約 1700 倍。',
+          ]),
+          iceView: (top) => (top ? '斜めから見る' : 'c 軸方向から見る'),
+          pause: (p) => (p ? '再開' : '一時停止'),
+          speedVal: (ps) => `× 1/${formatJaNumber(1e12 / ps)}（表示 1 秒 = ${ps} ps）`,
+        },
+        easy: {
+          title: '氷・水・水蒸気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）の 動き',
+          lead:
+            '氷も 水も 水蒸気も、同じ 水の つぶ（分子）で できています。分子を 1億倍に 大きくして 見ると、' +
+            '温度に よって 分子の ならび方や 動き方が ちがいます。（赤＝<ruby>酸素<rt>さんそ</rt></ruby>、白＝<ruby>水素<rt>すいそ</rt></ruby>）',
+          speedLbl: 'スローモーション',
+          smallLbl: 'つぶを 小さく して ならび方を 見る',
+          reset: 'はじめから',
+          hint: 'マウスで ドラッグすると 回せます / ホイールで 近づく・はなれる / スペースキーで とめる',
+          iceTitle: '氷（−10 ℃）',
+          iceMeta: '箱の 1辺 25 cm ・ 分子 240こ',
+          iceText: li([
+            '分子が きちんと ならんで、となりの 分子と 手を つなぐように くっついている。',
+            'その 場所で ぶるぶる ふるえるだけで、動き回らない。だから 氷は 形が 決まっている。',
+            'すき間が 多いので、水より かさが 大きい（だから 氷は 水に うく）。',
+          ]),
+          waterTitle: '水（25 ℃）',
+          waterMeta: '箱の 1辺 25 cm ・ 分子 240こ',
+          waterText: li([
+            '分子どうしが くっついたまま、場所を 入れかえながら 動き回る。だから 水は 入れ物の 形に なる。',
+            '水の 表面から ときどき 分子が 飛び出す（<ruby>蒸発<rt>じょうはつ</rt></ruby>）。',
+          ]),
+          vaporTitle: '水蒸気（100 ℃）',
+          vaporMeta: '箱の 1辺 1 m ・ 分子 20こ',
+          vaporText: li([
+            '分子が 1こずつ ばらばらに なって、速く 飛び回る（1秒間に 約660 m）。',
+            '分子と 分子の 間は すかすか。',
+            '点線の 箱は、氷・水と 同じ 大きさ。水が 水蒸気に なると、かさは 約1700倍に なる。',
+          ]),
+          iceView: (top) => (top ? 'ななめから 見る' : '真上から 見る'),
+          pause: (p) => (p ? 'うごかす' : 'とめる'),
+          speedVal: (ps) => `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ`,
+        },
+      };
+      const TEXT_MODE_KEY = 'airModelTextMode'; // shared with air_molecules.html
+      const urlMode = new URLSearchParams(location.search).get('mode');
+      if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
+      let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
+      const tx = () => TEXTS[textMode];
+
+      // ================= helpers =================
+      function gaussian() {
+        let u = 0;
+        while (u === 0) u = Math.random();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+      }
+      function randomQuaternion() {
+        return new THREE.Quaternion(gaussian(), gaussian(), gaussian(), gaussian()).normalize();
+      }
+      const _axis = new THREE.Vector3();
+      const _dq = new THREE.Quaternion();
+      // q <- rotation(vector rx,ry,rz; |r| = angle) * q
+      function rotateBy(q, rx, ry, rz) {
+        const ang = Math.hypot(rx, ry, rz);
+        if (ang < 1e-12) return;
+        _axis.set(rx / ang, ry / ang, rz / ang);
+        _dq.setFromAxisAngle(_axis, ang);
+        q.premultiply(_dq);
+      }
+
+      // ================= ice Ih lattice with ice-rule proton arrangement =================
+      function buildIce(nx, ny, nz) {
+        const a = 4.52;
+        const c = 7.36;
+        const zf = 0.0625;
+        const A1 = [a, 0, 0];
+        const A2 = [-a / 2, (Math.sqrt(3) / 2) * a, 0];
+        const basis = [
+          [1 / 3, 2 / 3, zf],
+          [2 / 3, 1 / 3, 0.5 + zf],
+          [2 / 3, 1 / 3, 1 - zf],
+          [1 / 3, 2 / 3, 0.5 - zf],
+        ];
+        const L = [nx * a, ny * Math.sqrt(3) * a, nz * c];
+        const e = 1e-6;
+        const margin = 3.5;
+        const pts = [];
+        const R = nx + ny + 4;
+        for (let i = -R; i <= R; i++)
+          for (let j = -R; j <= R; j++)
+            for (let k = -2; k <= nz + 1; k++)
+              for (const [u, v, w] of basis) {
+                const x = (u + i) * A1[0] + (v + j) * A2[0];
+                const y = (u + i) * A1[1] + (v + j) * A2[1];
+                const z = (w + k) * c;
+                const inside = x >= -e && x < L[0] - e && y >= -e && y < L[1] - e && z >= -e && z < L[2] - e;
+                const near = x > -margin && x < L[0] + margin && y > -margin && y < L[1] + margin && z > -margin && z < L[2] + margin;
+                if (near) pts.push({ p: new THREE.Vector3(x, y, z), inside });
+              }
+        const inner = pts.filter((q) => q.inside);
+        const index = new Map(inner.map((q, i) => [q, i]));
+
+        // tetrahedral neighbour directions; bonds to molecules outside the block are dangling
+        const neigh = inner.map(() => ({ bonds: [], dangling: [] }));
+        const edges = [];
+        inner.forEach((q, i) => {
+          for (const o of pts) {
+            if (o === q) continue;
+            const d = o.p.distanceTo(q.p);
+            if (d > 3.0) continue;
+            const dir = o.p.clone().sub(q.p).normalize();
+            if (o.inside) {
+              const j = index.get(o);
+              if (j > i) edges.push([i, j]);
+            } else {
+              neigh[i].dangling.push(dir);
+            }
+          }
+        });
+
+        // orient every hydrogen bond donor -> acceptor along Euler circuits so that each molecule
+        // donates at most 2 (interior molecules: exactly 2 in, 2 out = the ice rule)
+        const n = inner.length;
+        const DUMMY = n;
+        const adj = Array.from({ length: n + 1 }, () => []);
+        const allEdges = edges.map(([u, v]) => ({ u, v, used: false, real: true }));
+        const degree = new Array(n).fill(0);
+        for (const [u, v] of edges) {
+          degree[u]++;
+          degree[v]++;
+        }
+        for (let i = 0; i < n; i++) if (degree[i] % 2) allEdges.push({ u: i, v: DUMMY, used: false, real: false });
+        allEdges.forEach((ed, id) => {
+          adj[ed.u].push(id);
+          adj[ed.v].push(id);
+        });
+        const ptr = new Array(n + 1).fill(0);
+        const donors = inner.map(() => []);
+        for (let s = 0; s <= n; s++) {
+          const stack = [s];
+          while (stack.length) {
+            const v = stack[stack.length - 1];
+            while (ptr[v] < adj[v].length && allEdges[adj[v][ptr[v]]].used) ptr[v]++;
+            if (ptr[v] === adj[v].length) {
+              stack.pop();
+              continue;
+            }
+            const ed = allEdges[adj[v][ptr[v]]];
+            ed.used = true;
+            const w = ed.u === v ? ed.v : ed.u;
+            if (ed.real) donors[v].push(inner[w].p.clone().sub(inner[v].p).normalize());
+            stack.push(w);
+          }
+        }
+
+        // crystal (x, y, z=c) -> world (x, z=c up, y); centre horizontally
+        const toWorld = (p) => new THREE.Vector3(p.x, p.z, p.y);
+        const molecules = inner.map((q, i) => {
+          const dirs = donors[i].slice(0, 2);
+          for (const dd of neigh[i].dangling) if (dirs.length < 2) dirs.push(dd);
+          const d1 = toWorld(dirs[0]);
+          const d2 = toWorld(dirs[1]);
+          const b = d1.clone().add(d2).normalize();
+          const p = d1.clone().sub(d2).normalize();
+          const ey = b.clone().negate();
+          const ez = new THREE.Vector3().crossVectors(p, ey);
+          const m = new THREE.Matrix4().makeBasis(p, ey, ez);
+          return { site: toWorld(q.p), q: new THREE.Quaternion().setFromRotationMatrix(m) };
+        });
+        const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+        const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+        for (const m of molecules) {
+          min.min(m.site);
+          max.max(m.site);
+        }
+        const shift = new THREE.Vector3(
+          BOX_CONDENSED / 2 - (min.x + max.x) / 2,
+          2.0 - min.y,
+          BOX_CONDENSED / 2 - (min.z + max.z) / 2
+        );
+        for (const m of molecules) m.site.add(shift);
+        return molecules;
+      }
+
+      // ================= molecular dynamics =================
+      class Sim {
+        constructor({ kind, n, box, T }) {
+          this.kind = kind;
+          this.n = n;
+          this.box = box;
+          this.T = T;
+          this.pos = new Float64Array(3 * n);
+          this.vel = new Float64Array(3 * n);
+          this.frc = new Float64Array(3 * n);
+          this.quat = Array.from({ length: n }, () => new THREE.Quaternion());
+          this.gamma = kind === 'ice' ? 1.0 : kind === 'water' ? 0.5 : 0; // Langevin friction, 1/ps
+          this.eps = EPS; // Lennard-Jones well depth
+          this.floorEps = 3 * EPS; // water only: depth scale of the attractive (wetted) floor
+          this.sideEps = 1.5 * EPS; // water only: side walls, wetted like glass (3 eps makes a film climb the walls)
+          // neighbour list built from a cell list
+          this.nc = Math.max(1, Math.floor(box / RL));
+          this.head = new Int32Array(this.nc ** 3);
+          this.next = new Int32Array(n);
+          this.cellOf = new Int32Array(n);
+          this.pairI = new Int32Array(64 * n);
+          this.pairJ = new Int32Array(64 * n);
+          this.nPairs = 0;
+          this.posAtBuild = new Float64Array(3 * n);
+          this.reset();
+        }
+
+        thermalVelocity(i) {
+          const s = Math.sqrt((KB * this.T) / MASS);
+          for (let d = 0; d < 3; d++) this.vel[3 * i + d] = gaussian() * s;
+        }
+
+        reset() {
+          const { n } = this;
+          if (this.kind === 'ice') {
+            const mols = buildIce(5, 3, 2);
+            this.sites = new Float64Array(3 * n);
+            this.baseQuat = mols.map((m) => m.q);
+            this.lib = new Float64Array(3 * n); // libration angles
+            mols.forEach((m, i) => {
+              this.sites.set([m.site.x, m.site.y, m.site.z], 3 * i);
+              this.pos.set([m.site.x, m.site.y, m.site.z], 3 * i);
+              this.quat[i].copy(m.q);
+            });
+            // spring constant for an rms displacement of 0.15 Å per axis
+            this.kSpring = (KB * this.T) / 0.15 ** 2;
+          } else if (this.kind === 'water') {
+            // simple cubic start, 3.1 Å spacing, bottom layers
+            const spots = [];
+            const sp = 3.1;
+            const per = 8;
+            const off = (this.box - (per - 1) * sp) / 2;
+            for (let y = 0; y < 5; y++)
+              for (let x = 0; x < per; x++)
+                for (let z = 0; z < per; z++) spots.push([off + x * sp, 2.0 + y * sp, off + z * sp]);
+            for (let i = 0; i < n; i++) {
+              this.pos.set(spots[i], 3 * i);
+              this.quat[i].copy(randomQuaternion());
+            }
+          } else {
+            const lim = this.box - 2 * WALL_R;
+            for (let i = 0; i < n; i++) {
+              let ok = false;
+              while (!ok) {
+                for (let d = 0; d < 3; d++) this.pos[3 * i + d] = WALL_R + Math.random() * lim;
+                ok = true;
+                for (let j = 0; j < i; j++) {
+                  const dx = this.pos[3 * i] - this.pos[3 * j];
+                  const dy = this.pos[3 * i + 1] - this.pos[3 * j + 1];
+                  const dz = this.pos[3 * i + 2] - this.pos[3 * j + 2];
+                  if (dx * dx + dy * dy + dz * dz < 36) ok = false;
+                }
+              }
+              this.quat[i].copy(randomQuaternion());
+            }
+            this.omega = new Float64Array(3 * n);
+            for (let i = 0; i < n; i++) this.thermalOmega(i);
+          }
+          this.nPairs = -1; // force a neighbour-list rebuild
+          for (let i = 0; i < n; i++) this.thermalVelocity(i);
+          // remove the sampling error of n draws so every panel starts exactly at its temperature
+          const f = Math.sqrt(this.T / this.temperature());
+          for (let a = 0; a < 3 * n; a++) this.vel[a] *= f;
+          this.computeForces();
+        }
+
+        // free rotation of a vapour molecule (I ~ 1.2 amu·Å²)
+        thermalOmega(i) {
+          const s = Math.sqrt((KB * this.T) / 1.2);
+          for (let d = 0; d < 3; d++) this.omega[3 * i + d] = gaussian() * s;
+        }
+
+        computeForces() {
+          const { n, pos, frc } = this;
+          frc.fill(0);
+          if (this.kind === 'ice') {
+            const k = this.kSpring;
+            for (let a = 0; a < 3 * n; a++) frc[a] = -k * (pos[a] - this.sites[a]);
+            return;
+          }
+          // Lennard-Jones pairs from the neighbour list
+          if (this.listStale()) this.buildList();
+          const s2 = SIGMA * SIGMA;
+          const eps24 = 24 * this.eps;
+          const { pairI, pairJ } = this;
+          for (let k = 0; k < this.nPairs; k++) {
+            const i = 3 * pairI[k];
+            const j = 3 * pairJ[k];
+            const dx = pos[i] - pos[j];
+            const dy = pos[i + 1] - pos[j + 1];
+            const dz = pos[i + 2] - pos[j + 2];
+            let r2 = dx * dx + dy * dy + dz * dz;
+            if (r2 > RC2) continue;
+            r2 = Math.max(r2, 0.6 * s2);
+            const inv2 = s2 / r2;
+            const inv6 = inv2 * inv2 * inv2;
+            const fr = (eps24 * inv6 * (2 * inv6 - 1)) / r2;
+            frc[i] += fr * dx;
+            frc[i + 1] += fr * dy;
+            frc[i + 2] += fr * dz;
+            frc[j] -= fr * dx;
+            frc[j + 1] -= fr * dy;
+            frc[j + 2] -= fr * dz;
+          }
+          if (this.kind === 'water') {
+            // attractive floor (9-3 wall): water wets the bottom of the container
+            // 9-3 wall: force pushing away from a wall at distance d (attractive beyond 0.86 s)
+            const s = 2.33;
+            const s3 = s ** 3;
+            const s9 = s ** 9;
+            const reach = 3 * s;
+            const wallForce = (ew, d) => {
+              const d2 = d * d;
+              const d4 = d2 * d2;
+              return ew * ((1.2 * s9) / (d4 * d4 * d2) - (3 * s3) / d4);
+            };
+            const L = this.box;
+            for (let i = 0; i < n; i++) {
+              const x = pos[3 * i];
+              const y = pos[3 * i + 1];
+              const z = pos[3 * i + 2];
+              if (y < reach) frc[3 * i + 1] += wallForce(this.floorEps, y);
+              if (this.sideEps > 0) {
+                if (x < reach) frc[3 * i] += wallForce(this.sideEps, x);
+                if (L - x < reach) frc[3 * i] -= wallForce(this.sideEps, L - x);
+                if (z < reach) frc[3 * i + 2] += wallForce(this.sideEps, z);
+                if (L - z < reach) frc[3 * i + 2] -= wallForce(this.sideEps, L - z);
+              }
+            }
+          }
+        }
+
+        listStale() {
+          if (this.nPairs < 0) return true;
+          const lim = (SKIN / 2) ** 2;
+          const { pos, posAtBuild } = this;
+          for (let i = 0; i < 3 * this.n; i += 3) {
+            const dx = pos[i] - posAtBuild[i];
+            const dy = pos[i + 1] - posAtBuild[i + 1];
+            const dz = pos[i + 2] - posAtBuild[i + 2];
+            if (dx * dx + dy * dy + dz * dz > lim) return true;
+          }
+          return false;
+        }
+
+        buildList() {
+          const { n, pos, nc, head, next, cellOf } = this;
+          const cs = this.box / nc;
+          head.fill(-1);
+          const ci = (x) => Math.min(nc - 1, Math.max(0, Math.floor(x / cs)));
+          for (let i = 0; i < n; i++) {
+            const id = (ci(pos[3 * i]) * nc + ci(pos[3 * i + 1])) * nc + ci(pos[3 * i + 2]);
+            cellOf[i] = id;
+            next[i] = head[id];
+            head[id] = i;
+          }
+          let k = 0;
+          for (let i = 0; i < n; i++) {
+            const id = cellOf[i];
+            const cz = id % nc;
+            const cy = ((id - cz) / nc) % nc;
+            const cx = (id - cz - cy * nc) / (nc * nc);
+            for (let ax = Math.max(0, cx - 1); ax <= Math.min(nc - 1, cx + 1); ax++)
+              for (let ay = Math.max(0, cy - 1); ay <= Math.min(nc - 1, cy + 1); ay++)
+                for (let az = Math.max(0, cz - 1); az <= Math.min(nc - 1, cz + 1); az++)
+                  for (let j = head[(ax * nc + ay) * nc + az]; j !== -1; j = next[j]) {
+                    if (j <= i) continue;
+                    const dx = pos[3 * i] - pos[3 * j];
+                    const dy = pos[3 * i + 1] - pos[3 * j + 1];
+                    const dz = pos[3 * i + 2] - pos[3 * j + 2];
+                    if (dx * dx + dy * dy + dz * dz > RL2) continue;
+                    if (k >= this.pairI.length) {
+                      const grow = (a) => {
+                        const b = new Int32Array(a.length * 2);
+                        b.set(a);
+                        return b;
+                      };
+                      this.pairI = grow(this.pairI);
+                      this.pairJ = grow(this.pairJ);
+                    }
+                    this.pairI[k] = i;
+                    this.pairJ[k] = j;
+                    k++;
+                  }
+          }
+          this.nPairs = k;
+          this.posAtBuild.set(pos);
+        }
+
+        // hard, perfectly elastic walls
+        walls(i) {
+          const { pos, vel } = this;
+          const lo = WALL_R;
+          const hi = this.box - WALL_R;
+          let hit = false;
+          for (let d = 0; d < 3; d++) {
+            const a = 3 * i + d;
+            if (pos[a] < lo) {
+              pos[a] = 2 * lo - pos[a];
+              vel[a] = Math.abs(vel[a]);
+              hit = true;
+            } else if (pos[a] > hi) {
+              pos[a] = 2 * hi - pos[a];
+              vel[a] = -Math.abs(vel[a]);
+              hit = true;
+            }
+          }
+          if (hit && this.kind === 'vapor') this.thermalOmega(i);
+        }
+
+        step(dt) {
+          const { n, pos, vel, frc } = this;
+          const h = (0.5 * dt) / MASS;
+          for (let a = 0; a < 3 * n; a++) {
+            vel[a] += h * frc[a];
+            pos[a] += vel[a] * dt;
+          }
+          if (this.kind !== 'ice') for (let i = 0; i < n; i++) this.walls(i);
+          this.computeForces();
+          for (let a = 0; a < 3 * n; a++) vel[a] += h * frc[a];
+        }
+
+        // Langevin thermostat (exact Ornstein-Uhlenbeck update over `span` ps)
+        thermostat(span) {
+          if (this.gamma <= 0) return;
+          const c1 = Math.exp(-this.gamma * span);
+          const c2 = Math.sqrt(((1 - c1 * c1) * KB * this.T) / MASS);
+          for (let a = 0; a < 3 * this.n; a++) this.vel[a] = c1 * this.vel[a] + c2 * gaussian();
+        }
+
+        // orientation dynamics, advanced once per displayed frame over `span` ps
+        rotate(span) {
+          const { n } = this;
+          if (this.kind === 'ice') {
+            // libration: Ornstein-Uhlenbeck small-angle wobble (rms 10°, correlation 0.3 ps) about the lattice orientation
+            const rms = THREE.MathUtils.degToRad(10);
+            const f = Math.exp(-span / 0.3);
+            const g = rms * Math.sqrt(1 - f * f);
+            for (let i = 0; i < n; i++) {
+              for (let d = 0; d < 3; d++) this.lib[3 * i + d] = f * this.lib[3 * i + d] + g * gaussian();
+              this.quat[i].copy(this.baseQuat[i]);
+              rotateBy(this.quat[i], this.lib[3 * i], this.lib[3 * i + 1], this.lib[3 * i + 2]);
+            }
+          } else if (this.kind === 'water') {
+            // rotational diffusion hindered by hydrogen bonds (D_r = 0.1 rad²/ps, reorientation ~ 2-3 ps)
+            const s = Math.sqrt(2 * 0.1 * span);
+            for (let i = 0; i < n; i++) rotateBy(this.quat[i], gaussian() * s, gaussian() * s, gaussian() * s);
+          } else {
+            for (let i = 0; i < n; i++) {
+              rotateBy(this.quat[i], this.omega[3 * i] * span, this.omega[3 * i + 1] * span, this.omega[3 * i + 2] * span);
+            }
+          }
+        }
+
+        advance(span) {
+          const steps = Math.max(1, Math.round(span / DT));
+          const dt = span / steps;
+          for (let s = 0; s < steps; s++) this.step(dt);
+          this.thermostat(span);
+          this.rotate(span);
+        }
+
+        temperature() {
+          let s = 0;
+          for (let a = 0; a < 3 * this.n; a++) s += this.vel[a] * this.vel[a];
+          return (MASS * s) / (3 * this.n * KB);
+        }
+      }
+
+      // ================= rendering =================
+      const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
+      const matO = new THREE.MeshStandardMaterial({ color: 0xd42020, roughness: 0.35 });
+      const matH = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.45 });
+
+      function makeView(panel, sim, { refBox = false } = {}) {
+        const canvas = panel.querySelector('canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xfbfaf7);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.9));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+        sun.position.set(2, 3, 2.5);
+        scene.add(sun);
+
+        const L = sim.box * SCENE;
+        const boxGeo = new THREE.BoxGeometry(L, L, L);
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 }));
+        edges.position.set(L / 2, L / 2, L / 2);
+        scene.add(edges);
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(L, L),
+          new THREE.MeshBasicMaterial({ color: 0xd8d2c4, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(L / 2, 0, L / 2);
+        scene.add(floor);
+
+        if (refBox) {
+          // the condensed-phase container, drawn to the same scale
+          const l = BOX_CONDENSED * SCENE;
+          const ref = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(l, l, l)),
+            new THREE.LineDashedMaterial({ color: 0x555555, dashSize: 0.015, gapSize: 0.012 })
+          );
+          ref.computeLineDistances();
+          ref.position.set(L / 2, l / 2, L / 2);
+          scene.add(ref);
+        }
+
+        const meshO = new THREE.InstancedMesh(sphereGeo, matO, sim.n);
+        const meshH = new THREE.InstancedMesh(sphereGeo, matH, sim.n * 2);
+        scene.add(meshO, meshH);
+
+        const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
+        const target = new THREE.Vector3(L / 2, L * 0.42, L / 2);
+        const dist = L * 2.55;
+        const obliqueDir = new THREE.Vector3(0.62, 0.48, 0.78).normalize();
+        camera.position.copy(target).addScaledVector(obliqueDir, dist);
+        const controls = new OrbitControls(camera, canvas);
+        controls.target.copy(target);
+        controls.enableDamping = true;
+
+        const m4 = new THREE.Matrix4();
+        const v = new THREE.Vector3();
+        const s = new THREE.Vector3();
+        const hp = new THREE.Vector3();
+
+        function update(atomScale) {
+          const { pos, quat } = sim;
+          for (let i = 0; i < sim.n; i++) {
+            v.set(pos[3 * i] * SCENE, pos[3 * i + 1] * SCENE, pos[3 * i + 2] * SCENE);
+            s.setScalar(R_O * SCENE * atomScale);
+            m4.compose(v, quat[i], s);
+            meshO.setMatrixAt(i, m4);
+            s.setScalar(R_H * SCENE * atomScale);
+            for (let k = 0; k < 2; k++) {
+              hp.copy(H_LOCAL[k]).applyQuaternion(quat[i]).multiplyScalar(SCENE).add(v);
+              m4.compose(hp, quat[i], s);
+              meshH.setMatrixAt(2 * i + k, m4);
+            }
+          }
+          meshO.instanceMatrix.needsUpdate = true;
+          meshH.instanceMatrix.needsUpdate = true;
+        }
+
+        function resize() {
+          const w = canvas.clientWidth;
+          renderer.setSize(w, w, false);
+        }
+        resize();
+
+        function setTopView(top) {
+          if (top) camera.position.set(target.x, target.y + dist, target.z + 1e-4);
+          else camera.position.copy(target).addScaledVector(obliqueDir, dist);
+          controls.update();
+        }
+
+        return {
+          sim,
+          update,
+          resize,
+          setTopView,
+          render() {
+            controls.update();
+            renderer.render(scene, camera);
+          },
+        };
+      }
+
+      const sims = {
+        ice: new Sim({ kind: 'ice', n: 240, box: BOX_CONDENSED, T: T_ICE }),
+        water: new Sim({ kind: 'water', n: 240, box: BOX_CONDENSED, T: T_WATER }),
+        vapor: new Sim({ kind: 'vapor', n: N_VAPOR, box: BOX_VAPOR, T: T_VAPOR }),
+      };
+      const views = [
+        makeView(document.getElementById('p-ice'), sims.ice),
+        makeView(document.getElementById('p-water'), sims.water),
+        makeView(document.getElementById('p-vapor'), sims.vapor, { refBox: true }),
+      ];
+      addEventListener('resize', () => views.forEach((v) => v.resize()));
+
+      // ================= UI =================
+      const ui = {
+        speed: document.getElementById('speed'),
+        speedVal: document.getElementById('speedVal'),
+        small: document.getElementById('small'),
+        pause: document.getElementById('pause'),
+        reset: document.getElementById('reset'),
+        iceView: document.getElementById('iceView'),
+      };
+      let psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
+      let paused = false;
+      let iceTop = false;
+
+      function refreshLabels() {
+        ui.speedVal.textContent = tx().speedVal(psPerSecond);
+        ui.pause.textContent = tx().pause(paused);
+        ui.iceView.textContent = tx().iceView(iceTop);
+      }
+      function applyTextMode() {
+        for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+        for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
+        refreshLabels();
+      }
+      for (const b of document.querySelectorAll('#textMode button')) {
+        b.addEventListener('click', () => {
+          textMode = b.dataset.mode;
+          localStorage.setItem(TEXT_MODE_KEY, textMode);
+          applyTextMode();
+        });
+      }
+      applyTextMode();
+
+      ui.speed.addEventListener('input', () => {
+        psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
+        refreshLabels();
+      });
+      function togglePause() {
+        paused = !paused;
+        refreshLabels();
+      }
+      ui.pause.addEventListener('click', togglePause);
+      ui.reset.addEventListener('click', () => Object.values(sims).forEach((s) => s.reset()));
+      ui.iceView.addEventListener('click', () => {
+        iceTop = !iceTop;
+        views[0].setTopView(iceTop);
+        refreshLabels();
+      });
+      addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        }
+      });
+
+      // ================= loop =================
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const frameDt = Math.min(clock.getDelta(), 1 / 30);
+        if (!paused) {
+          const span = frameDt * psPerSecond; // ps of real time this frame
+          for (const s of Object.values(sims)) s.advance(span);
+        }
+        const atomScale = ui.small.checked ? 0.45 : 1;
+        for (const v of views) {
+          v.update(atomScale);
+          v.render();
+        }
+      }
+      animate();
+
+      // exposed for automated checks
+      window.__sims = sims;
+      window.__Sim = Sim;
+    </script>
+  </body>
+</html>
