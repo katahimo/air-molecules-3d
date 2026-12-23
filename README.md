@@ -2,7 +2,7 @@
 
 空気や水の分子を長さ 1 億倍に拡大し、ブラウザー上の 3D モデルで動かして観察する教材。
 
-公開ページ：https://katahimo-dev.github.io/air-molecules-3d/
+公開ページ：https://bunshi.katahimo.com/
 
 ## 教材一覧
 
