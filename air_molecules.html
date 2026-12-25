@@ -28,6 +28,31 @@
         border: 1px solid #ccc;
         border-radius: 6px;
       }
+      #sideToggle {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        padding: 8px 14px;
+        border: none;
+        border-bottom: 1px solid #ddd;
+        background: #fff;
+        color: #333;
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+      }
+      #side.collapsed {
+        width: auto;
+      }
+      #side.collapsed #sideToggle {
+        border-bottom: none;
+      }
+      #side.collapsed #sideBody {
+        display: none;
+      }
       #panel {
         padding: 12px 14px;
         font-size: 13px;
@@ -298,6 +323,8 @@
   </head>
   <body>
     <div id="side">
+    <button id="sideToggle" type="button" aria-controls="sideBody"></button>
+    <div id="sideBody">
     <div id="panel">
       <div id="titleRow">
         <h1 data-t="title"></h1>
@@ -365,6 +392,7 @@
       </div>
       <canvas id="distCanvas"></canvas>
       <div id="distNote"></div>
+    </div>
     </div>
     </div>
     <div id="distTip"></div>
@@ -856,6 +884,19 @@
         if (e.key === 'Escape') hideInfo();
       });
 
+      // phones start with the settings folded so the molecules are visible
+      const isNarrow = innerWidth <= 700;
+      const sideToggle = document.getElementById('sideToggle');
+      function setSideCollapsed(collapsed) {
+        hideInfo();
+        sidePanel.classList.toggle('collapsed', collapsed);
+        sidePanel.scrollTop = 0;
+        sideToggle.setAttribute('aria-expanded', String(!collapsed));
+        sideToggle.textContent = collapsed ? '▼ 設定を開く' : '▲ 設定を閉じる';
+      }
+      sideToggle.addEventListener('click', () => setSideCollapsed(!sidePanel.classList.contains('collapsed')));
+      setSideCollapsed(isNarrow || innerHeight <= 500); // short = phone held sideways
+
       const TEXT_MODE_KEY = 'airModelTextMode';
       // ?mode=easy|detail (e.g. linked from air_quiz.html) overrides the remembered choice
       const urlMode = new URLSearchParams(location.search).get('mode');
@@ -901,6 +942,11 @@
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.set(-0.3, -0.05, 0); // shift the box right of the left column
+      if (isNarrow) {
+        // no column beside the box: center it and back off until its width fits the portrait screen
+        controls.target.set(0, 0, 0);
+        camera.position.setLength(Math.max(2.9, 2.1 / camera.aspect));
+      }
       controls.enableDamping = true;
       controls.minDistance = 0.3;
       controls.maxDistance = 8;
