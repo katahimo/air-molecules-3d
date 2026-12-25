@@ -22,6 +22,7 @@
         top: 12px;
         left: 12px;
         width: 340px;
+        max-width: calc(100vw - 26px);
         max-height: calc(100vh - 24px);
         overflow-y: auto;
         background: #ffffffe6;
@@ -246,6 +247,7 @@
         position: fixed;
         display: none;
         width: 400px;
+        max-width: calc(100vw - 24px);
         max-height: calc(100vh - 24px);
         overflow-y: auto;
         box-sizing: border-box;
@@ -830,10 +832,22 @@
         icon.classList.add('open');
         infoPop.style.display = 'block';
         infoPop.scrollTop = 0;
-        // to the right of the side panel, top edge level with the icon, kept inside the viewport
-        const iconTop = icon.getBoundingClientRect().top;
-        infoPop.style.left = `${sidePanel.getBoundingClientRect().right + 8}px`;
-        infoPop.style.top = `${Math.max(12, Math.min(iconTop - 10, innerHeight - infoPop.offsetHeight - 12))}px`;
+        infoPop.style.maxHeight = '';
+        const iconRect = icon.getBoundingClientRect();
+        const rightOfPanel = sidePanel.getBoundingClientRect().right + 8;
+        if (rightOfPanel + infoPop.offsetWidth + 12 <= innerWidth) {
+          // to the right of the side panel, top edge level with the icon, kept inside the viewport
+          infoPop.style.left = `${rightOfPanel}px`;
+          infoPop.style.top = `${Math.max(12, Math.min(iconRect.top - 10, innerHeight - infoPop.offsetHeight - 12))}px`;
+        } else {
+          // no room beside the panel: below the icon, or above it when it does not fit below and above is roomier
+          const roomBelow = innerHeight - iconRect.bottom - 8 - 12;
+          const roomAbove = iconRect.top - 8 - 12;
+          const below = infoPop.offsetHeight <= roomBelow || roomBelow >= roomAbove;
+          infoPop.style.maxHeight = `${below ? roomBelow : roomAbove}px`;
+          infoPop.style.left = '12px';
+          infoPop.style.top = `${below ? iconRect.bottom + 8 : iconRect.top - 8 - infoPop.offsetHeight}px`;
+        }
       }
       function hideInfo() {
         clearTimeout(infoHideTimer);
