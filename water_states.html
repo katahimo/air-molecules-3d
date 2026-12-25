@@ -872,14 +872,47 @@
       const WHITE = '#f4f4f4';
 
       const FIG = {
-        bond: `<svg class="fig" viewBox="0 0 320 170" role="img" aria-label="2 個の水分子の水素結合">
-          <path d="M68 43L80 90L128 90M248 52L218 90L248 128" fill="none" stroke="#777" stroke-width="5" />
-          <path d="M139 90H201" stroke="#d08a00" stroke-width="3" stroke-dasharray="5 4" />
-          ${atom(80, 90, 17, RED)}${atom(68, 43, 11, WHITE)}${atom(128, 90, 11, WHITE)}
-          ${atom(218, 90, 17, RED)}${atom(248, 52, 11, WHITE)}${atom(248, 128, 11, WHITE)}
-          <path d="M80 122V134M218 112V134M80 130H218" fill="none" stroke="#555" />
-          <text x="149" y="146" text-anchor="middle">O…O 2.76 Å</text><text x="168" y="80" text-anchor="middle">水素結合</text>
-          <text x="46" y="96">δ−</text><text x="122" y="112">δ+</text><text x="82" y="34">δ+</text><text x="196" y="68">δ−</text><text x="90" y="72">104.5°</text></svg>`,
+        // two hydrogen-bonded molecules drawn to scale with the radii of the 3D model, all atoms in the plane of the page
+        bond: (() => {
+          const k = 36; // px per Å
+          const O1 = [94, 88];
+          const O2 = [O1[0] + 2.76 * k, O1[1]];
+          const at = ([x, y], deg) => [x + D_OH * k * Math.cos((deg * Math.PI) / 180), y - D_OH * k * Math.sin((deg * Math.PI) / 180)];
+          const Hs = [at(O1, 104.52), at(O1, 0), at(O2, 52.26), at(O2, -52.26)];
+          const atoms = [O1, O2, ...Hs].map(([x, y], i) => ({ x, y, r: (i < 2 ? R_O : R_H) * k, fill: i < 2 ? 'bondO' : 'bondH' }));
+          // two overlapping spheres meet along a straight line in this view: cut each circle at those lines
+          const visible = (p) => {
+            let pts = range(0, 2 * Math.PI, 120).map((t) => [p.x + p.r * Math.cos(t), p.y + p.r * Math.sin(t)]);
+            for (const q of atoms) {
+              if (q === p) continue;
+              const side = ([x, y]) => (x - q.x) ** 2 + (y - q.y) ** 2 - q.r ** 2 - ((x - p.x) ** 2 + (y - p.y) ** 2 - p.r ** 2); // >= 0: belongs to p
+              pts = pts.flatMap((u, i) => {
+                const w = pts[(i + 1) % pts.length];
+                const [su, sw] = [side(u), side(w)];
+                const cross = su * sw < 0 ? [u.map((c, d) => c + ((w[d] - c) * su) / (su - sw))] : [];
+                return su >= 0 ? [u, ...cross] : cross;
+              });
+            }
+            return `<path d="M${pts.map((v) => v.map((c) => c.toFixed(1)).join(' ')).join('L')}Z" fill="url(#${p.fill})" stroke="#0005" stroke-width="0.8" />`;
+          };
+          const shade = (id, light, dark) =>
+            `<radialGradient id="${id}" cx="0.4" cy="0.3" r="0.8"><stop offset="0" stop-color="${light}" /><stop offset="1" stop-color="${dark}" /></radialGradient>`;
+          const line = (a, b) => `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="#0007" stroke-width="1.5" />`;
+          const sign = ([x, y], text, dx, dy, color) => `<text x="${x + dx}" y="${y + dy}" text-anchor="middle" style="fill: ${color}; font-size: 13px; font-weight: 700">${text}</text>`;
+          const dot = ([x, y]) => `<circle cx="${x}" cy="${y}" r="2" />`;
+          return `<svg class="fig" viewBox="0 0 320 202" role="img" aria-label="水素結合した 2 個の水分子の空間充填モデル">
+            <defs>${shade('bondO', '#f0605c', '#b01414')}${shade('bondH', '#ffffff', '#c9c9c9')}</defs>
+            ${atoms.map(visible).join('')}
+            ${line(O1, Hs[0])}${line(O1, Hs[1])}${line(O2, Hs[2])}${line(O2, Hs[3])}
+            <path d="M${Hs[1].join(' ')}L${O2.join(' ')}" stroke="#ffd34d" stroke-width="3" stroke-dasharray="5 3" />
+            ${[O1, O2, ...Hs].map(dot).join('')}
+            ${sign(O1, 'δ−', -26, 6, '#fff')}${sign(O2, 'δ−', 26, 5, '#fff')}
+            ${sign(Hs[0], 'δ+', -4, -14, '#333')}${sign(Hs[1], 'δ+', 8.5, 22, '#333')}${sign(Hs[2], 'δ+', 14, -10, '#333')}${sign(Hs[3], 'δ+', 14, 18, '#333')}
+            <path d="M${(Hs[1][0] + O2[0]) / 2} 84V20" stroke="#555" /><text x="${(Hs[1][0] + O2[0]) / 2}" y="14" text-anchor="middle">水素結合</text>
+            <path d="M${O1[0]} 160V182M${O2[0]} 160V182M${O1[0]} 177H${O2[0]}" fill="none" stroke="#555" />
+            <text x="${(O1[0] + O2[0]) / 2}" y="195" text-anchor="middle">O…O 2.76 Å</text></svg>
+            <p class="cap">赤：酸素、白：水素。原子の半径と距離の比は 3D モデルと同じ。点は原子の中心、黄色の点線は水素結合。</p>`;
+        })(),
         ice: (() => {
           const at = (k, r) => [160 + r * Math.cos((Math.PI * (2 * k + 1)) / 6), 88 + r * Math.sin((Math.PI * (2 * k + 1)) / 6)];
           const ks = [0, 1, 2, 3, 4, 5];
