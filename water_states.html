@@ -25,13 +25,15 @@
         font-size: 22px;
         margin: 0;
       }
-      #textMode {
+      #textMode,
+      #viewMode {
         display: flex;
         border: 1px solid #888;
         border-radius: 4px;
         overflow: hidden;
       }
-      #textMode button {
+      #textMode button,
+      #viewMode button {
         padding: 3px 10px;
         font-size: 13px;
         border: none;
@@ -39,7 +41,8 @@
         color: #333;
         cursor: pointer;
       }
-      #textMode button.active {
+      #textMode button.active,
+      #viewMode button.active {
         background: #333;
         color: #fff;
       }
@@ -139,6 +142,210 @@
       rt {
         font-size: 9px;
       }
+      [hidden] {
+        display: none !important;
+      }
+      #morph {
+        padding: 8px 18px 18px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      #stage {
+        position: relative;
+        height: min(66vh, 680px);
+        min-height: 380px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #0a1a33;
+        color: #fff;
+      }
+      #stage canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      .hud {
+        position: absolute;
+        pointer-events: none;
+        text-shadow: 0 1px 4px #000a;
+        font-variant-numeric: tabular-nums;
+      }
+      #hudState {
+        left: 18px;
+        top: 14px;
+      }
+      #hudTemp {
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      #hudPhase {
+        font-size: 18px;
+        margin-top: 4px;
+      }
+      #hudBar {
+        width: 180px;
+        height: 5px;
+        margin-top: 8px;
+        border-radius: 3px;
+        background: #fff3;
+        overflow: hidden;
+      }
+      #hudBar i {
+        display: block;
+        height: 100%;
+        background: #ffd34d;
+      }
+      #hudCurve {
+        right: 16px;
+        top: 14px;
+        width: 190px;
+      }
+      #hudCurve svg {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      #hudCurve text {
+        fill: #fffc;
+        font-size: 9px;
+      }
+      #hudBox {
+        left: 18px;
+        bottom: 14px;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      #hudScale {
+        right: 18px;
+        bottom: 14px;
+        font-size: 13px;
+        text-align: center;
+      }
+      #scaleBar {
+        height: 6px;
+        margin: 3px 0 0 auto;
+        border: 2px solid #fff;
+        border-top: none;
+      }
+      #heat {
+        margin: 14px 4px 0;
+      }
+      #heatRow {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px 16px;
+        font-size: 15px;
+      }
+      #heatRow output {
+        font-weight: 700;
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      #presets {
+        display: flex;
+        gap: 8px;
+      }
+      #presets button {
+        font: inherit;
+        font-size: 14px;
+        padding: 4px 14px;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+      }
+      #track {
+        --thumb: 26px;
+        position: relative;
+        padding-top: 16px;
+      }
+      #target {
+        appearance: none;
+        -webkit-appearance: none;
+        display: block;
+        width: 100%;
+        height: 26px;
+        margin: 0;
+        background: linear-gradient(90deg, #2b62c9, #8fd0f5 33.3%, #37a6a0 33.4%, #f0b03c 66.6%, #ef7d34 66.7%, #cf2f2f) center / 100% 12px no-repeat;
+        cursor: pointer;
+      }
+      #target::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: var(--thumb);
+        height: var(--thumb);
+        border-radius: 50%;
+        border: 3px solid #333;
+        background: #fff;
+        box-sizing: border-box;
+      }
+      #target::-moz-range-thumb {
+        width: var(--thumb);
+        height: var(--thumb);
+        border-radius: 50%;
+        border: 3px solid #333;
+        background: #fff;
+        box-sizing: border-box;
+      }
+      #track .at {
+        position: absolute;
+        left: calc(var(--thumb) / 2 + var(--f) * (100% - var(--thumb)));
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+      #nowMark {
+        top: 0;
+        font-size: 14px;
+        line-height: 16px;
+      }
+      #ticks {
+        position: relative;
+        height: 20px;
+        font-size: 13px;
+        color: #555;
+      }
+      #morphText {
+        margin: 12px 0 0;
+        padding: 10px 14px 10px 2.2em;
+        min-height: 5.4em;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 15px;
+        line-height: 1.8;
+      }
+      #morphNote {
+        margin: 8px 4px 0;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: #666;
+      }
+      @media (max-width: 600px) {
+        #controls label {
+          flex-wrap: wrap;
+        }
+        #hudCurve text {
+          font-size: 13px;
+        }
+        #hudTemp {
+          font-size: 30px;
+        }
+        #hudPhase {
+          font-size: 15px;
+        }
+        #hudBar {
+          width: 130px;
+        }
+        #hudCurve {
+          width: 125px;
+        }
+        #hudBox {
+          font-size: 12px;
+        }
+      }
       #hint {
         text-align: center;
         font-size: 12px;
@@ -162,11 +369,15 @@
         <div id="textMode">
           <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
         </div>
+        <div id="viewMode">
+          <button data-view="compare" data-t="viewCompare"></button><button data-view="morph" data-t="viewMorph"></button>
+        </div>
       </div>
-      <p id="lead" data-t="lead"></p>
+      <p id="lead"></p>
       <div id="controls">
         <label><span data-t="speedLbl"></span><input id="speed" type="range" min="0" max="3" step="1" value="1" /><span id="speedVal"></span></label>
         <label><input id="small" type="checkbox" /><span data-t="smallLbl"></span></label>
+        <label id="markCtl" hidden><input id="mark" type="checkbox" checked /><span data-t="markLbl"></span></label>
         <button id="pause"></button>
         <button id="reset" data-t="reset"></button>
       </div>
@@ -195,6 +406,37 @@
         <ul data-t="vaporText"></ul>
       </section>
     </main>
+
+    <section id="morph" hidden>
+      <div id="stage">
+        <canvas></canvas>
+        <div class="hud" id="hudState">
+          <div id="hudTemp"></div>
+          <div id="hudPhase"></div>
+          <div id="hudBar"><i></i></div>
+        </div>
+        <div class="hud" id="hudCurve"></div>
+        <div class="hud" id="hudBox"></div>
+        <div class="hud" id="hudScale"><span id="scaleText"></span><div id="scaleBar"></div></div>
+      </div>
+      <div id="heat">
+        <div id="heatRow">
+          <label for="target"><span data-t="targetLbl"></span> <output id="targetVal" for="target"></output></label>
+          <div id="presets">
+            <button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
+          </div>
+        </div>
+        <div id="track">
+          <div id="nowMark" class="at" aria-hidden="true">▼</div>
+          <input id="target" type="range" min="-100" max="200" step="5" />
+          <div id="ticks">
+            <span class="at" style="--f: 0.3333" data-t="tickMelt"></span><span class="at" style="--f: 0.6667" data-t="tickBoil"></span>
+          </div>
+        </div>
+      </div>
+      <ul id="morphText"></ul>
+      <p id="morphNote" data-t="morphNote"></p>
+    </section>
     <div id="hint" data-t="hint"></div>
 
     <script type="module">
@@ -252,6 +494,38 @@
           lead:
             '空間充填モデル（O 赤・H 白）。原子半径・結合距離は実寸の 1 億倍。' +
             '氷と水は 1 辺 25 cm（実寸 2.5 nm）の箱に同じ 240 分子、水蒸気は 1 辺 1 m（実寸 10 nm）の箱に 20 分子。',
+          viewCompare: '3 つを比べる',
+          viewMorph: '温度で変化させる',
+          morphLead:
+            '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
+            '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。',
+          markLbl: '3 分子に印をつけて追跡',
+          targetLbl: '設定温度',
+          toIce: '氷 −20 ℃',
+          toWater: '水 25 ℃',
+          toVapor: '水蒸気 120 ℃',
+          tickMelt: '0 ℃ 融点',
+          tickBoil: '100 ℃ 沸点',
+          phaseName: {
+            ice: '氷（固体）',
+            melt: ['凝固中', '氷と水が共存', '融解中'],
+            water: '水（液体）',
+            boil: ['凝縮中', '水と水蒸気が共存', '沸騰中'],
+            vapor: '水蒸気（気体）',
+          },
+          curveX: '加えた熱 →',
+          scaleLbl: (nm) => `${nm} nm`,
+          boxInfo: (nm, k) => `箱の 1 辺 ${nm.toFixed(1)} nm（氷のときの ${k.toFixed(1)} 倍）<br />体積 ${Math.round(k ** 3).toLocaleString('ja-JP')} 倍・240 分子`,
+          phaseText: {
+            ice: li(['分子は水素結合で六方晶の格子をつくり、格子点のまわりで振動する。', '温度を上げると振動の振幅が大きくなる（振幅 ∝ √T）。']),
+            melt: li(['加えた熱は結晶をくずすことに使われ、とけ終わるまで温度は 0 ℃ のまま変わらない（融解熱 334 J/g）。', '表面から格子がくずれ、内側の結晶が最後まで残る。']),
+            water: li(['分子は引き合ったまま、隣と入れ替わりながら拡散する。', '温度を上げると拡散が速くなる。']),
+            boil: li(['加えた熱は分子どうしを引きはなすことに使われ、温度は 100 ℃ のまま変わらない（蒸発熱 2257 J/g、融解熱の約 7 倍）。', '気体になった分子がふたを押し上げ、体積が増える。分子の数は変わらない。破線の箱は氷・水のときの箱。', '冷やすと、壁や液面に触れた分子から水滴になって底にたまる。気体が減った分だけ、1 気圧で押されたふたが下がる。']),
+            vapor: li(['分子は 1 個ずつ離れて飛ぶ。240 分子が 1 気圧で占める箱は、100 ℃ で 1 辺 23 nm。', '温度を上げると速くなり、1 気圧のまま体積が絶対温度に比例して増える（シャルルの法則）。']),
+          },
+          morphNote:
+            '床の方眼は 1 目盛り 1 nm。ふたといっしょに横の壁も動く（底面を 2.5 nm 角のまま固定すると、水蒸気の高さは約 2000 nm になり画面に収まらない）。箱には水のほかにすき間もあるため、箱の体積比は水そのものとの比（約 1700 倍）より小さい。相変化の進む速さと、沸騰・凝縮の途中の箱の大きさは、見やすさのために決めたもの（実際の相変化はこの時間よりはるかに長い）。' +
+            '氷は格子点へのばね、水は Lennard-Jones 力、水蒸気は反発力だけで計算し、0 ℃ と 100 ℃ で 1 分子ずつ切り替える。液体の分子には箱の底へ集める弱い力を加えている。',
           speedLbl: '再生速度',
           smallLbl: '原子を縮小表示（配置を見る）',
           reset: 'リセット',
@@ -286,6 +560,36 @@
           lead:
             '氷も 水も 水蒸気も、同じ 水の つぶ（分子）で できています。分子を 1億倍に 大きくして 見ると、' +
             '温度に よって 分子の ならび方や 動き方が ちがいます。（赤＝<ruby>酸素<rt>さんそ</rt></ruby>、白＝<ruby>水素<rt>すいそ</rt></ruby>）',
+          viewCompare: '3つを くらべる',
+          viewMorph: '温度を かえて 見る',
+          morphLead:
+            '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
+            '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。',
+          markLbl: '3この つぶに 色を つけて 追いかける',
+          targetLbl: '目標の 温度',
+          toIce: '氷に する',
+          toWater: '水に する',
+          toVapor: '水蒸気に する',
+          tickMelt: '0 ℃',
+          tickBoil: '100 ℃',
+          phaseName: {
+            ice: '氷',
+            melt: ['こおっている とちゅう', '氷と 水が まざっている', 'とけている とちゅう'],
+            water: '水',
+            boil: ['水に もどる とちゅう', '水と 水蒸気が まざっている', 'ふっとう中'],
+            vapor: '水蒸気',
+          },
+          curveX: 'くわえた 熱 →',
+          scaleLbl: (nm) => `${nm * 10} cm`,
+          boxInfo: (nm, k) => `箱の 1辺 ${nm < 10 ? `${Math.round(nm * 10)} cm` : `${(nm / 10).toFixed(1)} m`}（氷の ときの ${k.toFixed(1)}倍）<br />つぶの 数は ずっと 240こ`,
+          phaseText: {
+            ice: li(['つぶが きちんと ならんで、その場で ぶるぶる ふるえている。', '温度を 上げると、ふるえ方が 大きく なる。']),
+            melt: li(['氷が とけて いる 間は、熱を くわえても 0 ℃の まま。熱は、ならんだ つぶを ばらす ために 使われる。', '外がわの つぶから じゅんに 動き出す。']),
+            water: li(['つぶは くっついた まま、場所を 入れかえながら 動き回る。', '温度を 上げると、動きが 速く なる。']),
+            boil: li(['ふっとうして いる 間は、熱を くわえても 100 ℃の まま。熱は、つぶどうしを 引きはなす ために 使われる。', '飛び出した つぶが ふたを おし上げて、かさが ふえる。つぶの 数は 同じ。点線の 箱は、氷の ときの 箱。', 'ひやすと、かべや 水面に ふれた つぶから 水に もどって、下に たまる。ふたは 空気に おされて 下がる。']),
+            vapor: li(['つぶが 1こずつ ばらばらに なって 飛び回る。', '温度を 上げると、もっと 速く なり、箱も 少し 広がる。']),
+          },
+          morphNote: '床の ますめは、どの ときも 同じ 大きさ（10 cm）。ますめが 小さく 見えるほど、遠くから 見ている。本当に とけたり ふっとうしたり する 時間は、もっと 長い。',
           speedLbl: 'スローモーション',
           smallLbl: 'つぶを 小さく して ならび方を 見る',
           reset: 'はじめから',
@@ -332,6 +636,7 @@
       }
       const _axis = new THREE.Vector3();
       const _dq = new THREE.Quaternion();
+      const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0); // about the molecule's own bisector: swaps its two H atoms
       // q <- rotation(vector rx,ry,rz; |r| = angle) * q
       function rotateBy(q, rx, ry, rz) {
         const ang = Math.hypot(rx, ry, rz);
@@ -456,6 +761,15 @@
       }
 
       // ================= molecular dynamics =================
+      // 9-3 wall: force pushing away from a wall at distance d (attractive beyond 0.86 s)
+      const WALL_S = 2.33;
+      const WALL_REACH = 3 * WALL_S;
+      function wallForce(ew, d) {
+        const d2 = d * d;
+        const d4 = d2 * d2;
+        return ew * ((1.2 * WALL_S ** 9) / (d4 * d4 * d2) - (3 * WALL_S ** 3) / d4);
+      }
+
       class Sim {
         constructor({ kind, n, box, T }) {
           this.kind = kind;
@@ -580,17 +894,8 @@
             frc[j + 2] -= fr * dz;
           }
           if (this.kind === 'water') {
-            // attractive floor (9-3 wall): water wets the bottom of the container
-            // 9-3 wall: force pushing away from a wall at distance d (attractive beyond 0.86 s)
-            const s = 2.33;
-            const s3 = s ** 3;
-            const s9 = s ** 9;
-            const reach = 3 * s;
-            const wallForce = (ew, d) => {
-              const d2 = d * d;
-              const d4 = d2 * d2;
-              return ew * ((1.2 * s9) / (d4 * d4 * d2) - (3 * s3) / d4);
-            };
+            // attractive floor: water wets the bottom of the container
+            const reach = WALL_REACH;
             const L = this.box;
             for (let i = 0; i < n; i++) {
               const x = pos[3 * i];
@@ -744,10 +1049,365 @@
         }
       }
 
+      // ================= one sample taken through ice, water and vapour =================
+      const C0 = 273.15;
+      // heating curve: `ps` is the time each stretch takes. The state is a pure function of the heat h (in ps along
+      // the curve); the temperature stands still on the two plateaus while the phase fraction runs from 0 to 1.
+      const CURVE = [
+        { phase: 'ice', T0: -100, T1: 0, ps: 8 },
+        { phase: 'melt', T0: 0, T1: 0, ps: 30 },
+        { phase: 'water', T0: 0, T1: 100, ps: 10 },
+        { phase: 'boil', T0: 100, T1: 100, ps: 45 },
+        { phase: 'vapor', T0: 100, T1: 200, ps: 10 },
+      ];
+      let H_MAX = 0;
+      for (const seg of CURVE) {
+        seg.start = H_MAX;
+        seg.end = H_MAX += seg.ps;
+      }
+      const plateau = (seg) => seg.T0 === seg.T1;
+      const segOf = (phase) => CURVE.find((seg) => seg.phase === phase);
+      function stateAt(h) {
+        const seg = CURVE.find((c) => (plateau(c) ? h > c.start && h < c.end : h >= c.start && h <= c.end));
+        const done = (c) => Math.min(1, Math.max(0, (h - c.start) / c.ps));
+        return { phase: seg.phase, tC: seg.T0 + (seg.T1 - seg.T0) * done(seg), melt: done(segOf('melt')), boil: done(segOf('boil')) };
+      }
+      // heat values at which the curve has temperature tC: one point, or a whole plateau at 0 and 100 °C
+      function heatRange(tC) {
+        const hs = CURVE.filter((c) => tC >= c.T0 && tC <= c.T1).flatMap((c) =>
+          plateau(c) ? [c.start, c.end] : [c.start + (c.ps * (tC - c.T0)) / (c.T1 - c.T0)]
+        );
+        return [Math.min(...hs), Math.max(...hs)];
+      }
+
+      const N_PHASE = 240;
+      const START_C = -20;
+      const smooth = (x) => x * x * (3 - 2 * x);
+      // edge of the cubic box, Å, when the fraction `boil` of the molecules is gas: at 1 the ideal-gas volume N kT / P
+      // at 1 atm. Between the two ends the edge changes geometrically, so the zoom runs at an even pace.
+      function boxEdge(tC, boil) {
+        const gas = Math.cbrt((N_PHASE * 1.380649e-23 * (C0 + tC)) / 101325) * 1e10;
+        return BOX_CONDENSED * (gas / BOX_CONDENSED) ** smooth(boil);
+      }
+
+      const SETTLE = 4; // ps for one molecule to change from one kind of motion to another
+      const PULL = 1.5; // Å/ps², gathers condensed molecules on the floor
+      const PULL_DROP = 6; // the same for drops above the pool, which must fall faster than the lid
+      const CONDENSE_RATE = 0.5; // condensing runs slower than boiling so that the walls do not outrun the molecules
+      const V_MAX = 25; // Å/ps
+      const CONTACT = 4.5; // Å
+      const MID = BOX_CONDENSED / 2; // the box grows about x = z = MID with its floor at y = 0
+
+      class PhaseSim extends Sim {
+        constructor() {
+          super({ kind: 'phase', n: N_PHASE, box: BOX_CONDENSED, T: C0 + START_C });
+        }
+
+        reset() {
+          const { n } = this;
+          const mols = buildIce(5, 3, 2);
+          // the crystal grows outwards from the middle of the floor and melts in the reverse order
+          const fromCore = (m) => Math.hypot(m.site.x - MID, 1.3 * m.site.y, m.site.z - MID);
+          this.lattice = mols.sort((a, b) => fromCore(a) - fromCore(b));
+          this.siteOf = new Int32Array(n).fill(-1); // lattice site held by each molecule, -1 = free
+          this.holder = []; // molecule on each occupied site; sites fill in order, so this is a stack
+          this.isGas = new Uint8Array(n);
+          this.nGas = 0;
+          // smoothed versions of the two flags, used as weights in the force field
+          this.free = new Float64Array(n); // 0 = held by the lattice, 1 = free
+          this.gas = new Float64Array(n); // 0 = attracted by its neighbours, 1 = gas
+          this.settle = new Float64Array(n).fill(1); // progress of the glide onto a lattice site
+          this.from = new Float64Array(3 * n);
+          this.fromQuat = Array.from({ length: n }, () => new THREE.Quaternion());
+          this.anchor = new Float64Array(3 * n);
+          this.lib = new Float64Array(3 * n);
+          this.spin = new Float64Array(3 * n); // angular velocity in units of its thermal value
+          this.kSpring = (KB * T_ICE) / 0.15 ** 2;
+          this.targetC = START_C;
+          this.h = heatRange(START_C)[0];
+          this.dir = 0;
+          this.state = stateAt(this.h);
+          this.T = C0 + START_C;
+          this.edge = BOX_CONDENSED;
+          for (let i = 0; i < n; i++) {
+            const { site, q } = this.lattice[i];
+            this.siteOf[i] = i;
+            this.holder.push(i);
+            this.pos.set([site.x, site.y, site.z], 3 * i);
+            this.anchor.set([site.x, site.y, site.z], 3 * i);
+            this.quat[i].copy(q);
+            this.thermalVelocity(i);
+          }
+          this.nPairs = -1;
+          this.computeForces();
+        }
+
+        distFromPool(i) {
+          return Math.hypot(this.pos[3 * i] - MID, this.pos[3 * i + 1], this.pos[3 * i + 2] - MID);
+        }
+        // molecule with the smallest score among those allowed
+        pick(allowed, score) {
+          let best = -1;
+          let min = Infinity;
+          for (let i = 0; i < this.n; i++) {
+            if (!allowed(i)) continue;
+            const v = score(i);
+            if (v < min) {
+              min = v;
+              best = i;
+            }
+          }
+          return best;
+        }
+
+        // a gas molecule can condense only where it meets the floor, a side wall or liquid
+        touches(i) {
+          const { pos, edge } = this;
+          const [x, y, z] = pos.subarray(3 * i, 3 * i + 3);
+          const gap = Math.min(edge / 2 - Math.abs(x - MID), edge / 2 - Math.abs(z - MID), y);
+          if (gap < CONTACT) return true;
+          for (let j = 0; j < this.n; j++)
+            if (!this.isGas[j] && Math.hypot(pos[3 * j] - x, pos[3 * j + 1] - y, pos[3 * j + 2] - z) < CONTACT) return true;
+          return false;
+        }
+
+        // bring the number of molecules in each phase to what the heating curve asks for
+        assignPhases() {
+          const { n, pos } = this;
+          const nGas = Math.round(this.state.boil * n);
+          const nSolid = Math.round((1 - this.state.melt) * n);
+          while (this.nGas < nGas) {
+            const i = this.pick((j) => !this.isGas[j] && this.siteOf[j] < 0, (j) => -this.distFromPool(j) - 4 * Math.random());
+            if (i < 0) break;
+            this.isGas[i] = 1;
+            this.nGas++;
+            for (let d = 0; d < 3; d++) this.spin[3 * i + d] = gaussian();
+          }
+          while (this.nGas > nGas) {
+            const i = this.pick((j) => this.isGas[j] && this.touches(j), (j) => this.pos[3 * j + 1] + 0.3 * this.edge * Math.random());
+            if (i < 0) break;
+            this.isGas[i] = 0;
+            this.nGas--;
+          }
+          while (this.holder.length > nSolid) this.siteOf[this.holder.pop()] = -1;
+          while (this.holder.length < nSolid) {
+            const { site, q } = this.lattice[this.holder.length];
+            const i = this.pick(
+              (j) => this.siteOf[j] < 0,
+              (j) => Math.hypot(pos[3 * j] - site.x, pos[3 * j + 1] - site.y, pos[3 * j + 2] - site.z)
+            );
+            this.siteOf[i] = this.holder.length;
+            this.holder.push(i);
+            this.settle[i] = 0;
+            for (let d = 0; d < 3; d++) this.from[3 * i + d] = pos[3 * i + d];
+            this.fromQuat[i].copy(this.quat[i]);
+            // the two H atoms are identical: start from the labelling that needs the smaller turn
+            _dq.copy(this.quat[i]).multiply(HALF_TURN);
+            if (_dq.angleTo(q) < this.quat[i].angleTo(q)) this.fromQuat[i].copy(_dq);
+            for (let d = 0; d < 3; d++) this.lib[3 * i + d] = 0;
+          }
+        }
+
+        // The lid (and with it the side walls) follows the amount of gas left, as under a constant outside pressure.
+        // Expanding gas fills the new space; on the way back nothing is moved except by the walls pushing it.
+        moveWalls(span) {
+          const goal = boxEdge(this.state.tC, this.nGas / this.n);
+          const f = (goal / this.edge) ** (1 - Math.exp(-span / 1.5));
+          this.edge = Math.abs(goal - this.edge) < 0.02 ? goal : this.edge * f;
+          if (f <= 1) return;
+          const { pos } = this;
+          for (let i = 0; i < this.n; i++) {
+            const k = 1 + (f - 1) * this.gas[i];
+            pos[3 * i] = MID + (pos[3 * i] - MID) * k;
+            pos[3 * i + 1] *= k;
+            pos[3 * i + 2] = MID + (pos[3 * i + 2] - MID) * k;
+          }
+        }
+
+        computeForces() {
+          const { n, pos, frc, free, gas, anchor } = this;
+          frc.fill(0);
+          if (this.listStale()) this.buildList();
+          const s2 = SIGMA * SIGMA;
+          for (let k = 0; k < this.nPairs; k++) {
+            const a = this.pairI[k];
+            const b = this.pairJ[k];
+            const mobile = 1 - (1 - free[a]) * (1 - free[b]); // pairs inside the crystal are handled by the springs
+            if (mobile === 0) continue;
+            const i = 3 * a;
+            const j = 3 * b;
+            const dx = pos[i] - pos[j];
+            const dy = pos[i + 1] - pos[j + 1];
+            const dz = pos[i + 2] - pos[j + 2];
+            let r2 = dx * dx + dy * dy + dz * dz;
+            if (r2 > RC2) continue;
+            r2 = Math.max(r2, 0.6 * s2);
+            const attract = (1 - gas[a]) * (1 - gas[b]);
+            const inv2 = s2 / r2;
+            const inv6 = inv2 * inv2 * inv2;
+            const fr = (24 * EPS * mobile * (0.25 + 0.75 * attract) * inv6 * (2 * inv6 - attract)) / r2;
+            frc[i] += fr * dx;
+            frc[i + 1] += fr * dy;
+            frc[i + 2] += fr * dz;
+            frc[j] -= fr * dx;
+            frc[j + 1] -= fr * dy;
+            frc[j + 2] -= fr * dz;
+          }
+          // the walls wet only while the pool fills the box; once it grows the liquid stays a drop
+          const wet = BOX_CONDENSED / this.edge;
+          const lo = MID - this.edge / 2;
+          const hi = MID + this.edge / 2;
+          for (let i = 0; i < n; i++) {
+            const a = 3 * i;
+            const held = 1 - free[i];
+            if (held > 0) for (let d = 0; d < 3; d++) frc[a + d] -= this.kSpring * held * (pos[a + d] - anchor[a + d]);
+            const liquid = free[i] * (1 - gas[i]);
+            if (liquid === 0) continue;
+            frc[a + 1] -= liquid * MASS * (pos[a + 1] > BOX_CONDENSED ? PULL_DROP : PULL);
+            const near = (d) => Math.max(d, WALL_R);
+            if (pos[a + 1] < WALL_REACH) frc[a + 1] += wallForce(3 * EPS * wet * liquid, near(pos[a + 1]));
+            for (const c of [a, a + 2]) {
+              if (pos[c] - lo < WALL_REACH) frc[c] += wallForce(1.5 * EPS * wet * liquid, near(pos[c] - lo));
+              if (hi - pos[c] < WALL_REACH) frc[c] -= wallForce(1.5 * EPS * wet * liquid, near(hi - pos[c]));
+            }
+          }
+        }
+
+        walls(i) {
+          if (this.siteOf[i] >= 0) return;
+          const { pos, vel } = this;
+          let hit = false;
+          for (let d = 0; d < 3; d++) {
+            const a = 3 * i + d;
+            const lo = (d === 1 ? 0 : MID - this.edge / 2) + WALL_R;
+            const hi = (d === 1 ? this.edge : MID + this.edge / 2) - WALL_R;
+            if (pos[a] >= lo && pos[a] <= hi) continue;
+            hit = true;
+            vel[a] = pos[a] < lo ? Math.abs(vel[a]) : -Math.abs(vel[a]);
+            pos[a] = Math.min(hi, Math.max(lo, pos[a]));
+          }
+          if (hit) for (let d = 0; d < 3; d++) this.spin[3 * i + d] = gaussian();
+        }
+
+        // ice and water: Langevin. Vapour: a common scale factor, which keeps the flight paths straight.
+        thermostat(span) {
+          const { n, vel, gas } = this;
+          let sum = 0;
+          let count = 0;
+          for (let i = 0; i < n; i++) {
+            const a = 3 * i;
+            const v = Math.hypot(vel[a], vel[a + 1], vel[a + 2]);
+            if (v > V_MAX) for (let d = 0; d < 3; d++) vel[a + d] *= V_MAX / v;
+            if (gas[i] === 1) {
+              sum += Math.min(v, V_MAX) ** 2;
+              count++;
+              continue;
+            }
+            const c1 = Math.exp(-(1 - 0.5 * this.free[i]) * span);
+            const c2 = Math.sqrt(((1 - c1 * c1) * KB * this.T) / MASS);
+            for (let d = 0; d < 3; d++) vel[a + d] = c1 * vel[a + d] + c2 * gaussian();
+          }
+          if (count < 2) return;
+          const now = (MASS * sum) / (3 * count * KB);
+          const f = Math.sqrt(1 + (1 - Math.exp(-span)) * (this.T / now - 1));
+          for (let i = 0; i < n; i++) if (gas[i] === 1) for (let d = 0; d < 3; d++) vel[3 * i + d] *= f;
+        }
+
+        rotate(span) {
+          const { n, quat, lib, spin, free, gas } = this;
+          const f = Math.exp(-span / 0.3);
+          const g = THREE.MathUtils.degToRad(10) * Math.sqrt((this.T / T_ICE) * (1 - f * f)); // libration, as in Sim
+          const turn = Math.sqrt((KB * this.T) / 1.2) * span; // free rotation
+          for (let i = 0; i < n; i++) {
+            const a = 3 * i;
+            if (this.siteOf[i] >= 0) {
+              for (let d = 0; d < 3; d++) lib[a + d] = f * lib[a + d] + g * gaussian();
+              quat[i].copy(this.fromQuat[i]).slerp(this.lattice[this.siteOf[i]].q, smooth(this.settle[i]));
+              rotateBy(quat[i], lib[a], lib[a + 1], lib[a + 2]);
+              continue;
+            }
+            const s = Math.sqrt(2 * 0.1 * span * free[i] * (1 - gas[i]));
+            const w = turn * gas[i];
+            rotateBy(quat[i], gaussian() * s + spin[a] * w, gaussian() * s + spin[a + 1] * w, gaussian() * s + spin[a + 2] * w);
+          }
+        }
+
+        advance(span) {
+          const [lo, hi] = heatRange(this.targetC);
+          const goal = Math.min(hi, Math.max(lo, this.h));
+          this.dir = Math.sign(goal - this.h);
+          const dh = span * (this.dir < 0 && this.state.phase === 'boil' ? CONDENSE_RATE : 1);
+          let next = Math.abs(goal - this.h) <= dh ? goal : this.h + this.dir * dh;
+          if (this.dir < 0) {
+            // heat leaves only as fast as molecules actually condense, and the liquid cools once the lid is down
+            const { start, ps } = segOf('boil');
+            const busy = this.nGas > 0 || this.edge > BOX_CONDENSED + 0.5;
+            if (busy) next = Math.max(next, Math.min(this.h, start + ps * Math.max(0, this.nGas / this.n - 0.02)));
+          }
+          this.h = next;
+          this.state = stateAt(this.h);
+          this.T = C0 + this.state.tC;
+          this.assignPhases();
+          this.moveWalls(span);
+
+          const r = span / SETTLE;
+          const towards = (x, goal) => (x < goal ? Math.min(goal, x + r) : Math.max(goal, x - r));
+          for (let i = 0; i < this.n; i++) {
+            this.free[i] = towards(this.free[i], this.siteOf[i] < 0 ? 1 : 0);
+            this.gas[i] = towards(this.gas[i], this.isGas[i]);
+            this.settle[i] = Math.min(1, this.settle[i] + r);
+            if (this.siteOf[i] < 0) continue;
+            const { site } = this.lattice[this.siteOf[i]];
+            const k = smooth(this.settle[i]);
+            const goalPos = [site.x, site.y, site.z];
+            for (let d = 0; d < 3; d++) this.anchor[3 * i + d] = this.from[3 * i + d] + k * (goalPos[d] - this.from[3 * i + d]);
+          }
+          super.advance(span);
+        }
+      }
+
       // ================= rendering =================
       const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
       const matO = new THREE.MeshStandardMaterial({ color: 0xd42020, roughness: 0.35 });
       const matH = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.45 });
+
+      function makeMolecules(scene, sim, materialO, materialH) {
+        const meshO = new THREE.InstancedMesh(sphereGeo, materialO, sim.n);
+        const meshH = new THREE.InstancedMesh(sphereGeo, materialH, sim.n * 2);
+        meshO.frustumCulled = meshH.frustumCulled = false; // the cached bounds do not follow moving instances
+        scene.add(meshO, meshH);
+        const m4 = new THREE.Matrix4();
+        const v = new THREE.Vector3();
+        const s = new THREE.Vector3();
+        const hp = new THREE.Vector3();
+
+        function update(atomScale) {
+          const { pos, quat } = sim;
+          for (let i = 0; i < sim.n; i++) {
+            v.set(pos[3 * i] * SCENE, pos[3 * i + 1] * SCENE, pos[3 * i + 2] * SCENE);
+            s.setScalar(R_O * SCENE * atomScale);
+            m4.compose(v, quat[i], s);
+            meshO.setMatrixAt(i, m4);
+            s.setScalar(R_H * SCENE * atomScale);
+            for (let k = 0; k < 2; k++) {
+              hp.copy(H_LOCAL[k]).applyQuaternion(quat[i]).multiplyScalar(SCENE).add(v);
+              m4.compose(hp, quat[i], s);
+              meshH.setMatrixAt(2 * i + k, m4);
+            }
+          }
+          meshO.instanceMatrix.needsUpdate = true;
+          meshH.instanceMatrix.needsUpdate = true;
+        }
+
+        return { meshO, meshH, update };
+      }
+
+      function addLights(scene) {
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.9));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+        sun.position.set(2, 3, 2.5);
+        scene.add(sun);
+      }
 
       function makeView(panel, sim, { refBox = false } = {}) {
         const canvas = panel.querySelector('canvas');
@@ -755,10 +1415,7 @@
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0xfbfaf7);
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.9));
-        const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-        sun.position.set(2, 3, 2.5);
-        scene.add(sun);
+        addLights(scene);
 
         const L = sim.box * SCENE;
         const boxGeo = new THREE.BoxGeometry(L, L, L);
@@ -785,9 +1442,7 @@
           scene.add(ref);
         }
 
-        const meshO = new THREE.InstancedMesh(sphereGeo, matO, sim.n);
-        const meshH = new THREE.InstancedMesh(sphereGeo, matH, sim.n * 2);
-        scene.add(meshO, meshH);
+        const { update } = makeMolecules(scene, sim, matO, matH);
 
         const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
         const target = new THREE.Vector3(L / 2, L * 0.42, L / 2);
@@ -797,29 +1452,6 @@
         const controls = new OrbitControls(camera, canvas);
         controls.target.copy(target);
         controls.enableDamping = true;
-
-        const m4 = new THREE.Matrix4();
-        const v = new THREE.Vector3();
-        const s = new THREE.Vector3();
-        const hp = new THREE.Vector3();
-
-        function update(atomScale) {
-          const { pos, quat } = sim;
-          for (let i = 0; i < sim.n; i++) {
-            v.set(pos[3 * i] * SCENE, pos[3 * i + 1] * SCENE, pos[3 * i + 2] * SCENE);
-            s.setScalar(R_O * SCENE * atomScale);
-            m4.compose(v, quat[i], s);
-            meshO.setMatrixAt(i, m4);
-            s.setScalar(R_H * SCENE * atomScale);
-            for (let k = 0; k < 2; k++) {
-              hp.copy(H_LOCAL[k]).applyQuaternion(quat[i]).multiplyScalar(SCENE).add(v);
-              m4.compose(hp, quat[i], s);
-              meshH.setMatrixAt(2 * i + k, m4);
-            }
-          }
-          meshO.instanceMatrix.needsUpdate = true;
-          meshH.instanceMatrix.needsUpdate = true;
-        }
 
         function resize() {
           const w = canvas.clientWidth;
@@ -845,6 +1477,185 @@
         };
       }
 
+      // the single large view of a PhaseSim: box, floor grid and camera all follow the size of the box
+      const MARKED = [
+        { near: [23, 9, 12], color: 0xffd21f },
+        { near: [8, 9, 23], color: 0x35e07a },
+        { near: [15, 16, 14], color: 0x4fc3ff },
+      ]; // the molecules closest to these points (Å) in the starting crystal, one on each visible face
+      const TRAIL = 45; // dots per marked molecule
+      const TRAIL_PS = 0.15; // time between dots
+      const BACKDROP = [
+        [0, 0x0a1a38],
+        [segOf('melt').end, 0x0a2b42],
+        [segOf('boil').start, 0x12303c],
+        [H_MAX, 0x33191f],
+      ].map(([h, c]) => [h, new THREE.Color(c)]);
+
+      function makeStage(sim) {
+        const distTo = (i, p) => Math.hypot(...p.map((x, d) => x - sim.pos[3 * i + d]));
+        const marked = MARKED.map(({ near, color }) => ({ i: sim.pick(() => true, (i) => distTo(i, near)), color }));
+        const canvas = document.querySelector('#stage canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color();
+        addLights(scene);
+
+        const unitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+        const box = new THREE.LineSegments(unitEdges, new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+        const small = BOX_CONDENSED * SCENE;
+        const ref = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(small, small, small)),
+          new THREE.LineDashedMaterial({ color: 0xffd34d, dashSize: 0.02, gapSize: 0.014, transparent: true })
+        );
+        ref.computeLineDistances();
+        const mid = MID * SCENE;
+        ref.position.set(mid, small / 2, mid);
+        scene.add(box, ref);
+
+        // piston: a lid of the size of the box with a rod, in units of the box edge
+        const piston = new THREE.Group();
+        const steel = new THREE.MeshStandardMaterial({ color: 0x9fc4e8, roughness: 0.3, transparent: true, opacity: 0.45, depthWrite: false });
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(1, 0.025, 1), steel);
+        lid.position.y = 0.0125;
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 24), steel);
+        rod.position.y = 0.325;
+        piston.add(lid, rod);
+        scene.add(piston);
+
+        // floor grid with a fixed 1 nm spacing, cut off at the walls
+        const gridGeo = new THREE.BufferGeometry();
+        const gridPos = new THREE.BufferAttribute(new Float32Array(3 * 4 * 64), 3);
+        gridGeo.setAttribute('position', gridPos);
+        const grid = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.22 }));
+        grid.frustumCulled = false;
+        scene.add(grid);
+        function updateGrid(half) {
+          const pitch = 10 * SCENE;
+          let k = 0;
+          for (let j = -Math.floor(half / pitch); j <= half / pitch; j++) {
+            const o = mid + j * pitch;
+            gridPos.setXYZ(k++, o, 0, mid - half);
+            gridPos.setXYZ(k++, o, 0, mid + half);
+            gridPos.setXYZ(k++, mid - half, 0, o);
+            gridPos.setXYZ(k++, mid + half, 0, o);
+          }
+          gridGeo.setDrawRange(0, k);
+          gridPos.needsUpdate = true;
+        }
+
+        const { meshO, meshH, update } = makeMolecules(
+          scene,
+          sim,
+          new THREE.MeshStandardMaterial({ roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ roughness: 0.45 })
+        );
+        const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), marked.length * TRAIL);
+        trail.frustumCulled = false;
+        scene.add(trail);
+        marked.forEach(({ color }, k) => {
+          for (let t = 0; t < TRAIL; t++) trail.setColorAt(k * TRAIL + t, new THREE.Color(color));
+        });
+        let history = []; // newest first: positions of the marked molecules
+        let sinceDot = 0;
+
+        function setMarks(on) {
+          for (let i = 0; i < sim.n; i++) {
+            const mark = on && marked.find((m) => m.i === i);
+            meshO.setColorAt(i, new THREE.Color(mark ? mark.color : 0xd42020));
+            for (let k = 0; k < 2; k++) {
+              const c = new THREE.Color(0xf4f4f4);
+              meshH.setColorAt(2 * i + k, mark ? c.lerp(new THREE.Color(mark.color), 0.45) : c);
+            }
+          }
+          meshO.instanceColor.needsUpdate = meshH.instanceColor.needsUpdate = true;
+          trail.visible = on;
+        }
+
+        const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        let seen = small; // box edge the camera is framed for; lags a little behind the real one
+        function resetCamera() {
+          seen = sim.edge * SCENE;
+          controls.target.set(mid, seen * 0.42, mid);
+          const dist = (seen * 2.7) / Math.min(1, camera.aspect);
+          camera.position.set(0.62, 0.36, 0.78).normalize().multiplyScalar(dist).add(controls.target);
+          controls.update();
+        }
+        // zoom about the middle of the floor, keeping the direction and zoom chosen by the user
+        const pivot = new THREE.Vector3(mid, 0, mid);
+        function follow(dt) {
+          const next = seen + (sim.edge * SCENE - seen) * (1 - Math.exp(-dt / 0.35));
+          const f = next / seen;
+          seen = next;
+          for (const p of [camera.position, controls.target]) p.sub(pivot).multiplyScalar(f).add(pivot);
+        }
+
+        const m4 = new THREE.Matrix4();
+        function updateTrail(span) {
+          sinceDot += span;
+          if (sinceDot >= TRAIL_PS) {
+            sinceDot = 0;
+            history.unshift(marked.map(({ i }) => [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE)));
+            history.length = Math.min(history.length, TRAIL);
+          }
+          marked.forEach((_, k) => {
+            for (let t = 0; t < TRAIL; t++) {
+              const p = history[t]?.[k];
+              const r = p ? seen * 0.0032 * (1 - t / TRAIL) : 0;
+              m4.makeScale(r, r, r);
+              if (p) m4.setPosition(...p);
+              trail.setMatrixAt(k * TRAIL + t, m4);
+            }
+          });
+          trail.instanceMatrix.needsUpdate = true;
+        }
+
+        function resize() {
+          const { clientWidth: w, clientHeight: h } = canvas;
+          if (!w) return;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+        setMarks(true);
+
+        return {
+          resize,
+          setMarks,
+          restart() {
+            history = [];
+            resetCamera();
+          },
+          // span = simulated ps, dt = displayed seconds since the last frame
+          render(atomScale, span, dt) {
+            const L = sim.edge * SCENE;
+            box.scale.setScalar(L);
+            box.position.set(mid, L / 2, mid);
+            piston.scale.setScalar(L);
+            piston.position.set(mid, L, mid);
+            ref.material.opacity = Math.min(1, (L / small - 1) * 3);
+            ref.visible = L > small;
+            updateGrid(L / 2);
+            const k = Math.max(1, BACKDROP.findIndex(([h]) => sim.h <= h));
+            const [[h0, c0], [h1, c1]] = [BACKDROP[k - 1], BACKDROP[k]];
+            scene.background.lerpColors(c0, c1, (sim.h - h0) / (h1 - h0));
+            update(atomScale);
+            updateTrail(span);
+            follow(dt);
+            controls.update();
+            renderer.render(scene, camera);
+          },
+          // width on screen of 1 nm at the centre of the view
+          pxPerNm() {
+            const dist = camera.position.distanceTo(controls.target);
+            return (canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist)) * 10 * SCENE;
+          },
+        };
+      }
+
       const sims = {
         ice: new Sim({ kind: 'ice', n: 240, box: BOX_CONDENSED, T: T_ICE }),
         water: new Sim({ kind: 'water', n: 240, box: BOX_CONDENSED, T: T_WATER }),
@@ -855,7 +1666,10 @@
         makeView(document.getElementById('p-water'), sims.water),
         makeView(document.getElementById('p-vapor'), sims.vapor, { refBox: true }),
       ];
-      addEventListener('resize', () => views.forEach((v) => v.resize()));
+      const phaseSim = new PhaseSim();
+      const stage = makeStage(phaseSim);
+      const resizeAll = () => [...views, stage].forEach((v) => v.resize());
+      addEventListener('resize', resizeAll);
 
       // ================= UI =================
       const ui = {
@@ -865,8 +1679,23 @@
         pause: document.getElementById('pause'),
         reset: document.getElementById('reset'),
         iceView: document.getElementById('iceView'),
+        lead: document.getElementById('lead'),
+        mark: document.getElementById('mark'),
+        target: document.getElementById('target'),
+        targetVal: document.getElementById('targetVal'),
+        track: document.getElementById('track'),
+        temp: document.getElementById('hudTemp'),
+        phase: document.getElementById('hudPhase'),
+        bar: document.getElementById('hudBar'),
+        curve: document.getElementById('hudCurve'),
+        box: document.getElementById('hudBox'),
+        scaleText: document.getElementById('scaleText'),
+        scaleBar: document.getElementById('scaleBar'),
+        morphText: document.getElementById('morphText'),
       };
-      let psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
+      let view = new URLSearchParams(location.search).get('view') === 'morph' ? 'morph' : 'compare';
+      const speedIndex = { compare: Number(ui.speed.value), morph: 2 }; // each view keeps its own speed
+      let psPerSecond;
       let paused = false;
       let iceTop = false;
 
@@ -874,7 +1703,76 @@
         ui.speedVal.textContent = tx().speedVal(psPerSecond);
         ui.pause.textContent = tx().pause(paused);
         ui.iceView.textContent = tx().iceView(iceTop);
+        ui.lead.innerHTML = view === 'morph' ? tx().morphLead : tx().lead;
+        ui.targetVal.textContent = formatC(phaseSim.targetC);
       }
+
+      const formatC = (t) => `${t < 0 ? '−' : ''}${Math.abs(t)} ℃`;
+      // write to the page only when the content has changed
+      const shown = new Map();
+      function show(el, html) {
+        if (shown.get(el) === html) return;
+        shown.set(el, html);
+        el.innerHTML = html;
+      }
+      const curveX = (h) => (190 * h) / H_MAX;
+      const curveY = (t) => 62 - (56 * (t + 100)) / 300;
+      function drawCurve() {
+        const pts = CURVE.map((c) => `${curveX(c.end)},${curveY(c.T1)}`).join(' ');
+        show(
+          ui.curve,
+          `<svg viewBox="0 0 190 78" aria-hidden="true">
+            <polyline points="0,${curveY(-100)} ${pts}" fill="none" stroke="#fff9" stroke-width="2" stroke-linejoin="round" />
+            <text x="${curveX(segOf('melt').start)}" y="${curveY(0) - 5}">0 ℃</text>
+            <text x="${curveX(segOf('boil').start)}" y="${curveY(100) - 5}">100 ℃</text>
+            <text x="190" y="76" text-anchor="end">${tx().curveX}</text>
+            <circle r="5" fill="#ffd34d" stroke="#000" /></svg>`
+        );
+      }
+      function refreshHud() {
+        const { state, dir, h, edge } = phaseSim;
+        const name = tx().phaseName[state.phase];
+        const onPlateau = Array.isArray(name);
+        show(ui.temp, formatC(Math.round(state.tC)));
+        show(ui.phase, onPlateau ? name[dir + 1] : name);
+        ui.bar.style.visibility = onPlateau ? 'visible' : 'hidden';
+        if (onPlateau) {
+          const done = state.phase === 'melt' ? state.melt : state.boil;
+          ui.bar.firstElementChild.style.width = `${100 * (dir < 0 ? 1 - done : done)}%`;
+        }
+        drawCurve();
+        const dot = ui.curve.querySelector('circle');
+        dot.setAttribute('cx', curveX(h));
+        dot.setAttribute('cy', curveY(state.tC));
+        show(ui.box, tx().boxInfo(edge / 10, edge / BOX_CONDENSED));
+        show(ui.morphText, tx().phaseText[state.phase]);
+        ui.track.style.setProperty('--f', (state.tC + 100) / 300);
+        const px = stage.pxPerNm();
+        const nm = [10, 5, 2, 1, 0.5].find((l) => l * px <= 130) ?? 0.2;
+        show(ui.scaleText, tx().scaleLbl(nm));
+        ui.scaleBar.style.width = `${nm * px}px`;
+      }
+      function setTarget(tC) {
+        phaseSim.targetC = tC;
+        ui.target.value = tC;
+        refreshLabels();
+      }
+      ui.target.addEventListener('input', () => setTarget(Number(ui.target.value)));
+      for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
+      ui.mark.addEventListener('change', () => stage.setMarks(ui.mark.checked));
+
+      function setView(next) {
+        view = next;
+        document.querySelector('main').hidden = view !== 'compare';
+        document.getElementById('morph').hidden = view !== 'morph';
+        document.getElementById('markCtl').hidden = view !== 'morph';
+        for (const b of document.querySelectorAll('#viewMode button')) b.classList.toggle('active', b.dataset.view === view);
+        ui.speed.value = speedIndex[view];
+        psPerSecond = SPEED_PRESETS_PS[speedIndex[view]];
+        resizeAll();
+        refreshLabels();
+      }
+      for (const b of document.querySelectorAll('#viewMode button')) b.addEventListener('click', () => setView(b.dataset.view));
       function applyTextMode() {
         for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
         for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
@@ -888,9 +1786,13 @@
         });
       }
       applyTextMode();
+      setView(view);
+      setTarget(START_C);
+      stage.restart();
 
       ui.speed.addEventListener('input', () => {
-        psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
+        speedIndex[view] = Number(ui.speed.value);
+        psPerSecond = SPEED_PRESETS_PS[speedIndex[view]];
         refreshLabels();
       });
       function togglePause() {
@@ -898,7 +1800,12 @@
         refreshLabels();
       }
       ui.pause.addEventListener('click', togglePause);
-      ui.reset.addEventListener('click', () => Object.values(sims).forEach((s) => s.reset()));
+      ui.reset.addEventListener('click', () => {
+        if (view === 'compare') return Object.values(sims).forEach((s) => s.reset());
+        phaseSim.reset();
+        setTarget(START_C);
+        stage.restart();
+      });
       ui.iceView.addEventListener('click', () => {
         iceTop = !iceTop;
         views[0].setTopView(iceTop);
@@ -916,11 +1823,15 @@
       function animate() {
         requestAnimationFrame(animate);
         const frameDt = Math.min(clock.getDelta(), 1 / 30);
-        if (!paused) {
-          const span = frameDt * psPerSecond; // ps of real time this frame
-          for (const s of Object.values(sims)) s.advance(span);
-        }
+        const span = paused ? 0 : frameDt * psPerSecond; // ps of real time this frame
         const atomScale = ui.small.checked ? 0.45 : 1;
+        if (view === 'morph') {
+          if (span > 0) phaseSim.advance(span);
+          stage.render(atomScale, span, frameDt);
+          refreshHud();
+          return;
+        }
+        if (span > 0) for (const s of Object.values(sims)) s.advance(span);
         for (const v of views) {
           v.update(atomScale);
           v.render();
@@ -931,6 +1842,7 @@
       // exposed for automated checks
       window.__sims = sims;
       window.__Sim = Sim;
+      window.__phaseSim = phaseSim;
     </script>
   </body>
 </html>
