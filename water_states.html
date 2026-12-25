@@ -142,6 +142,209 @@
       rt {
         font-size: 9px;
       }
+      .info {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        padding: 0;
+        margin-left: 4px;
+        border: 1px solid #888;
+        border-radius: 50%;
+        font: italic bold 11px Georgia, serif;
+        color: #555;
+        background: #fff;
+        cursor: pointer;
+        vertical-align: 1px;
+      }
+      .info::before {
+        content: "i";
+      }
+      .info::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
+      }
+      .info:hover,
+      .info:focus-visible {
+        background: #333;
+        border-color: #333;
+        color: #fff;
+      }
+      #topics {
+        margin: 0 18px 18px;
+        padding: 12px 16px;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+      }
+      #topics h2 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      #topicList {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 0 20px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #topicList button {
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 4px;
+        border: 0;
+        border-top: 1px solid #ddd;
+        background: none;
+        color: #2050d8;
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+      }
+      #topicList button::after {
+        content: "›";
+        float: right;
+      }
+      #infoDlg {
+        width: min(720px, 96vw);
+        max-height: 94vh;
+        box-sizing: border-box;
+        overflow: auto;
+        padding: 0 18px 18px;
+        border: 1px solid #999;
+        border-radius: 10px;
+        color: inherit;
+      }
+      #infoDlg::backdrop {
+        background: #0009;
+      }
+      #infoHead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 -18px 8px;
+        padding: 10px 18px;
+        background: #eeece6;
+      }
+      #infoHead select {
+        flex: 1 1 200px;
+        min-width: 0;
+      }
+      #infoHead select,
+      #infoHead button {
+        font: inherit;
+        font-size: 14px;
+        padding: 4px 12px;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: #fff;
+      }
+      #infoTitle {
+        margin: 12px 0 4px;
+        font-size: 19px;
+      }
+      #infoBody {
+        font-size: 14.5px;
+        line-height: 1.8;
+      }
+      #infoBody h4 {
+        margin: 18px 0 2px;
+        padding-left: 8px;
+        border-left: 4px solid #d42020;
+        font-size: 15.5px;
+      }
+      #infoBody p {
+        margin: 4px 0;
+      }
+      #infoBody ul {
+        margin: 4px 0;
+        padding-left: 1.5em;
+      }
+      #infoBody .eq {
+        margin: 6px 0;
+        padding: 6px 12px;
+        overflow-x: auto;
+        white-space: nowrap;
+        background: #f4f5f8;
+        border-radius: 6px;
+        font: 17px/1.7 "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+      }
+      #infoBody sub,
+      #infoBody sup {
+        font-size: 0.7em;
+        line-height: 0;
+      }
+      .fr {
+        display: inline-flex;
+        flex-direction: column;
+        vertical-align: middle;
+        margin: 0 2px;
+        text-align: center;
+        line-height: 1.35;
+      }
+      .fr > span:first-child {
+        padding: 0 3px 2px;
+        border-bottom: 1px solid;
+      }
+      .fr > span:last-child {
+        padding: 2px 3px 0;
+      }
+      .tbl {
+        overflow-x: auto;
+      }
+      #infoBody table {
+        margin: 6px 0;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      #infoBody th,
+      #infoBody td {
+        padding: 3px 10px;
+        border: 1px solid #ddd;
+        text-align: right;
+      }
+      #infoBody th {
+        background: #f4f4f1;
+        font-weight: 600;
+      }
+      #infoBody td.l,
+      #infoBody td:first-child,
+      #infoBody th:first-child {
+        text-align: left;
+      }
+      #infoBody .fig {
+        display: block;
+        width: 100%;
+        max-width: 460px;
+        margin: 8px auto 2px;
+      }
+      #infoBody .fig text {
+        font-size: 11px;
+        fill: #333;
+      }
+      #infoBody .cap {
+        font-size: 12.5px;
+        color: #666;
+      }
+      .live {
+        margin-top: 18px;
+        padding: 2px 14px 10px;
+        background: #f1f9ea;
+        border: 2px solid #8cc56b;
+        border-radius: 8px;
+      }
+      .hud .info {
+        pointer-events: auto;
+        text-shadow: none;
+      }
       [hidden] {
         display: none !important;
       }
@@ -375,8 +578,8 @@
       </div>
       <p id="lead"></p>
       <div id="controls">
-        <label><span data-t="speedLbl"></span><input id="speed" type="range" min="0" max="3" step="1" value="1" /><span id="speedVal"></span></label>
-        <label><input id="small" type="checkbox" /><span data-t="smallLbl"></span></label>
+        <label><span><span data-t="speedLbl"></span><button type="button" class="info" data-info="speed" aria-label="解説"></button></span><input id="speed" type="range" min="0" max="3" step="1" value="1" /><span id="speedVal"></span></label>
+        <label><input id="small" type="checkbox" /><span><span data-t="smallLbl"></span><button type="button" class="info" data-info="molecule" aria-label="解説"></button></span></label>
         <label id="markCtl" hidden><input id="mark" type="checkbox" checked /><span data-t="markLbl"></span></label>
         <button id="pause"></button>
         <button id="reset" data-t="reset"></button>
@@ -386,7 +589,7 @@
     <main>
       <section class="panel" id="p-ice">
         <div class="head">
-          <h2 data-t="iceTitle"></h2>
+          <h2><span data-t="iceTitle"></span><button type="button" class="info" data-info="ice" aria-label="解説"></button></h2>
           <button id="iceView"></button>
         </div>
         <canvas></canvas>
@@ -394,13 +597,13 @@
         <ul data-t="iceText"></ul>
       </section>
       <section class="panel" id="p-water">
-        <div class="head"><h2 data-t="waterTitle"></h2></div>
+        <div class="head"><h2><span data-t="waterTitle"></span><button type="button" class="info" data-info="water" aria-label="解説"></button></h2></div>
         <canvas></canvas>
         <div class="meta" data-t="waterMeta"></div>
         <ul data-t="waterText"></ul>
       </section>
       <section class="panel" id="p-vapor">
-        <div class="head"><h2 data-t="vaporTitle"></h2></div>
+        <div class="head"><h2><span data-t="vaporTitle"></span><button type="button" class="info" data-info="vapor" aria-label="解説"></button></h2></div>
         <canvas></canvas>
         <div class="meta" data-t="vaporMeta"></div>
         <ul data-t="vaporText"></ul>
@@ -412,16 +615,16 @@
         <canvas></canvas>
         <div class="hud" id="hudState">
           <div id="hudTemp"></div>
-          <div id="hudPhase"></div>
+          <div id="hudPhase"><span id="phaseName"></span><button type="button" id="phaseInfo" class="info" data-info="ice" aria-label="解説"></button></div>
           <div id="hudBar"><i></i></div>
         </div>
-        <div class="hud" id="hudCurve"></div>
-        <div class="hud" id="hudBox"></div>
-        <div class="hud" id="hudScale"><span id="scaleText"></span><div id="scaleBar"></div></div>
+        <div class="hud" id="hudCurve"><div id="curve"></div><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
+        <div class="hud" id="hudBox"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button></div>
+        <div class="hud" id="hudScale"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar"></div></div>
       </div>
       <div id="heat">
         <div id="heatRow">
-          <label for="target"><span data-t="targetLbl"></span> <output id="targetVal" for="target"></output></label>
+          <label for="target"><span data-t="targetLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button> <output id="targetVal" for="target"></output></label>
           <div id="presets">
             <button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
           </div>
@@ -437,7 +640,22 @@
       <ul id="morphText"></ul>
       <p id="morphNote" data-t="morphNote"></p>
     </section>
+    <section id="topics">
+      <h2 data-t="topicsTitle"></h2>
+      <ul id="topicList"></ul>
+    </section>
     <div id="hint" data-t="hint"></div>
+
+    <dialog id="infoDlg" aria-labelledby="infoTitle">
+      <div id="infoHead">
+        <select id="infoTopic" aria-label="話題"></select>
+        <button type="button" id="infoPrev">‹</button>
+        <button type="button" id="infoNext">›</button>
+        <button type="button" id="infoClose" data-t="close"></button>
+      </div>
+      <h3 id="infoTitle"></h3>
+      <div id="infoBody"></div>
+    </dialog>
 
     <script type="module">
       import * as THREE from 'three';
@@ -486,19 +704,24 @@
         if (n >= 1e8) return `${+(n / 1e8).toPrecision(4)}億`;
         return n.toLocaleString('ja-JP');
       }
+      const infoIcon = (key) => `<button type="button" class="info" data-info="${key}" aria-label="解説"></button>`;
       const li = (items) => items.map((s) => `<li>${s}</li>`).join('');
 
       const TEXTS = {
         detail: {
           title: '氷・水・水蒸気の分子モデル（長さ 1 億倍）',
           lead:
-            '空間充填モデル（O 赤・H 白）。原子半径・結合距離は実寸の 1 億倍。' +
-            '氷と水は 1 辺 25 cm（実寸 2.5 nm）の箱に同じ 240 分子、水蒸気は 1 辺 1 m（実寸 10 nm）の箱に 20 分子。',
+            `空間充填モデル（O 赤・H 白）。${infoIcon('molecule')} 原子半径・結合距離は実寸の 1 億倍。${infoIcon('scale')} ` +
+            '氷と水は 1 辺 25 cm（実寸 2.5 nm）の箱に同じ 240 分子、水蒸気は 1 辺 1 m（実寸 10 nm）の箱に 20 分子。' +
+            `計算方法${infoIcon('model')}`,
+          topicsTitle: 'くわしい説明',
+          close: '閉じる',
           viewCompare: '3 つを比べる',
           viewMorph: '温度で変化させる',
           morphLead:
             '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
-            '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。',
+            '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。' +
+            `計算方法${infoIcon('model')}`,
           markLbl: '3 分子に印をつけて追跡',
           targetLbl: '設定温度',
           toIce: '氷 −20 ℃',
@@ -559,12 +782,16 @@
           title: '氷・水・水蒸気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）の 動き',
           lead:
             '氷も 水も 水蒸気も、同じ 水の つぶ（分子）で できています。分子を 1億倍に 大きくして 見ると、' +
-            '温度に よって 分子の ならび方や 動き方が ちがいます。（赤＝<ruby>酸素<rt>さんそ</rt></ruby>、白＝<ruby>水素<rt>すいそ</rt></ruby>）',
+            '温度に よって 分子の ならび方や 動き方が ちがいます。（赤＝<ruby>酸素<rt>さんそ</rt></ruby>、白＝<ruby>水素<rt>すいそ</rt></ruby>）' +
+            `${infoIcon('molecule')} この モデルの きまり${infoIcon('model')}`,
+          topicsTitle: 'もっと 知りたい',
+          close: 'とじる',
           viewCompare: '3つを くらべる',
           viewMorph: '温度を かえて 見る',
           morphLead:
             '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
-            '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。',
+            '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
+            `この モデルの きまり${infoIcon('model')}`,
           markLbl: '3この つぶに 色を つけて 追いかける',
           targetLbl: '目標の 温度',
           toIce: '氷に する',
@@ -619,6 +846,468 @@
           speedVal: (ps) => `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ`,
         },
       };
+      // ================= explanations (dialog opened by the ⓘ icons and the topic list) =================
+      const fmt = (x, d = 0) => x.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+      const vMean = (T) => Math.sqrt((8 * KB * T) / (Math.PI * MASS)) * 100; // Å/ps -> m/s
+      const gasEdgeNm = (T) => Math.cbrt((240 * 1.380649e-23 * T) / 101325) * 1e9; // 240 molecules at 1 atm
+      const H2O = 'H<sub>2</sub>O';
+      const kT = 'k<sub>B</sub>T';
+
+      const live = (kind) => `<section class="live" data-live="${kind}"></section>`;
+
+      // line plot in a 320 x 170 frame; `lines` are arrays of [x, y] in data units
+      function plot({ x: [x0, x1], y: [y0, y1], lines, extra = () => '', xTicks, xName, yName, label }) {
+        const X = (x) => +(40 + ((x - x0) / (x1 - x0)) * 268).toFixed(1);
+        const Y = (y) => +(136 - ((y - y0) / (y1 - y0)) * 116).toFixed(1);
+        return `<svg class="fig" viewBox="0 0 320 172" role="img" aria-label="${label}">
+          <path d="M40 14V136H312" fill="none" stroke="#555" />
+          ${extra(X, Y)}
+          ${lines.map((pts) => `<path d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join('L')}" fill="none" stroke="#2050d8" stroke-width="2.2" stroke-linejoin="round" />`).join('')}
+          ${xTicks.map((x) => `<text x="${X(x)}" y="150" text-anchor="middle">${x}</text>`).join('')}
+          <text x="312" y="167" text-anchor="end">${xName}</text><text x="4" y="11">${yName}</text></svg>`;
+      }
+      const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+      const atom = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#0004" />`;
+      const RED = '#d42020';
+      const WHITE = '#f4f4f4';
+
+      const FIG = {
+        bond: `<svg class="fig" viewBox="0 0 320 170" role="img" aria-label="2 個の水分子の水素結合">
+          <path d="M68 43L80 90L128 90M248 52L218 90L248 128" fill="none" stroke="#777" stroke-width="5" />
+          <path d="M139 90H201" stroke="#d08a00" stroke-width="3" stroke-dasharray="5 4" />
+          ${atom(80, 90, 17, RED)}${atom(68, 43, 11, WHITE)}${atom(128, 90, 11, WHITE)}
+          ${atom(218, 90, 17, RED)}${atom(248, 52, 11, WHITE)}${atom(248, 128, 11, WHITE)}
+          <path d="M80 122V134M218 112V134M80 130H218" fill="none" stroke="#555" />
+          <text x="149" y="146" text-anchor="middle">O…O 2.76 Å</text><text x="168" y="80" text-anchor="middle">水素結合</text>
+          <text x="46" y="96">δ−</text><text x="122" y="112">δ+</text><text x="82" y="34">δ+</text><text x="196" y="68">δ−</text><text x="90" y="72">104.5°</text></svg>`,
+        ice: (() => {
+          const at = (k, r) => [160 + r * Math.cos((Math.PI * (2 * k + 1)) / 6), 88 + r * Math.sin((Math.PI * (2 * k + 1)) / 6)];
+          const ks = [0, 1, 2, 3, 4, 5];
+          const seg = (a, b) => `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="#d08a00" stroke-width="2.5" stroke-dasharray="5 4" />`;
+          const h = (a, b, f) => atom(...a.map((v, d) => v + (b[d] - v) * f), 7, WHITE);
+          return `<svg class="fig" viewBox="0 0 320 178" role="img" aria-label="氷の六角形のすき間">
+            ${ks.map((k) => seg(at(k, 52), at(k + 1, 52)) + seg(at(k, 52), at(k, 82))).join('')}
+            ${ks.map((k) => h(at(k, 52), at(k + 1, 52), 0.35) + (k % 2 ? h(at(k, 52), at(k, 82), 0.6) : '')).join('')}
+            ${ks.map((k) => atom(...at(k, 52), 11, RED)).join('')}
+            <text x="160" y="92" text-anchor="middle">すき間</text></svg>
+            <p class="cap">真上（c 軸方向）から見た模式図。赤：酸素、白：水素、点線：水素結合。上下にのびる結合は省略。</p>`;
+        })(),
+        lj: plot({
+          x: [2.4, 7],
+          y: [-1.2, 1.5],
+          lines: [range(2.68, 7, 90).map((r) => [r, 4 * ((2.8 / r) ** 12 - (2.8 / r) ** 6)])],
+          extra: (X, Y) =>
+            `<path d="M40 ${Y(0)}H312" stroke="#bbb" /><path d="M${X(3.143)} ${Y(0)}V${Y(-1)}" stroke="${RED}" stroke-dasharray="4 3" />
+             <text x="${X(3.143) + 5}" y="${Y(0) - 6}">3.14 Å</text><text x="${X(2.8) + 8}" y="${Y(1.15)}">反発</text><text x="${X(4.3)}" y="${Y(-0.6)}">引力</text>
+             <text x="36" y="${Y(0) + 4}" text-anchor="end">0</text><text x="36" y="${Y(-1) + 4}" text-anchor="end">−1</text><text x="36" y="${Y(1) + 4}" text-anchor="end">1</text>`,
+          xTicks: [3, 4, 5, 6, 7],
+          xName: '分子間の距離 r（Å）',
+          yName: 'U / ε',
+          label: 'Lennard-Jones ポテンシャルのグラフ',
+        }),
+        // Antoine equation for water, 1-100 °C
+        pressure: plot({
+          x: [0, 110],
+          y: [0, 120],
+          lines: [range(0, 103, 60).map((t) => [t, 0.133322 * 10 ** (8.07131 - 1730.63 / (233.426 + t))])],
+          extra: (X, Y) =>
+            [
+              [101.3, 100, '1 気圧'],
+              [64, 87.7, '富士山頂'],
+            ]
+              .map(
+                ([p, t, name]) =>
+                  `<path d="M40 ${Y(p)}H${X(t)}V136" fill="none" stroke="${RED}" stroke-dasharray="4 3" /><text x="46" y="${Y(p) - 4}">${name} ${p} kPa → ${Math.round(t)} ℃</text>`
+              )
+              .join(''),
+          xTicks: [0, 20, 40, 60, 80, 100],
+          xName: '温度（℃）',
+          yName: '蒸気圧（kPa）',
+          label: '水の飽和蒸気圧のグラフ',
+        }),
+        heat:
+          plot({
+            x: [0, 3391],
+            y: [-100, 200],
+            lines: [[[0, -100], [180, 0], [514, 0], [934, 100], [3191, 100], [3391, 200]]],
+            extra: (X, Y) =>
+              `<text x="${X(347)}" y="${Y(0) + 14}" text-anchor="middle">融解</text><text x="${X(2060)}" y="${Y(100) - 6}" text-anchor="middle">沸騰 2257 J</text>
+               ${[-100, 0, 100, 200].map((t) => `<text x="36" y="${Y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join('')}`,
+            xTicks: [0, 1000, 2000, 3000],
+            xName: '水 1 g に加えた熱（J）',
+            yName: '温度（℃）',
+            label: '実際の熱の割合でかいた加熱曲線',
+          }) + '<p class="cap">実際の熱の割合でかいたグラフ。</p>',
+      };
+
+      const INFO = {
+        detail: {
+          molecule: `
+            <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。</p>
+            <div class="tbl"><table>
+              <tr><th>量</th><th>値</th><th>表示上</th></tr>
+              <tr><td>O の半径（Bondi, 1964）</td><td>1.52 Å</td><td>1.52 cm</td></tr>
+              <tr><td>H の半径（同上）</td><td>1.20 Å</td><td>1.20 cm</td></tr>
+              <tr><td>O–H 結合距離</td><td>0.957 Å</td><td>0.957 cm</td></tr>
+              <tr><td>∠HOH</td><td>104.5°</td><td>104.5°</td></tr>
+              <tr><td>分子量</td><td>18.015</td><td>—</td></tr>
+            </table></div>
+            <h4>極性</h4>
+            ${FIG.bond}
+            <p>O は H より電子を引きつけるため、O 側が負、H 側が正に帯電する。分子が折れ線形なので両者は打ち消し合わず、
+            分子全体が電気双極子（気相で 1.85 D）になる。</p>
+            <h4>水素結合</h4>
+            <p>正に帯電した H が、隣の分子の O の非共有電子対に引かれてできる結合 O–H…O。1 分子は H を 2 個出し、非共有電子対で 2 個受けるので、
+            最大 4 本。1 本の強さは約 20 kJ/mol で、O–H 共有結合（約 460 kJ/mol）の約 1/20、
+            室温の熱エネルギー RT（2.5 kJ/mol）の約 8 倍。この中間の強さが、固体・液体・気体の移り変わりを身近な温度で起こす。</p>
+            <p>氷の中の O…O 距離 2.76 Å は O の球の直径 3.04 Å より短い。水素結合した分子の球が重なって見えるのはこのため。</p>
+            <p>「原子を縮小表示」は球の半径だけを 0.45 倍にする。分子の位置と結合距離は変わらない。</p>`,
+          scale: `
+            <p>長さの拡大率は 1×10<sup>8</sup>。表示 1 cm = 実寸 1 Å（0.1 nm）、表示 10 cm = 実寸 1 nm。</p>
+            <div class="tbl"><table>
+              <tr><th>箱</th><th>実寸の 1 辺</th><th>表示</th><th>分子数</th></tr>
+              <tr><td>氷・水</td><td>2.5 nm</td><td>25 cm</td><td>240</td></tr>
+              <tr><td>水蒸気（3 つを比べる）</td><td>10 nm</td><td>1 m</td><td>20</td></tr>
+              <tr><td>水蒸気（温度で変化、100 ℃）</td><td>23.0 nm</td><td>2.3 m</td><td>240</td></tr>
+            </table></div>
+            <p>2 種類の水蒸気の箱は、どちらも 100 ℃・1 気圧の数密度 2.0×10<sup>25</sup> /m<sup>3</sup>。違うのは分子の数だけ。</p>
+            <h4>「温度で変化させる」の縮尺</h4>
+            <p>箱が広がるとカメラが箱の大きさに比例して遠ざかる。分子が小さくなるのではなく、遠くから見ている。
+            床の方眼（1 nm）、縮尺バー、破線の箱（2.5 nm）は実寸で固定した目印。</p>
+            <h4>240 分子の量</h4>
+            <p>質量は 7.2×10<sup>-21</sup> g。水 1 滴（0.05 g）には約 1.7×10<sup>21</sup> 個の分子があり、この箱の約 7×10<sup>18</sup> 倍。</p>`,
+          speed: () => {
+            const ps = psPerSecond;
+            const v = vMean(T_WATER);
+            return `
+              <p>25 ℃ の水分子の熱運動の平均の速さは ${fmt(v)} m/s。1 ps（10<sup>-12</sup> s）に約 0.6 nm 進む速さで、実時間では観察できない。</p>
+              <div class="eq">表示上の速度 = 実際の速度 × 10<sup>8</sup> × t<sub>ps</sub> × 10<sup>-12</sup></div>
+              <p>t<sub>ps</sub> は表示 1 秒あたりの実時間（ps）。</p>
+              <h4>現在の設定（t<sub>ps</sub> = ${ps}）</h4>
+              <ul>
+                <li>${fmt(v)} m/s → 表示上 ${fmt(v * 1e-4 * ps, 2)} m/s</li>
+                <li>実時間 1 秒の再生に要する表示時間：${fmt(1e12 / ps / 31557600)} 年</li>
+                <li>「温度で変化させる」の相変化：融解 ${fmt(segOf('melt').ps / ps, 0)} 秒、沸騰 ${fmt(segOf('boil').ps / ps, 0)} 秒、
+                凝縮 ${fmt(segOf('boil').ps / ps / CONDENSE_RATE, 0)} 秒以上（表示時間）</li>
+              </ul>
+              <h4>運動の時間スケール</h4>
+              <div class="tbl"><table>
+                <tr><th>運動</th><th>時間</th></tr>
+                <tr><td>O–H の伸縮振動（扱わない）</td><td>約 0.01 ps</td></tr>
+                <tr><td>氷・水の中の分子の揺れ</td><td>0.05〜0.2 ps</td></tr>
+                <tr><td>液体で水素結合が組み替わる</td><td>約 1 ps</td></tr>
+                <tr><td>液体で分子の向きが変わる</td><td>2〜3 ps</td></tr>
+                <tr><td>液体で分子 1 個分（約 3 Å）拡散する</td><td>約 7 ps</td></tr>
+              </table></div>
+              <p>相変化は 1 分子ずつの変化ではこの程度の時間で進むが、目に見える量の氷や水では熱が伝わる速さで決まり、秒〜分かかる。
+              本モデルでは表示のために時間を決めている。</p>`;
+          },
+          model: `
+            <p>分子を質量 18.015 の 1 点とし、運動方程式を速度ベルレ法で積分する（時間刻み 0.004 ps）。向きは位置とは別に計算する。</p>
+            <div class="tbl"><table>
+              <tr><th>状態</th><th>位置を決める力</th><th>向き</th></tr>
+              <tr><td>氷</td><td class="l">格子点へのばね</td><td class="l">小さな揺れ（約 10°）</td></tr>
+              <tr><td>水</td><td class="l">Lennard-Jones 力</td><td class="l">回転拡散</td></tr>
+              <tr><td>水蒸気</td><td class="l">衝突の反発力</td><td class="l">自由回転</td></tr>
+            </table></div>
+            <h4>時間積分（速度ベルレ法）</h4>
+            <div class="eq">v ← v + <span class="fr"><span>F</span><span>2m</span></span>Δt，　x ← x + vΔt，　F を再計算，　v ← v + <span class="fr"><span>F</span><span>2m</span></span>Δt</div>
+            <p>力を 1 回計算するごとに位置と速度を 2 次の精度で進める。長時間でもエネルギーが一方向にずれにくい。
+            力の計算は距離 8 Å 以内の組だけに絞り、分子が 0.5 Å 動くまで組の一覧を使い回す。</p>
+            <h4>Lennard-Jones ポテンシャル</h4>
+            <div class="eq">U(r) = 4ε[(σ/r)<sup>12</sup> − (σ/r)<sup>6</sup>]</div>
+            <p>第 1 項は近距離の反発、第 2 項は引力。σ = 2.8 Å、ε/k<sub>B</sub> = 600 K、7.0 Å で打ち切り。
+            「3 つを比べる」の水蒸気には引力も入れてある。</p>
+            <h4>温度の制御</h4>
+            <div class="eq">m<span class="fr"><span>dv</span><span>dt</span></span> = F − mγv + √(2mγ${kT}) ξ(t)</div>
+            <p>ランジュバン方程式。摩擦 −mγv が奪うエネルギーと、ランダムな力 ξ(t) が与えるエネルギーが、温度 T でつり合う。</p>
+            <ul>
+              <li>氷・水：ランジュバン熱浴。摩擦（氷 1.0、水 0.5 /ps）とランダムな力を加え、速度の分布をマクスウェル・ボルツマン分布に保つ。</li>
+              <li>水蒸気（温度で変化）：全分子の速さを共通の倍率で調整する。軌道は直線のまま。</li>
+              <li>水蒸気（3 つを比べる）：熱浴なし。</li>
+            </ul>
+            <p>大きく表示する温度は設定値。240 分子の運動エネルギーから求めた瞬時の温度は、相対標準偏差 √(2/3N) ≈ 5 %（25 ℃ で約 ±16 ℃）で揺らぐ。</p>
+            <h4>実際の水と違う点</h4>
+            <ul>
+              <li>水素結合の<b>方向性</b>を計算していない。そのため、このモデルの力だけでは氷の結晶も、4 ℃ の密度最大も現れない。
+              氷は実測の結晶構造に分子を置いて再現している。</li>
+              <li>融点・沸点・潜熱は計算結果ではなく、実際の値を条件として与えている。</li>
+              <li>「温度で変化させる」では、液体の分子に下向きの加速度を加えている。実際の重力はこの大きさでは無視できる。</li>
+              <li>分子内の振動と量子効果（H の零点振動など）は扱わない。</li>
+            </ul>`,
+          ice: `
+            <h4>結晶構造</h4>
+            <p>1 気圧でできる普通の氷は六方晶の氷 Ih。格子定数 a = 4.52 Å、c = 7.36 Å、単位格子に 4 分子。
+            各分子は正四面体の頂点方向にある 4 分子と水素結合する（O…O 距離 2.76 Å、角度 約 109.5°）。</p>
+            ${FIG.ice}
+            <h4>密度が小さい理由</h4>
+            <p>球を最も密に詰めると 1 個の球に 12 個が接するが、氷では 4 個だけ。六角形の空洞が c 軸方向に通るすき間の多い構造になる。</p>
+            <div class="eq">ρ = 4 × 18.015 / (N<sub>A</sub> × (√3/2)a<sup>2</sup>c) = 0.92 g/cm<sup>3</sup></div>
+            <p>0 ℃ の水は 1.00 g/cm<sup>3</sup>。このため氷は水に浮く。</p>
+            <h4>水素の配置（氷の規則）</h4>
+            <p>O…O の間に H は 1 個、各 O の近くに H は 2 個（Bernal–Fowler 則）。この条件を満たす配置は多数あり、
+            H の向きは結晶全体では不規則。Pauling（1935）はその数から残余エントロピー R ln(3/2) = 3.37 J/(mol·K) を求め、実測とほぼ一致した。
+            本モデルも規則を満たす配置の 1 つを作って使う。</p>
+            <h4>熱振動</h4>
+            <p>分子は格子点のまわりで振動する。ばねの力 F = −kx では、エネルギー等分配則から</p>
+            <div class="eq">½k⟨x<sup>2</sup>⟩ = ½${kT}　→　√⟨x<sup>2</sup>⟩ = √(${kT}/k) ∝ √T</div>
+            <p>本モデルは −10 ℃ で 1 方向あたり 0.15 Å になる k を使う。モデルの実測値は −20 ℃ で 0.148 Å、−100 ℃ で 0.123 Å。</p>
+            <p>角振動数は √(k/m) = √(9720/18.0) ≈ 23 rad/ps、周期は約 0.27 ps（k = 9720 amu/ps<sup>2</sup>）。</p>
+            <p>本モデルは各分子を独立に振動させる。実際の結晶では隣どうしが連動し、波（フォノン）として伝わる。</p>
+            ${live('ice')}`,
+          melt: `
+            <h4>温度が変わらない理由</h4>
+            <p>加えた熱が運動エネルギーではなく、水素結合の網目をくずすための位置エネルギーに使われる。
+            融解熱は 334 J/g（6.01 kJ/mol）。水を 0 ℃ から 80 ℃ まで温める熱とほぼ等しい。</p>
+            <p>氷を分子 1 個ずつにばらす熱（昇華熱 約 51 kJ/mol）の約 12 %。とけても水素結合の大部分は残る。</p>
+            <h4>融点の決まり方</h4>
+            <div class="eq">ΔG = ΔH − TΔS = 0　→　T = ΔH/ΔS = 6010 / 22.0 = 273 K</div>
+            <p>ΔS（22.0 J/(mol·K)）は分子の配置が乱雑になることによるエントロピーの増加。
+            これより低温では結合によるエネルギーの低下が、高温では乱雑さの増加が優勢になる。0 ℃ ちょうどでは氷と水が共存する。
+            スライダーを 0 ℃ に合わせると、とけかけの状態で止まる。</p>
+            <h4>体積</h4>
+            <p>とけるとすき間の多い構造がくずれ、体積は約 8 % 減る。多くの物質とは逆。このため圧力をかけると融点が下がる。クラペイロンの式で求まる。</p>
+            <div class="eq"><span class="fr"><span>dP</span><span>dT</span></span> = <span class="fr"><span>ΔH</span><span>TΔV</span></span> = <span class="fr"><span>334 J/g</span><span>273 K × (−0.0907 cm<sup>3</sup>/g)</span></span> ≈ −13.5 MPa/K</div>
+            <p>1 気圧（0.101 MPa）あたり約 −0.0075 ℃。</p>
+            <h4>モデルの動き</h4>
+            <p>表面の分子は結合の相手が少なく、外れやすい。実際の氷でも融点の少し下から表面がとけ始める（表面融解）。
+            本モデルでは外側の分子から順にばねを外し、Lennard-Jones 力に切り替える。
+            凝固では底の中央から結晶を外へ広げ、各格子点に最も近い液体の分子を割り当てる。どの分子がどの格子点に入るかは、毎回変わる。</p>
+            ${live('state')}`,
+          water: () => `
+            <h4>構造</h4>
+            <p>近くの分子は水素結合でつながるが、結合は約 1 ps ごとに切れて組み替わる。離れた分子の間に規則的な並びはない。
+            1 分子あたりの水素結合は室温で平均 3〜4 本。</p>
+            <h4>分子間の力</h4>
+            <p>本モデルでは Lennard-Jones ポテンシャルを使う。力は距離で微分して求める。</p>
+            <div class="eq">F(r) = −<span class="fr"><span>dU</span><span>dr</span></span> = <span class="fr"><span>24ε</span><span>r</span></span>[2(σ/r)<sup>12</sup> − (σ/r)<sup>6</sup>]</div>
+            ${FIG.lj}
+            <p>F = 0 になる r = 2<sup>1/6</sup>σ = 3.14 Å より近いと反発、遠いと引力。谷の深さ ε は 5.0 kJ/mol（600 K 相当）。</p>
+            <h4>拡散</h4>
+            <p>分子は隣の分子に囲まれ、ぶつかりながら少しずつ移動する。移動の平均二乗距離は時間に比例する。</p>
+            <div class="eq">⟨|r(t) − r(0)|<sup>2</sup>⟩ = 6Dt</div>
+            <div class="tbl"><table>
+              <tr><th>温度</th><th>本モデルの D</th><th>実際の水の D</th></tr>
+              <tr><td>5 ℃</td><td>約 0.06 Å<sup>2</sup>/ps</td><td>0.13 Å<sup>2</sup>/ps</td></tr>
+              <tr><td>25 ℃</td><td>約 0.11 Å<sup>2</sup>/ps</td><td>0.23 Å<sup>2</sup>/ps</td></tr>
+              <tr><td>90 ℃</td><td>約 0.4 Å<sup>2</sup>/ps</td><td>—</td></tr>
+            </table></div>
+            <p>モデルの値は 20 ps 間の移動から求めた概算。小さな箱に 240 分子だけのため、壁の影響を含む。
+            実際の水の約半分だが、温度とともに速くなる傾向は同じ。</p>
+            <h4>速さと移動の違い</h4>
+            <p>25 ℃ の分子の速さは平均 ${fmt(vMean(T_WATER))} m/s で、同じ温度の水蒸気の分子と同じ。
+            液体では絶えず向きを変えられるため、1 秒で移動する距離は √(6Dt) ≈ 0.12 mm にとどまる。</p>
+            <h4>表面と蒸発</h4>
+            <p>表面の分子は片側にしか引き合う相手がいない。これが表面張力（25 ℃ で 72 mN/m）の原因。
+            速さには分布があり、特に速い分子は引力を振り切って飛び出す。このため沸点より低い温度でも蒸発する。</p>
+            <h4>実際の水との違い</h4>
+            <p>本モデルの引力には方向性がなく、分子は約 12 個の隣に囲まれる単純な液体に近い。実際の水は隣が 4〜5 個で、すき間が多い。</p>
+            ${live('water')}`,
+          boil: `
+            <h4>温度が変わらない理由</h4>
+            <p>蒸発熱は 2257 J/g（40.7 kJ/mol）で、融解熱の約 6.8 倍。残っていた水素結合をほぼすべて切るため、融解より多くの熱が要る。
+            このうち約 8 %（PΔV ≈ RT = 3.1 kJ/mol）は、体積を増やしてふた（大気）を押し上げる仕事に使われる。</p>
+            <h4>沸点の決まり方</h4>
+            <p>飽和蒸気圧が外の圧力と等しくなる温度。このとき液体の内部でも気泡がつぶれずに成長する。</p>
+            <div class="tbl"><table>
+              <tr><th>温度</th><th>25 ℃</th><th>60 ℃</th><th>80 ℃</th><th>100 ℃</th></tr>
+              <tr><td>飽和蒸気圧</td><td>3.2 kPa</td><td>19.9 kPa</td><td>47.4 kPa</td><td>101.3 kPa</td></tr>
+            </table></div>
+            ${FIG.pressure}
+            <p>温度と蒸気圧の関係は、クラウジウス・クラペイロンの式で近似できる。</p>
+            <div class="eq">ln<span class="fr"><span>P<sub>2</sub></span><span>P<sub>1</sub></span></span> = −<span class="fr"><span>ΔH</span><span>R</span></span>(<span class="fr"><span>1</span><span>T<sub>2</sub></span></span> − <span class="fr"><span>1</span><span>T<sub>1</sub></span></span>)</div>
+            <p>ΔH = 40.7 kJ/mol として 100 ℃ の 101.3 kPa から 80 ℃ の値を求めると 48.2 kPa。実測の 47.4 kPa に近い。</p>
+            <p>気圧の低い富士山頂（約 64 kPa）では約 88 ℃ で沸騰する。蒸発は表面だけで、どの温度でも起こる。沸騰は液体の内部からも起こる。</p>
+            <h4>気泡が見えない理由</h4>
+            <p>半径 r の気泡には表面張力による圧力 2γ/r が加わる。r = 1 nm では約 120 MPa（約 1200 気圧）になり、
+            この箱に入る大きさの気泡はすぐつぶれる。実際の沸騰では、容器の傷などに残った気体から、はるかに大きな気泡が育つ。
+            本モデルでは表面側の分子から順に気体にする。</p>
+            <h4>凝縮</h4>
+            <p>気体の分子は、余分なエネルギーを受け取る相手がいないと液体に戻れない。壁や液面に当たった分子が熱を渡してとどまり、水になる。
+            1 g あたり 2257 J の熱を放出する。100 ℃ の湯より水蒸気のやけどが重くなるのはこのため。
+            本モデルでも、壁・床・液面に触れた分子だけを液体に戻す。</p>
+            ${live('state')}`,
+          vapor: () => {
+            const T = view === 'morph' && phaseSim.state.phase === 'vapor' ? phaseSim.T : T_VAPOR;
+            const n = 101325 / (1.380649e-23 * T);
+            const lambda = 1 / (Math.SQRT2 * Math.PI * (SIGMA * 1e-10) ** 2 * n);
+            return `
+              <h4>数密度</h4>
+              <div class="eq">n = P / ${kT} = ${fmt(n / 1e25, 2)}×10<sup>25</sup> /m<sup>3</sup></div>
+              <p>1 分子あたりの空間は 1 辺 ${fmt(Math.cbrt(1 / n) * 1e9, 1)} nm の立方体。分子の大きさ（約 0.3 nm）の約 ${fmt(Math.cbrt(1 / n) / 3e-10)} 倍。</p>
+              <h4>圧力の正体</h4>
+              <p>圧力は、分子が壁に当たってはね返るときの力の合計。x 方向の速さ v<sub>x</sub> の分子は、はね返るたびに壁へ運動量 2mv<sub>x</sub> を渡し、
+              1 辺 L の箱では 2L/v<sub>x</sub> ごとに同じ壁へ戻る。1 分子による平均の力は mv<sub>x</sub><sup>2</sup>/L。
+              N 分子で合計し、面積 L<sup>2</sup> で割る。向きに偏りがないので ⟨v<sub>x</sub><sup>2</sup>⟩ = ⟨v<sup>2</sup>⟩/3。</p>
+              <div class="eq">P = <span class="fr"><span>N m⟨v<sup>2</sup>⟩</span><span>3V</span></span> = <span class="fr"><span>N${kT}</span><span>V</span></span></div>
+              <p>最後の変形には ½m⟨v<sup>2</sup>⟩ = (3/2)${kT} を使う。</p>
+              <h4>分子の速さ</h4>
+              <div class="eq">f(v) = 4π(<span class="fr"><span>m</span><span>2π${kT}</span></span>)<sup>3/2</sup> v<sup>2</sup> exp(−<span class="fr"><span>mv<sup>2</sup></span><span>2${kT}</span></span>)</div>
+              <div class="tbl"><table>
+                <tr><th>最確 √(2${kT}/m)</th><th>平均 √(8${kT}/πm)</th><th>二乗平均平方根 √(3${kT}/m)</th></tr>
+                <tr><td>${fmt((vMean(T) * Math.sqrt(Math.PI)) / 2)} m/s</td><td>${fmt(vMean(T))} m/s</td><td>${fmt(vMean(T) * Math.sqrt((3 * Math.PI) / 8))} m/s</td></tr>
+              </table></div>
+              <p>1 個ずつの速さは異なり、上のマクスウェル・ボルツマン分布に従う。モデルの 120 ℃ での実測平均は 681 m/s（理論値 680 m/s）。</p>
+              <h4>衝突</h4>
+              <p>平均自由行程 λ = 1 / (√2 πσ<sup>2</sup>n) ≈ ${fmt(lambda * 1e9)} nm（σ = 2.8 Å を直径とした概算）。
+              箱より長いため、分子どうしより壁との衝突が多い。</p>
+              <h4>回転</h4>
+              <p>角速度は √(${kT}/I) ≈ ${fmt(Math.sqrt((KB * T) / 1.2))} rad/ps（I = 1.2 amu·Å<sup>2</sup>）。
+              1 回転に約 ${fmt((2 * Math.PI) / Math.sqrt((KB * T) / 1.2), 1)} ps。実際の慣性モーメントは軸により 0.6・1.2・1.8 amu·Å<sup>2</sup> と異なるが、1 つの値で代表する。</p>
+              <h4>水蒸気と湯気</h4>
+              <p>水蒸気は目に見えない。白く見える湯気は、冷えて凝縮した液体の水の粒。</p>
+              ${live('vapor')}`;
+          },
+          heat: () => `
+            <p>温度は分子の並進運動の激しさを表す。1 分子あたりの平均の運動エネルギーは状態によらず</p>
+            <div class="eq">⟨½mv<sup>2</sup>⟩ = (3/2)${kT}</div>
+            <p>現在 ${fmt(phaseSim.T - 273.15)} ℃（${fmt(phaseSim.T)} K）で ${fmt(1.5 * 1.380649e-2 * phaseSim.T, 2)}×10<sup>-21</sup> J。
+            0 ℃ の氷と 0 ℃ の水では平均の運動エネルギーが等しく、違うのは位置エネルギー。</p>
+            <h4>水 1 g に必要な熱（1 気圧）</h4>
+            <div class="tbl"><table>
+              <tr><th>変化</th><th>熱</th><th>割合</th></tr>
+              <tr><td>氷 −100 → 0 ℃</td><td>約 180 J</td><td>5 %</td></tr>
+              <tr><td>融解 0 ℃</td><td>334 J</td><td>10 %</td></tr>
+              <tr><td>水 0 → 100 ℃</td><td>約 420 J</td><td>12 %</td></tr>
+              <tr><td>沸騰 100 ℃</td><td>2257 J</td><td>67 %</td></tr>
+              <tr><td>水蒸気 100 → 200 ℃</td><td>約 200 J</td><td>6 %</td></tr>
+            </table></div>
+            ${FIG.heat}
+            <h4>比熱の違い</h4>
+            <p>古典力学では、エネルギーをたくわえる運動 1 種類（自由度 1 つ）が 1 mol あたり ½R を受け持つ（R = 8.31 J/(mol·K)）。</p>
+            <div class="tbl"><table>
+              <tr><th>状態</th><th>モル比熱（実測）</th><th>古典的な見積もり</th></tr>
+              <tr><td>氷（0 ℃）</td><td>38 J/(mol·K) = 4.6R</td><td class="l">並進と回転の振動 6R。実際は回転の振動が量子効果で一部しか励起されず小さい</td></tr>
+              <tr><td>水</td><td>75 J/(mol·K) = 9.1R</td><td class="l">水素結合を切る分が加わり大きい</td></tr>
+              <tr><td>水蒸気（定圧）</td><td>37 J/(mol·K) = 4.5R</td><td class="l">並進 3/2 R + 回転 3/2 R + 膨張の仕事 R = 4R</td></tr>
+            </table></div>
+            <p>1 g あたりの比熱は水 4.2、氷 約 2.1、水蒸気 約 2.0 J/(g·K)。水の比熱が大きいのは、温度を上げる熱の一部が水素結合を切ることにも使われるため。</p>
+            <h4>グラフの見方</h4>
+            <p>横軸は加えた熱、縦軸は温度。水平な部分が相変化で、加えた熱（潜熱）は温度を上げずに分子の集まり方を変える。
+            横の長さは見やすさのために調整してあり、上の表の割合とは異なる。</p>
+            <p>スライダーは目標の温度で、▼ が現在の温度。現在の温度は加熱曲線に沿って目標へ動く。</p>
+            ${live('state')}`,
+          volume: () => `
+            <p>ふたの外から 1 気圧がかかっている。気体が増えるとふたが上がり、減ると下がる（定圧変化）。</p>
+            <h4>水蒸気の体積</h4>
+            <div class="eq">V = N${kT} / P</div>
+            <div class="tbl"><table>
+              <tr><th>温度（240 分子）</th><th>箱の 1 辺</th><th>体積</th></tr>
+              ${[100, 150, 200].map((t) => `<tr><td>${t} ℃</td><td>${fmt(gasEdgeNm(t + 273.15), 1)} nm</td><td>${fmt(gasEdgeNm(t + 273.15) ** 3)} nm<sup>3</sup></td></tr>`).join('')}
+            </table></div>
+            <p>体積は絶対温度に比例する（シャルルの法則）。実際の 100 ℃ の水蒸気は、分子間の引力のため理想気体より約 1.6 % 小さい。</p>
+            <h4>「約 1700 倍」と箱の体積比</h4>
+            <p>1 g の体積は、25 ℃ の水が 1.003 cm<sup>3</sup>、100 ℃ の水蒸気が 1673 cm<sup>3</sup>（実測）で、約 1670 倍。
+            画面の体積比がこれより小さいのは、基準の箱（2.5 nm 角）に水のないすき間が含まれるため。</p>
+            <h4>実際のピストンとの違い</h4>
+            <ul>
+              <li>本モデルでは横の壁も動かし、箱を立方体に保つ。底面を 2.5 nm 角に固定すると、水蒸気の高さは約 2000 nm（底面の幅の約 780 倍）になる。</li>
+              <li>沸騰・凝縮の途中では、拡大の速さが一定に見えるように 1 辺の長さを等比的に変える。
+              半分が気体のとき、理想気体の体積なら 1 辺 18 nm だが、表示は約 7.6 nm。沸騰の終わりには 1 気圧の体積と一致する。</li>
+              <li>圧力は計算していない。ふたの位置は、気体の分子の数と温度から決める。</li>
+            </ul>
+            ${live('state')}`,
+        },
+        easy: {
+          molecule: `
+            <p>水の つぶ（分子）は、酸素の <ruby>原子<rt>げんし</rt></ruby> 1こと、水素の 原子 2こが くっついた もの。「く」の 字の 形です。</p>
+            <p>水素の がわは 少し プラス、酸素の がわは 少し マイナスの 電気を もっています。だから、となりの つぶと
+            <b>水素と 酸素が 引き合って</b> くっつきます。これを <ruby>水素結合<rt>すいそけつごう</rt></ruby>と いいます。</p>
+            <p>氷・水・水蒸気の ちがいは、この くっつき方の ちがいです。つぶ そのものは 変わりません。</p>
+            ${FIG.bond}
+            <h4>やってみよう</h4>
+            <p>つぶの 絵を 小さく する チェックを 入れると、つぶの ならび方が よく 見えるよ。</p>`,
+          scale: `
+            <p>本当の <b>1億倍</b>の 大きさに しています。水の つぶ 1この 大きさは、本当は 1 mm の 約300万分の1。画面では 3 cm くらいです。</p>
+            <p>1億倍は、1 mm の アリが 100 km の 大きさに なる 倍率です。</p>
+            <p>「温度を かえて 見る」では、水蒸気に なると カメラが 遠ざかります。つぶが 小さく なったのでは なく、遠くから 見ています。</p>
+            <p>水 1てきには、つぶが 約17<ruby>垓<rt>がい</rt></ruby>こ（17の 後ろに 0が 20こ）も 入っています。</p>`,
+          speed: () => `
+            <p>水の つぶは 1秒間に 約${fmt(vMean(T_WATER))} m の 速さで 動きます。そのままでは 見えないので、
+            いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さに しています。</p>
+            <p>この 速さで 見ると、本当の 1秒ぶんを 見終わるのに 約 ${fmt(Number((1e12 / psPerSecond / 31557600).toPrecision(2)))} 年 かかります。</p>`,
+          model: `
+            <ul>
+              <li><b>氷</b>：つぶは 決まった 場所に、ばねで つながれた ように ふるえます。</li>
+              <li><b>水</b>：近くの つぶ どうしが 引き合います。近づきすぎると おし返します。</li>
+              <li><b>水蒸気</b>：まっすぐ 飛んで、ぶつかると はね返ります。</li>
+            </ul>
+            <p>つぶの 動きは コンピューターで 計算しています。とける 温度（0 ℃）と ふっとうする 温度（100 ℃）は、本物の 水に 合わせて 決めて あります。</p>
+            <p>本物の 水では、つぶの 向きに よって 引き合う 強さが 変わります。この モデルでは それを 省いています。</p>`,
+          ice: `
+            <p>氷の 中では、1この つぶが まわりの 4この つぶと くっついて、六角形の もようを つくります。
+            雪の けっしょうが 六角形なのは、この ならび方の ためです。</p>
+            <p>六角形の まん中には <b>すき間</b>が あります。だから 氷は 同じ 重さの 水より かさが 大きく、水に うきます。</p>
+            <p>つぶは 止まっていません。その場で ふるえています。温度が 高いほど 大きく ふるえます。</p>
+            ${FIG.ice}
+            <h4>やってみよう</h4>
+            <p>−100 ℃と 0 ℃で、ふるえ方を くらべて みよう。</p>`,
+          melt: `
+            <p>氷を あたためると 0 ℃で とけ始めます。<b>全部 とけるまで、温度は 0 ℃の まま</b>です。</p>
+            <p>くわえた 熱が、つぶの 動きを 速く する ためでは なく、きちんと ならんだ つぶを ばらす ために 使われるからです。</p>
+            <p>氷を とかす 熱は、同じ 重さの 0 ℃の 水を 80 ℃まで あたためる 熱と 同じくらいです。</p>
+            <p>ひやして こおる ときは、反対に 熱を 出します。温度は やはり 0 ℃の ままです。</p>
+            <h4>やってみよう</h4>
+            <p>目標の 温度を 0 ℃に すると、氷と 水が まざった まま 止まるよ。</p>`,
+          water: `
+            <p>水の つぶは、となりの つぶと くっついたり はなれたり しています。くっつく 相手は、1<ruby>兆<rt>ちょう</rt></ruby>分の1秒くらいで 入れかわります。</p>
+            <p>つぶが 動ける ので、水は 形を 変えて 流れます。くっついて いる ので、ばらばらには なりません。</p>
+            <p>水面に いる 速い つぶは、ときどき 空中へ 飛び出します。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>です。
+            ぬれた ものが 100 ℃に ならなくても かわくのは、このためです。</p>
+            <h4>やってみよう</h4>
+            <p>色の ついた つぶを 1つ えらんで、どこへ 動くか 目で 追いかけよう。</p>`,
+          boil: `
+            <p>100 ℃に なると、水の 中からも 水蒸気の あわが 出てきます。これが ふっとうです。
+            <b>全部 水蒸気に なるまで、温度は 100 ℃の まま</b>です。</p>
+            <p>つぶ どうしを 完全に 引きはなすには、たくさんの 熱が いります。氷を とかす 熱の 約7倍です。</p>
+            <p>高い 山の 上では、空気の おす力が 弱いので、もっと 低い 温度で ふっとうします。富士山の てっぺんでは 約88 ℃です。</p>
+            <p>この 箱は とても 小さいので、あわは 見えません。本物の あわは、この 箱より ずっと 大きいです。</p>
+            <h4>水に もどる とき</h4>
+            <p>水蒸気の つぶは、つめたい かべや 水面に 当たると 熱を わたして、水に もどります。
+            つめたい コップの 外がわに 水てきが つくのも 同じです。</p>
+            <h4>やってみよう</h4>
+            <p>水蒸気に してから「水に する」を おして、つぶが どこに たまるか 見てみよう。</p>`,
+          vapor: () => `
+            <p>つぶは 1こずつ ばらばらに 飛んでいます。100 ℃では 1秒間に 平均 約${fmt(vMean(T_VAPOR))} m。音の 約2倍の 速さです。</p>
+            <p>つぶと つぶの 間は、つぶの 大きさの 10倍くらい 空いています。</p>
+            <h4>湯気は 水蒸気？</h4>
+            <p>水蒸気は 目に 見えません。白く 見える 湯気は、水蒸気が ひえて できた 小さな <b>水の つぶつぶ</b>です。</p>
+            <h4>やってみよう</h4>
+            <p>100 ℃と 200 ℃で、つぶの 速さと 箱の 大きさを くらべて みよう。</p>`,
+          heat: `
+            <p>熱を くわえると 温度は 上がります。でも、氷が とける 間（0 ℃）と、水が ふっとうする 間（100 ℃）は 上がりません。グラフが 平らな ところです。</p>
+            <p>平らな ところでは、熱は つぶの <b>くっつき方を 変える</b> ために 使われています。</p>
+            <p>温度は、つぶの 動きの はげしさです。温度が 高いほど、つぶは 速く 動きます。</p>
+            <p>丸い つまみは 目標の 温度、▼は いまの 温度です。</p>
+            ${FIG.heat}
+            <h4>やってみよう</h4>
+            <p>氷から 水蒸気まで あたためて、▼が 止まる ところを 2つ 見つけよう。</p>`,
+          volume: `
+            <p>水が 水蒸気に なると、つぶと つぶの 間が 広がって、かさは <b>約1700倍</b>に なります。
+            1辺 1 cm の サイコロの 水が、1辺 約12 cm の 箱 いっぱいの 水蒸気に なります。</p>
+            <p>ふたは、外の 空気に いつも おされています。水蒸気が ふえると、おし返して ふたが 上がります。水に もどると、おされて 下がります。</p>
+            <p>本物の ピストンは ふただけが 動きます。この モデルでは、画面に 入るように 横の かべも いっしょに 動かしています。</p>
+            <h4>やってみよう</h4>
+            <p>点線の 箱と、ひろがった 箱を くらべて みよう。</p>`,
+        },
+      };
+
+      // order of the topics in the dialog: [key, title in detail mode, title in easy mode]
+      const TOPICS = [
+        ['molecule', '水分子の形と水素結合', '水の つぶの 形'],
+        ['ice', '氷 Ih の構造と熱振動', '氷の つぶの ならび方'],
+        ['melt', '融解と凝固', '氷が とける とき'],
+        ['water', '液体の水：分子間力と拡散', '水の つぶの 動き'],
+        ['boil', '沸騰と凝縮', 'ふっとうする とき'],
+        ['vapor', '水蒸気：圧力と速さの分布', '水蒸気の つぶ'],
+        ['heat', '加熱曲線・潜熱・比熱', '熱と 温度の グラフ'],
+        ['volume', '箱の大きさとふた（定圧変化）', '箱が 大きく なる わけ'],
+        ['model', '計算方法と簡略化', 'この モデルの きまり'],
+        ['scale', 'スケール（長さの拡大）', 'どれくらい 大きく しているの？'],
+        ['speed', '再生速度（時間の拡大）', 'スローモーション'],
+      ];
+      const topicTitle = ([, detail, easy]) => (textMode === 'easy' ? easy : detail);
+
       const TEXT_MODE_KEY = 'airModelTextMode'; // shared with air_molecules.html
       const urlMode = new URLSearchParams(location.search).get('mode');
       if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
@@ -1685,10 +2374,11 @@
         targetVal: document.getElementById('targetVal'),
         track: document.getElementById('track'),
         temp: document.getElementById('hudTemp'),
-        phase: document.getElementById('hudPhase'),
+        phase: document.getElementById('phaseName'),
+        phaseInfo: document.getElementById('phaseInfo'),
         bar: document.getElementById('hudBar'),
-        curve: document.getElementById('hudCurve'),
-        box: document.getElementById('hudBox'),
+        curve: document.getElementById('curve'),
+        box: document.getElementById('boxInfo'),
         scaleText: document.getElementById('scaleText'),
         scaleBar: document.getElementById('scaleBar'),
         morphText: document.getElementById('morphText'),
@@ -1734,6 +2424,7 @@
         const name = tx().phaseName[state.phase];
         const onPlateau = Array.isArray(name);
         show(ui.temp, formatC(Math.round(state.tC)));
+        ui.phaseInfo.dataset.info = state.phase;
         show(ui.phase, onPlateau ? name[dir + 1] : name);
         ui.bar.style.visibility = onPlateau ? 'visible' : 'hidden';
         if (onPlateau) {
@@ -1772,9 +2463,14 @@
         resizeAll();
         refreshLabels();
       }
-      for (const b of document.querySelectorAll('#viewMode button')) b.addEventListener('click', () => setView(b.dataset.view));
+      for (const b of document.querySelectorAll('#viewMode button')) {
+        b.addEventListener('click', () => {
+          setView(b.dataset.view);
+        });
+      }
       function applyTextMode() {
         for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+        document.getElementById('topicList').innerHTML = TOPICS.map((t) => `<li><button type="button" data-info="${t[0]}">${topicTitle(t)}</button></li>`).join('');
         for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
         refreshLabels();
       }
@@ -1812,11 +2508,124 @@
         refreshLabels();
       });
       addEventListener('keydown', (e) => {
-        if (e.code === 'Space') {
+        if (e.code === 'Space' && !info.Dlg.open) {
           e.preventDefault();
           togglePause();
         }
       });
+
+      // ================= explanation dialog =================
+      const info = Object.fromEntries(['Dlg', 'Topic', 'Title', 'Body', 'Prev', 'Next', 'Close'].map((k) => [k, document.getElementById(`info${k}`)]));
+      let topic = 0;
+      let speeds = []; // recent snapshots of the vapour speeds, m/s
+
+      const liveTable = (rows) => `<div class="tbl"><table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>`;
+      const instantT = (sim) => ['瞬時の温度（運動エネルギーから計算）', `${fmt(sim.temperature() - 273.15)} ℃`];
+      const notNow = (phase) => `<p>${phase}の分子がないため計算対象外。</p>`;
+      // values computed from the running model, refreshed while the dialog is open
+      const LIVE = {
+        state() {
+          const { state, holder, nGas, n, edge } = phaseSim;
+          const vol = (edge / 10) ** 3;
+          return liveTable([
+            ['設定温度', formatC(phaseSim.targetC)],
+            ['現在の温度', `${fmt(state.tC)} ℃`],
+            instantT(phaseSim),
+            ['結晶・液体・気体の分子数', `${holder.length}・${n - holder.length - nGas}・${nGas}`],
+            ['箱の 1 辺', `${fmt(edge / 10, 1)} nm`],
+            ['箱の体積', `${fmt(vol, vol < 100 ? 1 : 0)} nm<sup>3</sup>`],
+          ]) + '<p class="cap">「温度で変化させる」の 240 分子の値。</p>';
+        },
+        ice() {
+          const sim = view === 'morph' ? phaseSim : sims.ice;
+          const home = view === 'morph' ? sim.anchor : sim.sites;
+          const held = range(0, sim.n - 1, sim.n - 1).filter((i) => view !== 'morph' || (sim.siteOf[i] >= 0 && sim.free[i] === 0));
+          if (!held.length) return notNow('氷');
+          let sum = 0;
+          for (const i of held) for (let d = 0; d < 3; d++) sum += (sim.pos[3 * i + d] - home[3 * i + d]) ** 2;
+          return liveTable([
+            ['格子点にある分子', `${held.length} 個`],
+            ['振幅 √⟨x²⟩（1 方向あたり）', `${fmt(Math.sqrt(sum / (3 * held.length)), 3)} Å`],
+            ['理論値 √(k<sub>B</sub>T/k)', `${fmt(Math.sqrt((KB * sim.T) / sim.kSpring), 3)} Å`],
+            instantT(sim),
+          ]);
+        },
+        water() {
+          const sim = view === 'morph' ? phaseSim : sims.water;
+          const wet = range(0, sim.n - 1, sim.n - 1).filter((i) => view !== 'morph' || (sim.siteOf[i] < 0 && !sim.isGas[i]));
+          if (!wet.length) return notNow('液体');
+          let near = 0;
+          for (const i of wet)
+            for (const j of wet)
+              if (i !== j && Math.hypot(...[0, 1, 2].map((d) => sim.pos[3 * i + d] - sim.pos[3 * j + d])) < 1.5 * SIGMA) near++;
+          return liveTable([
+            ['液体の分子', `${wet.length} 個`],
+            ['4.2 Å 以内にある隣の分子（平均）', `${fmt(near / wet.length, 1)} 個`],
+            instantT(sim),
+          ]) + '<p class="cap">表面や壁ぎわの分子は隣が少ないため、平均は 12 より小さい。</p>';
+        },
+        vapor() {
+          const sim = view === 'morph' ? phaseSim : sims.vapor;
+          const gas = range(0, sim.n - 1, sim.n - 1).filter((i) => view !== 'morph' || sim.gas[i] === 1);
+          if (gas.length < 10) return notNow('水蒸気');
+          if (!paused || !speeds.length) speeds.unshift(gas.map((i) => Math.hypot(...sim.vel.subarray(3 * i, 3 * i + 3)) * 100));
+          speeds.length = Math.min(speeds.length, 40);
+          const all = speeds.flat();
+          const bin = 100;
+          const a = MASS / (2 * KB * sim.T * 1e4); // m / 2kT in (s/m)²
+          const pdf = (v) => 4 * Math.PI * (a / Math.PI) ** 1.5 * v * v * Math.exp(-a * v * v) * bin * 100;
+          const bars = range(0, 19, 19).map((k) => (100 * all.filter((v) => v >= k * bin && v < (k + 1) * bin).length) / all.length);
+          return (
+            plot({
+              x: [0, 2000],
+              y: [0, 20],
+              lines: [range(0, 2000, 80).map((v) => [v, pdf(v)])],
+              extra: (X, Y) =>
+                bars.map((p, k) => `<rect x="${X(k * bin) + 1}" y="${Y(Math.min(p, 20))}" width="11.4" height="${136 - Y(Math.min(p, 20))}" fill="#e2a08e" />`).join('') +
+                [10, 20].map((p) => `<text x="36" y="${Y(p) + 4}" text-anchor="end">${p}</text>`).join(''),
+              xTicks: [0, 500, 1000, 1500, 2000],
+              xName: '速さ（m/s）',
+              yName: '割合（%）',
+              label: '水蒸気の分子の速さの分布',
+            }) +
+            `<p class="cap">棒：モデルの分子の速さ（直近 ${speeds.length} 回の平均）。青線：マクスウェル・ボルツマン分布。</p>` +
+            liveTable([
+              ['気体の分子', `${gas.length} 個`],
+              ['平均の速さ（モデル）', `${fmt(all.reduce((x, y) => x + y) / all.length)} m/s`],
+              ['平均の速さ（理論）', `${fmt(vMean(sim.T))} m/s`],
+            ])
+          );
+        },
+      };
+      function refreshLive() {
+        for (const el of info.Body.querySelectorAll('[data-live]')) el.innerHTML = `<h4>いまの分子で計算</h4>${LIVE[el.dataset.live]()}`;
+      }
+
+      function showTopic(i) {
+        topic = (i + TOPICS.length) % TOPICS.length;
+        const [key] = TOPICS[topic];
+        info.Topic.innerHTML = TOPICS.map((t, k) => `<option value="${k}"${k === topic ? ' selected' : ''}>${topicTitle(t)}</option>`).join('');
+        info.Title.textContent = topicTitle(TOPICS[topic]);
+        const entry = INFO[textMode][key];
+        info.Body.innerHTML = typeof entry === 'function' ? entry() : entry;
+        speeds = [];
+        refreshLive();
+        info.Dlg.scrollTop = 0;
+      }
+      document.addEventListener('click', (e) => {
+        const opener = e.target.closest('[data-info]');
+        if (opener) {
+          if (!info.Dlg.open) info.Dlg.showModal();
+          showTopic(TOPICS.findIndex(([key]) => key === opener.dataset.info));
+        } else if (e.target === info.Dlg) info.Dlg.close(); // backdrop
+      });
+      info.Topic.addEventListener('change', () => showTopic(Number(info.Topic.value)));
+      info.Prev.addEventListener('click', () => showTopic(topic - 1));
+      info.Next.addEventListener('click', () => showTopic(topic + 1));
+      info.Close.addEventListener('click', () => info.Dlg.close());
+      setInterval(() => {
+        if (info.Dlg.open) refreshLive();
+      }, 500);
 
       // ================= loop =================
       const clock = new THREE.Clock();
