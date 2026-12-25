@@ -1694,7 +1694,7 @@
         morphText: document.getElementById('morphText'),
       };
       let view = new URLSearchParams(location.search).get('view') === 'morph' ? 'morph' : 'compare';
-      const speedIndex = { compare: Number(ui.speed.value), morph: 2 }; // each view keeps its own speed
+      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value) }; // each view keeps its own speed
       let psPerSecond;
       let paused = false;
       let iceTop = false;
