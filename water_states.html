@@ -459,12 +459,14 @@
       }
       #presets,
       #baths,
+      #airs,
       #nuclei {
         display: flex;
         gap: 8px;
       }
       #presets button,
       #baths button,
+      #airs button,
       #nuclei button {
         font: inherit;
         font-size: 14px;
@@ -519,10 +521,12 @@
       #evapTarget {
         background-image: linear-gradient(90deg, #8fd0f5, #37a6a0 40%, #f0b03c);
       }
-      #baths {
+      #baths,
+      #airs {
         margin-right: auto;
       }
-      #baths button[aria-pressed='true'] {
+      #baths button[aria-pressed='true'],
+      #airs button[aria-pressed='true'] {
         background: #333;
         color: #fff;
       }
@@ -693,6 +697,7 @@
       <div class="heat">
         <div class="heatRow">
           <label for="evapTarget"><span data-t="evapTargetLbl"></span> <output id="evapTargetVal" for="evapTarget"></output></label>
+          <div id="airs"><button data-air="3" data-t="air1Lbl"></button><button data-air="30" data-t="air11Lbl"></button></div>
           <label id="lidCtl"><input id="lid" type="checkbox" /><span data-t="lidLbl"></span></label>
         </div>
         <input id="evapTarget" class="tempSlider" type="range" min="5" max="60" step="5" />
@@ -835,9 +840,11 @@
             '温度・氷の割合・核の成否は、実際の水の値を使った理論式で計算し、凍る場所と順番はその結果に合わせて決めている（分子の力だけから結晶ができる計算ではない）。' +
             '核の大きさは理論上の値で、画面では 10〜24 分子で表す。「氷のかけらを入れる」でも分子は追加せず、もとからある水 24 分子を氷の核に変える。凍る速さは実際の数千倍。',
           evapLead:
-            '空気（窒素 23・酸素 7 分子）に触れた常温の水 432 分子。沸点よりずっと低い温度でも、表面の速い分子から 1 個ずつ飛び出す。' +
+            '空気（青 = 窒素、赤 2 つ = 酸素）に触れた常温の水 432 分子。沸点よりずっと低い温度でも、表面の速い分子から 1 個ずつ飛び出す。' +
             `計算方法${infoIcon('model')}`,
           evapTargetLbl: '空気と容器の温度',
+          air1Lbl: '空気 1 気圧（3 分子）',
+          air11Lbl: '11 気圧（30 分子）',
           lidLbl: 'ふたをする（水蒸気を逃がさない）',
           evapPhase: (lid, left) => (left === 0 ? 'すべて蒸発' : lid ? '蒸発と凝縮（ふたあり）' : '蒸発（ふたなし）'),
           evapCount: (c, sim) =>
@@ -847,10 +854,11 @@
           evapText: li([
             '水の分子の速さはまちまちで、絶えずぶつかってエネルギーをやり取りしている。表面で大きなエネルギーを得た分子が、まわりの引力を振り切って飛び出す。',
             '空気の分子は水面にぶつかり、エネルギーを与えたり奪ったりする。蒸発で冷えた水に熱を補う一方、飛び出した水の分子をはね返して水に戻すこともある。',
+            '空気を 11 気圧に増やしても、水から飛び出す回数はほぼ同じ。はね返されて水に戻る分子が増えるため、水の減り方は遅くなる。',
             'ふたをすると水蒸気がたまり、戻る分子が増える。蒸発と凝縮の回数が等しくなった状態が飽和。',
           ]),
           evapNote:
-            '見やすさのため、空気の密度を 1 気圧の約 11 倍に、水の分子どうしの引力を他のモードの 80 % にしてある。蒸発の頻度は実際の数百倍。' +
+            '見やすさのため、水の分子どうしの引力を他のモードの 80 % に弱めてあり、蒸発の頻度は実際の数百倍。空気の量を変えると、最初からやり直す。' +
             '蒸発する分子は計算の結果として決まり、あらかじめ選んではいない。',
           morphLead:
             '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
@@ -954,6 +962,8 @@
             'コップの 水や ぬれた ふくは、ふっとう しなくても かわきます。空気の つぶ（青＝<ruby>窒素<rt>ちっそ</rt></ruby>、赤 2つ＝酸素）が ぶつかる 水面で、何が おきて いるか 見てみよう。' +
             `この モデルの きまり${infoIcon('model')}`,
           evapTargetLbl: '空気の 温度',
+          air1Lbl: '空気 ふつう',
+          air11Lbl: '空気 11ばい',
           lidLbl: 'ふたを する',
           evapPhase: (lid, left) => (left === 0 ? '全部 かわいた' : lid ? 'ふたを している' : '水が かわいていく'),
           evapCount: (c, sim) =>
@@ -963,9 +973,10 @@
           evapText: li([
             '水の つぶの 速さは ばらばら。水面で とくに いきおいが ついた つぶが、空気の 中へ 飛び出す。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>。',
             '空気の つぶは 水面に ぶつかって、熱を わたしたり、飛び出した 水の つぶを はね返したり する。',
+            '空気を 11ばいに しても、飛び出す つぶの 数は ほとんど 同じ。でも、はね返されて もどる つぶが ふえるので、水は へりにくく なる。',
             'ふたを すると、水の つぶが にげられず、水に もどる つぶが ふえる。',
           ]),
-          evapNote: '見やすいように、空気の つぶを 本物より 多くして、水が 早く かわくように してある。',
+          evapNote: '「空気 ふつう」は、わたしたちの まわりと 同じ こさの 空気。見やすいように、水は 本物より ずっと 早く かわくように してある。',
           morphLead:
             '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
             '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
@@ -1354,12 +1365,27 @@
             温度が上がるとこの割合が急に増え、蒸発が速くなる。</p>
             <h4>空気の衝突の役割</h4>
             <ul>
-              <li><b>蒸発の直接の原因ではない</b>：飛び出すエネルギーの大半は、まわりの水の分子から受け取る。本モデルで、蒸発の直前（約 2 ps）に空気が当たっていたのは 16〜19 %。空気のない真空中の方が、水は速く蒸発する。</li>
+              <li><b>蒸発の直接の原因ではない</b>：飛び出すエネルギーの大半は、まわりの水の分子から受け取る。本モデルで、蒸発の直前（約 2 ps）に空気が当たっていたのは、1 気圧で約 2 %、11 気圧でも約 17 %。空気のない真空中の方が、水は速く蒸発する。</li>
               <li><b>熱を運ぶ</b>：蒸発すると、エネルギーの大きい分子が抜けて水が冷える。冷えた水に空気の分子が当たると、平均として空気から水へエネルギーが移る。
               水と空気が同じ温度なら、与える量と奪う量は平均で等しい。</li>
               <li><b>行く手をふさぐ</b>：飛び出した水の分子は空気の分子に当たって向きを変え、一部は水面へ戻る。</li>
               <li><b>風</b>：水面近くの水蒸気を運び去り、戻る分子を減らす。風があると早く乾くのはこのため。</li>
             </ul>
+            <h4>空気の圧力と蒸発</h4>
+            <p>空気の数だけを変えて、25 ℃・ふたなしで計算した結果（400 ps を 3 回ずつの平均。数値は 1 ps あたりの回数）。</p>
+            <div class="tbl"><table>
+              <tr><th>空気</th><th>飛び出す</th><th>戻る</th><th>差し引き</th></tr>
+              <tr><td>なし（真空）</td><td>0.66</td><td>0.26</td><td>0.41</td></tr>
+              <tr><td>3 分子（1 気圧）</td><td>0.66</td><td>0.27</td><td>0.40</td></tr>
+              <tr><td>10 分子（約 4 気圧）</td><td>0.68</td><td>0.30</td><td>0.39</td></tr>
+              <tr><td>30 分子（約 11 気圧）</td><td>0.68</td><td>0.35</td><td>0.33</td></tr>
+            </table></div>
+            <p>飛び出す回数は空気の量にほとんどよらない。空気が多いと、はね返されて戻る分子が増え、水の減り方が遅くなる。</p>
+            <p>実際の蒸発では、この差がもっと大きい。静かな空気中では、水蒸気が水面の上の空気の層（数 mm 以上）を拡散で通り抜ける速さで決まる。
+            拡散係数は圧力にほぼ反比例するので、11 気圧では蒸発が約 11 分の 1 に遅くなる。</p>
+            <div class="eq">D ∝ <span class="fr"><span>1</span><span>P</span></span></div>
+            <p>1 気圧の空気中で、水の分子が次の衝突までに進む距離は 0.1 µm 程度。高さ 8 nm のこの箱はそれよりずっと小さく、
+            1 気圧ではほとんどの分子が空気に当たらずに上端へ届く。</p>
             <h4>蒸発の速さの上限</h4>
             <p>水面から飛び出す分子の数は、飽和した水蒸気から水面へ飛び込む数と等しい（ヘルツ・クヌーセンの式）。</p>
             <div class="eq">J = <span class="fr"><span>P<sub>飽和</sub></span><span>√(2πm${kT})</span></span> = 1.1×10<sup>26</sup> 個/(m<sup>2</sup>·s)（25 ℃、3.17 kPa）</div>
@@ -1373,8 +1399,8 @@
             分子の出入りは続いている（動的平衡）。</p>
             <h4>モデルの条件</h4>
             <ul>
-              <li>水 432 分子、窒素 23・酸素 7 分子。容器は 4 nm 角、高さ 8 nm。</li>
-              <li>空気の密度は 1 気圧の約 11 倍。1 気圧では、この箱に空気の分子は 3 個ほどしか入らない。</li>
+              <li>水 432 分子。容器は 4 nm 角、高さ 8 nm。</li>
+              <li>空気は、1 気圧で窒素 2・酸素 1 分子（この箱の体積では約 2.7 個）、11 気圧で窒素 23・酸素 7 分子。</li>
               <li>水の引力は ε/k<sub>B</sub> = 480 K（他のモードは 600 K）。蒸発の頻度は 25 ℃ で 1 ps に 0.6〜0.8 回となり、実際の数百倍。</li>
               <li>熱は、床に触れた水と、上端から戻る空気だけから入る。それ以外の分子の温度は調整していない。</li>
               <li>空気の分子の力は、2 原子をまとめて 1 個の球とみなして計算する。</li>
@@ -1594,10 +1620,11 @@
               <li>飛び出した 水の つぶを <b>はね返す</b>。</li>
             </ul>
             <p>じつは、空気が なくても 水は 蒸発します。空気の じゃまが ないので、もっと 早く かわきます。</p>
+            <p>空気を 11ばいに ふやしても、水から 飛び出す つぶの 数は ほとんど 変わりません。でも、空気に はね返されて <b>水に もどる つぶ</b>が ふえるので、水は かわきにくく なります。</p>
             <h4>どうして すずしく なるの？</h4>
             <p>いきおいの ある つぶが 出ていくと、のこった 水は 温度が 下がります。あせを かくと すずしいのは、このためです。</p>
             <h4>やってみよう</h4>
-            <p>温度を 上げたり、ふたを したり して、水の へり方を くらべて みよう。</p>`,
+            <p>温度を 上げたり、空気を 11ばいに したり、ふたを したり して、水の へり方を くらべて みよう。</p>`,
           cool: `
             <p>水は ふつう 0 ℃で こおります。でも、きれいな 水を そっと ひやすと、0 ℃より つめたく なっても <b>水の まま</b>の ことが あります。これを <ruby>過冷却<rt>かれいきゃく</rt></ruby>と いいます。</p>
             <h4>どうして こおらないの？</h4>
@@ -2643,15 +2670,16 @@
       // The first N_FILM molecules are water, the rest air. Nothing decides which molecule evaporates: it follows
       // from the forces. Heat enters only through the floor and through air molecules that come down from the top.
       const N_FILM = 432;
-      const N_AIR = 30; // 23 N2 + 7 O2
+      const N_AIR = 30; // the most air molecules: 23 N2 + 7 O2, about 11 atm
+      const N_AIR_1ATM = 3; // 2 N2 + 1 O2: P V / k T = 2.7 molecules above the water
       const EVAP_W = 40; // Å, width and depth of the container
       const EVAP_H = 80; // Å, height
       const EVAP_EPS = 480 * KB; // weaker than EPS so that evaporation is frequent enough to watch
       const EVAP_START_C = 25;
-      const AIR = [
-        { count: 23, mass: 28.014, inertia: 8.4, half: 0.5488, radius: 1.55, color: 0x2050d8 },
-        { count: 7, mass: 31.998, inertia: 11.7, half: 0.6037, radius: 1.52, color: 0xd42020 },
-      ];
+      const N2 = { mass: 28.014, inertia: 8.4, half: 0.5488, radius: 1.55, color: 0x2050d8 };
+      const O2 = { mass: 31.998, inertia: 11.7, half: 0.6037, radius: 1.52, color: 0xd42020 };
+      // mixed so that the first few are also about 4 : 1
+      const AIR = Array.from({ length: N_AIR }, (_, k) => (k % 4 === 2 ? O2 : N2));
       const SIGMA_AIR = 3.6;
       const SIGMA_MIX = (SIGMA + SIGMA_AIR) / 2;
       const EPS_AIR = 95 * KB;
@@ -2671,15 +2699,15 @@
         }
 
         reset() {
+          this.nAir ??= N_AIR_1ATM;
+          this.n = N_FILM + this.nAir; // the arrays have room for N_AIR
           const { n } = this;
           this.mass = new Float64Array(n).fill(MASS);
           this.inertia = new Float64Array(n).fill(1.2);
-          let k = N_FILM;
-          for (const { count, mass, inertia } of AIR)
-            for (let c = 0; c < count; c++, k++) {
-              this.mass[k] = mass;
-              this.inertia[k] = inertia;
-            }
+          for (let k = 0; k < this.nAir; k++) {
+            this.mass[N_FILM + k] = AIR[k].mass;
+            this.inertia[N_FILM + k] = AIR[k].inertia;
+          }
           this.spin = new Float64Array(3 * n).map(gaussian); // angular velocity in units of its thermal value
           this.time = 0;
           this.vapor = new Uint8Array(N_FILM); // 1 = away from the liquid
@@ -2698,7 +2726,7 @@
             const spot =
               i < N_FILM
                 ? [2.5 + (i % per) * gap, 2.4 + Math.floor(i / (per * per)) * 3.1, 2.5 + (Math.floor(i / per) % per) * gap]
-                : [4 + 8 * ((i - N_FILM) % 5), 22 + 9 * Math.floor((i - N_FILM) / 5), 4 + 32 * Math.random()];
+                : [4 + 8 * ((i - N_FILM) % 5), 22 + (50 * (i - N_FILM)) / this.nAir, 4 + 32 * Math.random()];
             this.pos.set(spot, 3 * i);
             this.thermalVelocity(i);
           }
@@ -2875,7 +2903,7 @@
               hitAt[a] = time;
             }
           }
-          for (let k = 0; k < N_AIR; k++) {
+          for (let k = 0; k < this.nAir; k++) {
             if (touched[k] && !touching[k]) this.hits++;
             touching[k] = touched[k];
           }
@@ -3246,8 +3274,7 @@
           new THREE.MeshStandardMaterial({ roughness: 0.45 })
         );
         const air = new THREE.InstancedMesh(sphereGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), 2 * N_AIR);
-        const kinds = AIR.flatMap((kind) => Array(kind.count).fill(kind));
-        kinds.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
+        AIR.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
         const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: VAPOR }), DOTS);
         air.frustumCulled = trail.frustumCulled = false;
         scene.add(air, trail);
@@ -3296,7 +3323,8 @@
         }
 
         function updateAir(atomScale) {
-          kinds.forEach(({ half, radius }, k) => {
+          air.count = 2 * sim.nAir;
+          AIR.slice(0, sim.nAir).forEach(({ half, radius }, k) => {
             const i = N_FILM + k;
             size.setScalar(radius * SCENE * atomScale);
             for (const e of [0, 1]) {
@@ -3497,6 +3525,21 @@
         evap.sim.T = C0 + Number(eui.evapTarget.value);
         evap.sim.lid = eui.lid.checked;
       }
+      const airButtons = [...document.querySelectorAll('#airs button')];
+      function restartEvap() {
+        evap.sim.reset();
+        evap.history = [];
+      }
+      // another amount of air starts a new experiment
+      function setAir(n) {
+        evap.sim.nAir = n;
+        restartEvap();
+        for (const b of airButtons) b.setAttribute('aria-pressed', Number(b.dataset.air) === n);
+      }
+      for (const b of airButtons) {
+        b.setAttribute('aria-pressed', Number(b.dataset.air) === N_AIR_1ATM);
+        b.addEventListener('click', () => setAir(Number(b.dataset.air)));
+      }
       eui.evapTarget.value = EVAP_START_C;
       eui.evapTarget.addEventListener('input', applyEvapControls);
       eui.lid.addEventListener('change', applyEvapControls);
@@ -3642,8 +3685,7 @@
       ui.reset.addEventListener('click', () => {
         if (view === 'compare') return Object.values(sims).forEach((s) => s.reset());
         if (view === 'evap') {
-          evap.sim.reset();
-          evap.history = [];
+          restartEvap();
           return evap.stage.restart();
         }
         if (view === 'cool') {
@@ -3737,6 +3779,7 @@
           const c = sim.counts();
           return liveTable([
             ['水に残る・空気中・外へ出た', `${c.liquid}・${c.air}・${c.out}`],
+            ['空気の分子数', `${sim.nAir}（約 ${sim.nAir === N_AIR ? 11 : 1} 気圧）`],
             ['空気と容器の温度（設定）', `${fmt(sim.T - C0)} ℃`],
             ['水の瞬時の温度（運動エネルギーから計算）', c.liquid ? `${fmt(sim.waterTemperature() - C0)} ℃` : '—'],
             ['経過時間', `${fmt(sim.time)} ps`],
