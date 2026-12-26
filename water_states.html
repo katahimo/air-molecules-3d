@@ -759,8 +759,6 @@
       const RC = 2.5 * SIGMA;
       const RC2 = RC * RC;
       const SKIN = 1.0; // neighbour-list margin, Å
-      const RL = RC + SKIN;
-      const RL2 = RL * RL;
       const WALL_R = 1.5; // closest approach of a molecule centre to a wall
 
       // space-filling geometry
@@ -783,8 +781,9 @@
 
       // ================= text =================
       const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
+      const tooFast = () => psPerSecond > DENSE_MAX_PS && view !== 'evap'; // only the vapour runs at the chosen speed
       const DENSE_MAX_PS = 20; // ps per displayed second: ice and liquid water take too much computing to go faster
-      const SPEED_MAX_INDEX = { compare: 6, morph: 6, evap: 3, cool: 3 }; // the last two always contain liquid
+      const SPEED_MAX_INDEX = { compare: 6, morph: 6, evap: 5, cool: 3 }; // the last two always contain liquid
       function formatJaNumber(n) {
         if (n >= 1e12) return `${+(n / 1e12).toPrecision(3)}兆`;
         if (n >= 1e8) return `${+(n / 1e8).toPrecision(4)}億`;
@@ -912,7 +911,7 @@
           iceView: (top) => (top ? '斜めから見る' : 'c 軸方向から見る'),
           pause: (p) => (p ? '再開' : '一時停止'),
           speedVal: (ps) =>
-            `× 1/${formatJaNumber(1e12 / ps)}（表示 1 秒 = ${ps} ps）` + (ps > DENSE_MAX_PS ? `　水蒸気のみ。氷・水は ${DENSE_MAX_PS} ps` : ''),
+            `× 1/${formatJaNumber(1e12 / ps)}（表示 1 秒 = ${ps} ps）` + (tooFast() ? `　水蒸気のみ。氷・水は ${DENSE_MAX_PS} ps` : ''),
         },
         easy: {
           title: '氷・水・水蒸気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）の 動き',
@@ -1023,7 +1022,7 @@
           iceView: (top) => (top ? 'ななめから 見る' : '真上から 見る'),
           pause: (p) => (p ? 'うごかす' : 'とめる'),
           speedVal: (ps) =>
-            `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ` + (ps > DENSE_MAX_PS ? '（<ruby>水蒸気<rt>すいじょうき</rt></ruby>だけ。氷と 水は もっと ゆっくり）' : ''),
+            `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ` + (tooFast() ? '（<ruby>水蒸気<rt>すいじょうき</rt></ruby>だけ。氷と 水は もっと ゆっくり）' : ''),
         },
       };
       // ================= explanations (dialog opened by the ⓘ icons and the topic list) =================
@@ -1217,7 +1216,7 @@
             <p>質量は 7.2×10<sup>-21</sup> g。水 1 滴（0.05 g）には約 1.7×10<sup>21</sup> 個の分子があり、この箱の約 7×10<sup>18</sup> 倍。</p>`,
           speed: () => {
             const ps = psPerSecond;
-            const dense = Math.min(ps, DENSE_MAX_PS);
+            const dense = tooFast() ? DENSE_MAX_PS : ps;
             const v = vMean(T_WATER);
             const vGas = vMean(T_VAPOR);
             return `
@@ -1231,7 +1230,7 @@
                 <li>実時間 1 秒の再生に要する表示時間：${fmt(1e12 / ps / 31557600)} 年</li>
                 <li>「温度で変化させる」の相変化：融解 ${fmt(segOf('melt').ps / dense, 1)} 秒、沸騰 ${fmt(segOf('boil').ps / dense, 1)} 秒、
                 凝縮 ${fmt(segOf('boil').ps / dense / CONDENSE_RATE, 1)} 秒以上（表示時間）</li>
-                <li>50 ps と 100 ps の設定で速くなるのは水蒸気だけ。氷・水・相変化の途中は計算量が多いため、${DENSE_MAX_PS} ps で止める。</li>
+                <li>50 ps と 100 ps の設定で速くなるのは水蒸気だけ。氷・水・相変化の途中は計算量が多いため、${DENSE_MAX_PS} ps で止める。「空気中で蒸発」は、水と空気がそろって 50 ps まで速くなる。計算が間に合わない端末では、設定より遅くなる。</li>
               </ul>
               <h4>運動の時間スケール</h4>
               <div class="tbl"><table>
@@ -1553,7 +1552,7 @@
             <p>水 1てきには、つぶが 約17<ruby>垓<rt>がい</rt></ruby>こ（17の 後ろに 0が 20こ）も 入っています。</p>`,
           speed: () => `
             <p>水の つぶは 1秒間に 約${fmt(vMean(T_WATER))} m の 速さで 動きます。そのままでは 見えないので、
-            いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さに しています。${psPerSecond > DENSE_MAX_PS ? 'この 速さで うごくのは 水蒸気だけです。氷と 水は 計算が 大変なので、もっと ゆっくり うごかしています。' : ''}</p>
+            いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さに しています。${tooFast() ? 'この 速さで うごくのは 水蒸気だけです。氷と 水は 計算が 大変なので、もっと ゆっくり うごかしています。' : ''}</p>
             <p>この 速さで 見ると、本当の 1秒ぶんを 見終わるのに 約 ${fmt(Number((1e12 / psPerSecond / 31557600).toPrecision(2)))} 年 かかります。</p>`,
           model: `
             <ul>
@@ -1835,7 +1834,7 @@
           this.floorEps = 3 * EPS; // water only: depth scale of the attractive (wetted) floor
           this.sideEps = 1.5 * EPS; // water only: side walls, wetted like glass (3 eps makes a film climb the walls)
           // neighbour list built from a cell list
-          this.nc = Math.max(1, Math.floor(box / RL));
+          this.nc = Math.max(1, Math.floor(box / (RC + this.skin)));
           this.head = new Int32Array(this.nc ** 3);
           this.next = new Int32Array(n);
           this.cellOf = new Int32Array(n);
@@ -1962,22 +1961,37 @@
           }
         }
 
+        get skin() {
+          return SKIN;
+        }
+        get dt() {
+          return DT;
+        }
+
+        // A pair can have come within reach only if the two molecules together moved by the margin,
+        // so the two largest displacements decide.
         listStale() {
           if (this.nPairs < 0) return true;
-          const lim = (SKIN / 2) ** 2;
+          let d1 = 0;
+          let d2 = 0;
           const { pos, posAtBuild } = this;
           for (let i = 0; i < 3 * this.n; i += 3) {
             const dx = pos[i] - posAtBuild[i];
             const dy = pos[i + 1] - posAtBuild[i + 1];
             const dz = pos[i + 2] - posAtBuild[i + 2];
-            if (dx * dx + dy * dy + dz * dz > lim) return true;
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d > d1) {
+              d2 = d1;
+              d1 = d;
+            } else if (d > d2) d2 = d;
           }
-          return false;
+          return Math.sqrt(d1) + Math.sqrt(d2) > this.skin;
         }
 
         buildList() {
           const { n, pos, nc, head, next, cellOf } = this;
           const cs = this.box / nc;
+          const reach2 = (RC + this.skin) ** 2;
           head.fill(-1);
           const ci = (x) => Math.min(nc - 1, Math.max(0, Math.floor(x / cs)));
           for (let i = 0; i < n; i++) {
@@ -2000,7 +2014,7 @@
                     const dx = pos[3 * i] - pos[3 * j];
                     const dy = pos[3 * i + 1] - pos[3 * j + 1];
                     const dz = pos[3 * i + 2] - pos[3 * j + 2];
-                    if (dx * dx + dy * dy + dz * dz > RL2) continue;
+                    if (dx * dx + dy * dy + dz * dz > reach2) continue;
                     if (k >= this.pairI.length) {
                       const grow = (a) => {
                         const b = new Int32Array(a.length * 2);
@@ -2085,7 +2099,7 @@
         }
 
         advance(span) {
-          const steps = Math.max(1, Math.round(span / DT));
+          const steps = Math.max(1, Math.round(span / this.dt));
           const dt = span / steps;
           for (let s = 0; s < steps; s++) this.step(dt);
           this.thermostat(span);
@@ -2642,6 +2656,13 @@
       const SIGMA_MIX = (SIGMA + SIGMA_AIR) / 2;
       const EPS_AIR = 95 * KB;
       const EPS_MIX = 120 * KB;
+      const EVAP_SKIN = 1.8; // Å
+      const EVAP_DT = 0.008; // ps; 0.004 gives the same temperature and evaporation rate
+      // Lennard-Jones force / r = (c12 / r^6 - c6) / r^8; closer than min2 the force stays constant
+      const ljOf = (s, eps) => ({ c12: 48 * eps * s ** 12, c6: 24 * eps * s ** 6, min2: 0.6 * s * s });
+      const LJ_WATER = ljOf(SIGMA, EVAP_EPS);
+      const LJ_MIX = ljOf(SIGMA_MIX, EPS_MIX);
+      const LJ_AIR = ljOf(SIGMA_AIR, EPS_AIR);
       const TOUCH = 1.15 * SIGMA_MIX; // Å, an air molecule this close to a water molecule is colliding with it
 
       class EvapSim extends Sim {
@@ -2694,33 +2715,53 @@
           for (let d = 0; d < 3; d++) this.vel[3 * i + d] = gaussian() * s;
         }
 
+        // Fast molecules cross a thin margin quickly, so a wider one saves rebuilding the list.
+        get skin() {
+          return EVAP_SKIN;
+        }
+        get dt() {
+          return EVAP_DT;
+        }
+
         computeForces() {
-          const { n, pos, frc } = this;
+          const { pos, frc } = this;
           frc.fill(0);
           if (this.listStale()) this.buildList();
-          for (let k = 0; k < this.nPairs; k++) {
-            const a = this.pairI[k];
-            const b = this.pairJ[k];
-            const airs = (a >= N_FILM) + (b >= N_FILM);
-            const s = airs === 0 ? SIGMA : airs === 1 ? SIGMA_MIX : SIGMA_AIR;
-            const eps = airs === 0 ? EVAP_EPS : airs === 1 ? EPS_MIX : EPS_AIR;
+          const { pairI, pairJ, nPairs } = this;
+          let k = 0;
+          // the pairs of one molecule follow each other in the list
+          while (k < nPairs) {
+            const a = pairI[k];
             const i = 3 * a;
-            const j = 3 * b;
-            const dx = pos[i] - pos[j];
-            const dy = pos[i + 1] - pos[j + 1];
-            const dz = pos[i + 2] - pos[j + 2];
-            let r2 = dx * dx + dy * dy + dz * dz;
-            if (r2 > RC2) continue;
-            r2 = Math.max(r2, 0.6 * s * s);
-            const inv2 = (s * s) / r2;
-            const inv6 = inv2 * inv2 * inv2;
-            const fr = (24 * eps * inv6 * (2 * inv6 - 1)) / r2;
-            frc[i] += fr * dx;
-            frc[i + 1] += fr * dy;
-            frc[i + 2] += fr * dz;
-            frc[j] -= fr * dx;
-            frc[j + 1] -= fr * dy;
-            frc[j + 2] -= fr * dz;
+            const x = pos[i];
+            const y = pos[i + 1];
+            const z = pos[i + 2];
+            let fx = 0;
+            let fy = 0;
+            let fz = 0;
+            for (; k < nPairs && pairI[k] === a; k++) {
+              const b = pairJ[k];
+              const j = 3 * b;
+              const dx = x - pos[j];
+              const dy = y - pos[j + 1];
+              const dz = z - pos[j + 2];
+              let r2 = dx * dx + dy * dy + dz * dz;
+              if (r2 > RC2) continue;
+              const lj = b < N_FILM ? LJ_WATER : a < N_FILM ? LJ_MIX : LJ_AIR;
+              if (r2 < lj.min2) r2 = lj.min2;
+              const inv2 = 1 / r2;
+              const inv6 = inv2 * inv2 * inv2;
+              const fr = (lj.c12 * inv6 - lj.c6) * inv6 * inv2;
+              fx += fr * dx;
+              fy += fr * dy;
+              fz += fr * dz;
+              frc[j] -= fr * dx;
+              frc[j + 1] -= fr * dy;
+              frc[j + 2] -= fr * dz;
+            }
+            frc[i] += fx;
+            frc[i + 1] += fy;
+            frc[i + 2] += fz;
           }
           // wetted container, for water only
           for (let i = 0; i < N_FILM; i++) {
@@ -2759,22 +2800,29 @@
         leave(i) {
           this.gone[i] = 1;
           this.pos.set([0, 1e5 + 100 * i, 0], 3 * i);
+          this.nPairs = -1; // rebuild the list without it
           this.vel.set([0, 0, 0], 3 * i);
         }
 
         step(dt) {
           const { n, pos, vel, frc, mass } = this;
-          const kick = () => {
-            for (let i = 0; i < n; i++) {
-              const h = (0.5 * dt) / mass[i];
-              for (let a = 3 * i; a < 3 * i + 3; a++) vel[a] += h * frc[a];
+          for (let i = 0; i < n; i++) {
+            const h = (0.5 * dt) / mass[i];
+            for (let a = 3 * i; a < 3 * i + 3; a++) {
+              vel[a] += h * frc[a];
+              pos[a] += vel[a] * dt;
             }
-          };
-          kick();
-          for (let a = 0; a < 3 * n; a++) pos[a] += vel[a] * dt;
-          for (let i = 0; i < n; i++) if (i >= N_FILM || !this.gone[i]) this.walls(i);
+            const x = pos[3 * i];
+            const y = pos[3 * i + 1];
+            const z = pos[3 * i + 2];
+            const inside = x >= WALL_R && x <= EVAP_W - WALL_R && z >= WALL_R && z <= EVAP_W - WALL_R && y >= WALL_R && y <= EVAP_H - WALL_R;
+            if (!inside && (i >= N_FILM || !this.gone[i])) this.walls(i);
+          }
           this.computeForces();
-          kick();
+          for (let i = 0; i < n; i++) {
+            const h = (0.5 * dt) / mass[i];
+            for (let a = 3 * i; a < 3 * i + 3; a++) vel[a] += h * frc[a];
+          }
         }
 
         // only the water touching the floor is in contact with a heat bath
@@ -2811,17 +2859,18 @@
           const { pos, vapor, gone, alone, touching, hitAt, time } = this;
           const near = new Uint8Array(N_FILM);
           const touched = new Uint8Array(N_AIR);
-          for (let k = 0; k < this.nPairs; k++) {
-            const a = Math.min(this.pairI[k], this.pairJ[k]);
-            const b = Math.max(this.pairI[k], this.pairJ[k]);
-            if (a >= N_FILM) continue;
-            const r = Math.hypot(pos[3 * a] - pos[3 * b], pos[3 * a + 1] - pos[3 * b + 1], pos[3 * a + 2] - pos[3 * b + 2]);
+          const { pairI, pairJ, nPairs } = this;
+          for (let k = 0; k < nPairs; k++) {
+            const a = pairI[k]; // the smaller index
+            const b = pairJ[k];
+            if (a >= N_FILM) break;
+            const r2 = (pos[3 * a] - pos[3 * b]) ** 2 + (pos[3 * a + 1] - pos[3 * b + 1]) ** 2 + (pos[3 * a + 2] - pos[3 * b + 2]) ** 2;
             if (b < N_FILM) {
-              if (r < 1.6 * SIGMA) {
+              if (r2 < (1.6 * SIGMA) ** 2) {
                 near[a]++;
                 near[b]++;
               }
-            } else if (r < TOUCH) {
+            } else if (r2 < TOUCH ** 2) {
               touched[b - N_FILM] = 1;
               hitAt[a] = time;
             }
@@ -3173,7 +3222,8 @@
 
       const FLASH = new THREE.Color(0xffd34d);
       const VAPOR = new THREE.Color(0x4fc3ff);
-      const FLASH_PS = 0.6; // fading time of the glow after a collision with air
+      const FLASH_PS = 0.6; // fading time of the glow after a collision with air ...
+      const FLASH_S = 0.06; // ... but at least this long on the screen, s
       const DOTS = 900; // trail of the evaporated molecules
       const DOT_LIFE = 4; // ps
 
@@ -3210,13 +3260,16 @@
         const cO = new THREE.Color();
         const cH = new THREE.Color();
 
-        function updateTrail(span) {
+        function track(span) {
           sinceDot += span;
           if (sinceDot >= 0.25) {
             sinceDot = 0;
             for (let i = 0; i < N_FILM; i++)
               if (sim.vapor[i] && !sim.gone[i]) dots.push({ p: [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE), born: sim.time });
           }
+        }
+
+        function drawTrail() {
           dots = dots.filter((d) => sim.time - d.born < DOT_LIFE).slice(-DOTS);
           dots.forEach(({ p, born }, k) => {
             const r = 0.0028 * (1 - (sim.time - born) / DOT_LIFE);
@@ -3226,9 +3279,10 @@
           trail.instanceMatrix.needsUpdate = true;
         }
 
-        function updateColors() {
+        // fade = ps for the glow to die away
+        function updateColors(fade) {
           for (let i = 0; i < N_FILM; i++) {
-            const glow = Math.exp(-(sim.time - sim.hitAt[i]) / FLASH_PS);
+            const glow = Math.exp(-(sim.time - sim.hitAt[i]) / fade);
             cO.set(0xd42020);
             cH.set(0xf4f4f4);
             if (sim.vapor[i]) cO.copy(VAPOR);
@@ -3267,12 +3321,13 @@
               .add(controls.target);
             controls.update();
           },
-          render(atomScale, span) {
+          track,
+          render(atomScale) {
             lid.visible = sim.lid;
             water.update(atomScale);
-            updateColors();
+            updateColors(Math.max(FLASH_PS, FLASH_S * psPerSecond));
             updateAir(atomScale);
-            updateTrail(span);
+            drawTrail();
             controls.update();
             renderer.render(scene, camera);
           },
@@ -3756,9 +3811,11 @@
       // ================= loop =================
       const clock = new THREE.Clock();
       const MAX_SPAN = 0.35; // ps; thermostat, rotation and phase changes are updated at least this often
-      function run(sim, span, after) {
-        const parts = Math.ceil(span / MAX_SPAN);
-        for (let k = 0; k < parts; k++) {
+      // budget = ms after which the rest of the span is dropped, so that a slow computer still responds
+      function run(sim, span, after, piece = MAX_SPAN, budget = Infinity) {
+        const parts = Math.ceil(span / piece);
+        const start = performance.now();
+        for (let k = 0; k < parts && performance.now() - start < budget; k++) {
           sim.advance(span / parts);
           after?.(span / parts);
         }
@@ -3776,8 +3833,8 @@
           return;
         }
         if (view === 'evap') {
-          if (span > 0) evap.sim.advance(span);
-          evap.stage.render(atomScale, span);
+          run(evap.sim, span, evap.stage.track, 0.1, 40); // short pieces: collisions with air last only a few tenths of a ps
+          evap.stage.render(atomScale);
           refreshEvapHud();
           return;
         }
