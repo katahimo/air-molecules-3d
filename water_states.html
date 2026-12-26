@@ -25,6 +25,9 @@
         font-size: 22px;
         margin: 0;
       }
+      #viewMode {
+        flex-wrap: wrap;
+      }
       #textMode,
       #viewMode {
         display: flex;
@@ -349,7 +352,8 @@
         display: none !important;
       }
       #morph,
-      #evap {
+      #evap,
+      #cool {
         padding: 8px 18px 18px;
         max-width: 1100px;
         margin: 0 auto;
@@ -450,11 +454,16 @@
         font-size: 20px;
         font-variant-numeric: tabular-nums;
       }
-      #presets {
+      #coolTarget {
+        background-image: linear-gradient(90deg, #2447a8, #8fd0f5 69.2%, #37a6a0 69.3%);
+      }
+      #presets,
+      #nuclei {
         display: flex;
         gap: 8px;
       }
-      #presets button {
+      #presets button,
+      #nuclei button {
         font: inherit;
         font-size: 14px;
         padding: 4px 14px;
@@ -507,6 +516,10 @@
       }
       #evapTarget {
         background-image: linear-gradient(90deg, #8fd0f5, #37a6a0 40%, #f0b03c);
+      }
+      #nuclei button:disabled {
+        color: #999;
+        cursor: default;
       }
       #lidCtl {
         display: flex;
@@ -590,7 +603,7 @@
           <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
         </div>
         <div id="viewMode">
-          <button data-view="compare" data-t="viewCompare"></button><button data-view="morph" data-t="viewMorph"></button><button data-view="evap" data-t="viewEvap"></button>
+          <button data-view="compare" data-t="viewCompare"></button><button data-view="morph" data-t="viewMorph"></button><button data-view="evap" data-t="viewEvap"></button><button data-view="cool" data-t="viewCool"></button>
         </div>
       </div>
       <p id="lead"></p>
@@ -679,6 +692,28 @@
       <p class="stageNote" data-t="evapNote"></p>
     </section>
 
+    <section id="cool" hidden>
+      <div id="coolStage" class="stage">
+        <canvas></canvas>
+        <div class="hud hudTL">
+          <div id="coolTemp" class="hudTemp"></div>
+          <div class="hudPhase"><span id="coolPhase"></span><button type="button" class="info" data-info="cool" aria-label="解説"></button></div>
+        </div>
+        <div class="hud hudTR"><div id="coolCurve"></div></div>
+        <div class="hud hudBL"><span id="coolCount"></span></div>
+        <div class="hud hudBR"><span id="coolScaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="coolScaleBar" class="scaleBar"></div></div>
+      </div>
+      <div class="heat">
+        <div class="heatRow">
+          <label for="coolTarget"><span data-t="coolTargetLbl"></span> <output id="coolTargetVal" for="coolTarget"></output></label>
+          <div id="nuclei"><button data-nucleus="tap" data-t="tapLbl"></button><button data-nucleus="seed" data-t="seedLbl"></button></div>
+        </div>
+        <input id="coolTarget" class="tempSlider" type="range" min="-45" max="20" step="5" />
+      </div>
+      <ul class="stageText" data-t="coolText"></ul>
+      <p class="stageNote" data-t="coolNote"></p>
+    </section>
+
     <section id="topics">
       <h2 data-t="topicsTitle"></h2>
       <ul id="topicList"></ul>
@@ -758,6 +793,35 @@
           viewCompare: '3 つを比べる',
           viewMorph: '温度で変化させる',
           viewEvap: '空気中で蒸発',
+          viewCool: '過冷却',
+          coolLead:
+            '水 240 分子をまわりから冷やす。0 ℃ を下回っても、氷の核がなければ液体のまま（過冷却）。核ができると一気に凍り、温度が 0 ℃ へ跳ね上がる。' +
+            `計算方法${infoIcon('cool')}`,
+          coolTargetLbl: 'まわりの温度',
+          tapLbl: '衝撃を与える（核 5 nm）',
+          seedLbl: '氷のかけらを入れる（50 nm）',
+          coolPhase: {
+            water: '水（液体）',
+            supercooled: '過冷却水（液体のまま）',
+            nucleus: '氷の核ができた',
+            failed: '過冷却水（核は消えた）',
+            burst: '一気に凍結中（発熱）',
+            slow: '0 ℃ でゆっくり凍結中',
+            melting: '融解中',
+            ice: '氷（固体）',
+          },
+          coolCount: (n, r) =>
+            `氷になった分子 ${n} / 240<br />臨界半径 r* ${r < 1000 ? `${fmt(r, 1)} nm` : '—（0 ℃ 以上）'}<br />` +
+            '<i class="key" style="background:#ffd34d"></i>凍って熱を出した直後<i class="key" style="background:#4fc3ff"></i>氷',
+          coolCurve: '水の温度（℃）',
+          coolText: li([
+            '氷の核は、臨界半径 r* より大きければ成長し、小さければ消える。冷えているほど r* は小さく、凍りやすい。',
+            '「衝撃」の核（5 nm）は約 −11 ℃ より低いと成長する。「氷のかけら」（50 nm）は約 −1 ℃ より低ければ成長する。',
+            '凍ると融解熱が出て、温度が 0 ℃ まで上がる。その後は、まわりへ熱が逃げた分だけゆっくり凍る。−40 ℃ 付近では、きっかけがなくても凍る。',
+          ]),
+          coolNote:
+            '温度・氷の割合・核の成否は、実際の水の値を使った理論式で計算し、凍る場所と順番はその結果に合わせて決めている（分子の力だけから結晶ができる計算ではない）。' +
+            '核の大きさは理論上の値で、画面では 10〜24 分子で表す。凍る速さは実際の数千倍。',
           evapLead:
             '空気（窒素 23・酸素 7 分子）に触れた常温の水 432 分子。沸点よりずっと低い温度でも、表面の速い分子から 1 個ずつ飛び出す。' +
             `計算方法${infoIcon('model')}`,
@@ -847,6 +911,32 @@
           viewCompare: '3つを くらべる',
           viewMorph: '温度を かえて 見る',
           viewEvap: '空気の 中で かわく',
+          viewCool: 'いっしゅんで こおる水',
+          coolLead:
+            'そっと ひやした 水は、0 ℃より つめたく なっても こおらない ことが あります。これを <ruby>過冷却<rt>かれいきゃく</rt></ruby>と いいます。きっかけを あたえると、どうなるかな？',
+          coolTargetLbl: 'まわりの 温度',
+          tapLbl: 'コンと たたく',
+          seedLbl: '氷の かけらを 入れる',
+          coolPhase: {
+            water: '水',
+            supercooled: 'まだ 水の まま！',
+            nucleus: '氷の たねが できた',
+            failed: '氷の たねが きえた',
+            burst: '一気に こおっている！',
+            slow: 'ゆっくり こおっている',
+            melting: 'とけている とちゅう',
+            ice: '氷',
+          },
+          coolCount: (n) =>
+            `氷に なった つぶ ${n}こ（ぜんぶで 240こ）<br />` +
+            '<i class="key" style="background:#ffd34d"></i>こおった ばかり<i class="key" style="background:#4fc3ff"></i>氷',
+          coolCurve: '水の 温度（℃）',
+          coolText: li([
+            '水が こおるには、氷の「たね」が いる。小さすぎる たねは、すぐに きえてしまう。',
+            'よく ひえて いるほど、小さい たねでも 大きく そだつ。',
+            'こおる とき、水は 熱を 出す。だから 温度が 0 ℃まで 上がる！',
+          ]),
+          coolNote: 'どこから こおるかは、見やすいように 決めて ある。本物の 水は、もっと ゆっくり こおり、氷の たねは もっと たくさんの つぶで できている。',
           evapLead:
             'コップの 水や ぬれた ふくは、ふっとう しなくても かわきます。空気の つぶ（青＝<ruby>窒素<rt>ちっそ</rt></ruby>、赤 2つ＝酸素）が ぶつかる 水面で、何が おきて いるか 見てみよう。' +
             `この モデルの きまり${infoIcon('model')}`,
@@ -1033,6 +1123,32 @@
           yName: '蒸気圧（kPa）',
           label: '水の飽和蒸気圧のグラフ',
         }),
+        // evaluated when shown: the constants are defined further down
+        get nucleation() {
+          return plot({
+            x: [0, 5],
+            y: [-6, 11],
+            lines: [-20, -40].map((t) =>
+              range(0, 5, 100)
+                .map((r) => [r, (4 * Math.PI * GAMMA_SL * r ** 2 - ((4 / 3) * Math.PI * r ** 3 * 1e-9 * FUSION_VOL * -t) / C0) * 10])
+                .filter(([, g]) => g > -6)
+            ),
+            extra: (X, Y) =>
+              `<path d="M40 ${Y(0)}H312" stroke="#bbb" />` +
+              [-20, -40]
+                .map((t) => {
+                  const r = criticalRadius(t);
+                  const g = (4 / 3) * Math.PI * GAMMA_SL * r ** 2 * 10;
+                  return `<path d="M${X(r)} ${Y(0)}V${Y(g)}" stroke="${RED}" stroke-dasharray="4 3" /><text x="${X(t === -40 ? 1.15 : r)}" y="${t === -40 ? Y(0) + 17 : Y(g) - 6}" text-anchor="middle">−${-t} ℃：r* = ${fmt(r, 1)} nm</text>`;
+                })
+                .join('') +
+              [-5, 0, 5, 10].map((g) => `<text x="36" y="${Y(g) + 4}" text-anchor="end">${fmt(g)}</text>`).join(''),
+            xTicks: [0, 1, 2, 3, 4, 5],
+            xName: '核の半径 r（nm）',
+            yName: 'ΔG（10⁻¹⁹ J）',
+            label: '核の半径と自由エネルギーのグラフ',
+          });
+        },
         heat:
           plot({
             x: [0, 3391],
@@ -1247,6 +1363,45 @@
               <li>ふたなしでは、上端に達した水の分子を風で運ばれたとみなして取り除く。</li>
             </ul>
             ${live('evap')}`,
+          cool: () => `
+            <h4>過冷却</h4>
+            <p>0 ℃ より低い温度では、水より氷の方が自由エネルギーが低い。それでも、最初の小さな氷（核）ができなければ凍らない。
+            液体のまま融点を下回った状態を過冷却という。</p>
+            <h4>核のエネルギー（古典核生成論）</h4>
+            <p>半径 r の球形の核では、体積に比例してエネルギーが下がり、表面積に比例して上がる。</p>
+            <div class="eq">ΔG(r) = 4πr<sup>2</sup>γ − <span class="fr"><span>4</span><span>3</span></span>πr<sup>3</sup>Δg，　Δg ≈ <span class="fr"><span>LΔT</span><span>T<sub>0</sub></span></span></div>
+            <p>γ：氷と水の境界面のエネルギー（約 0.03 J/m<sup>2</sup>）、L：氷の体積あたりの融解熱（3.06×10<sup>8</sup> J/m<sup>3</sup>）、
+            T<sub>0</sub> = 273 K、ΔT：0 ℃ からの冷え幅。</p>
+            ${FIG.nucleation}
+            <p>山の頂上は dΔG/dr = 0 から求まる。これより小さい核は縮むほど、大きい核は育つほどエネルギーが下がる。</p>
+            <div class="eq">r* = <span class="fr"><span>2γ</span><span>Δg</span></span> = <span class="fr"><span>2γT<sub>0</sub></span><span>LΔT</span></span>，　ΔG* = <span class="fr"><span>4</span><span>3</span></span>πγr*<sup>2</sup></div>
+            <div class="tbl"><table>
+              <tr><th>温度</th><th>臨界半径 r*</th><th>分子数</th><th>ΔG*/${kT}</th></tr>
+              ${[-5, -10, -20, -30, -40].map((t) => `<tr><td>${fmt(t)} ℃</td><td>${fmt(criticalRadius(t), 1)} nm</td><td>約 ${fmt(+moleculesIn(criticalRadius(t)).toPrecision(2))}</td><td>${fmt(+barrierKT(t).toPrecision(2))}</td></tr>`).join('')}
+            </table></div>
+            <h4>自然に凍る温度</h4>
+            <p>熱のゆらぎで山を越える確率は exp(−ΔG*/${kT}) に比例する。ΔG* は 1/ΔT<sup>2</sup> に比例するため、
+            ある温度を境に急に凍りやすくなる。不純物のない微小な水滴では −38 ℃ 付近（均一核生成）。
+            身近な水がもっと高い温度で凍るのは、ほこりや容器の傷の表面で核ができやすいため（不均一核生成）。</p>
+            <h4>衝撃と氷のかけら</h4>
+            <p>氷のかけらは、それ自体が臨界半径より大きい核になる。衝撃で凍る理由には、水中にできた小さな泡がつぶれるときの高い圧力などが考えられている。
+            本モデルでは、衝撃で半径 5 nm、かけらで半径 50 nm の核ができるとし、r* より大きければ成長、小さければ消滅とする。</p>
+            <h4>温度が 0 ℃ へ跳ね上がる理由</h4>
+            <p>凍ると融解熱 334 J/g が出る。急な凍結では熱が逃げる時間がなく、水自身を温める。0 ℃ に達すると成長が止まるので、一気に凍る割合は</p>
+            <div class="eq">f = <span class="fr"><span>cΔT</span><span>L</span></span> = <span class="fr"><span>4.2 × 20</span><span>334</span></span> ≈ 0.25（−20 ℃ のとき）</div>
+            <p>残りの 75 % は、まわりへ熱が逃げた分だけ 0 ℃ で凍る。</p>
+            <h4>モデルの計算</h4>
+            <div class="eq"><span class="fr"><span>dT</span><span>dt</span></span> = −<span class="fr"><span>T − T<sub>外</sub></span><span>τ</span></span> + <span class="fr"><span>L</span><span>c</span></span> <span class="fr"><span>df</span><span>dt</span></span>，　<span class="fr"><span>df</span><span>dt</span></span> = k f<sup>2/3</sup>ΔT</div>
+            <p>1 つ目は熱の出入り、2 つ目は氷の成長（表面積 ∝ f<sup>2/3</sup>、界面の速さ ∝ ΔT）。τ = 6 ps、k = 0.06 /(ps·K)。
+            氷の割合 f に合わせて、核から近い格子点の順に水の分子を結晶へ移す。</p>
+            <h4>実際との違い</h4>
+            <ul>
+              <li>240 分子は −20 ℃ の臨界核（約 2,500 分子）より少ない。画面の核は、理論上の大きさを縮めて表す。</li>
+              <li>実際の氷の成長は、冷え幅 10〜20 ℃ で毎秒数 cm〜十数 cm 程度。本モデルは数千倍速い。</li>
+              <li>凍った分子の温度も水と同じとみなす。実際は、氷の表面近くだけが先に温まる。</li>
+              <li>実際の氷は枝分かれしながら伸びる（樹枝状結晶）。本モデルでは丸く広がる。</li>
+            </ul>
+            ${live('cool')}`,
           boil: `
             <h4>温度が変わらない理由</h4>
             <p>蒸発熱は 2257 J/g（40.7 kJ/mol）で、融解熱の約 6.8 倍。残っていた水素結合をほぼすべて切るため、融解より多くの熱が要る。
@@ -1414,6 +1569,17 @@
             <p>いきおいの ある つぶが 出ていくと、のこった 水は 温度が 下がります。あせを かくと すずしいのは、このためです。</p>
             <h4>やってみよう</h4>
             <p>温度を 上げたり、ふたを したり して、水の へり方を くらべて みよう。</p>`,
+          cool: `
+            <p>水は ふつう 0 ℃で こおります。でも、きれいな 水を そっと ひやすと、0 ℃より つめたく なっても <b>水の まま</b>の ことが あります。これを <ruby>過冷却<rt>かれいきゃく</rt></ruby>と いいます。</p>
+            <h4>どうして こおらないの？</h4>
+            <p>氷が できるには、はじめに 小さな <b>氷の たね</b>が いります。ところが、小さすぎる たねは すぐに ばらばらに なって しまいます。</p>
+            <p>氷の かけらを 入れたり、コンと たたいたり すると、大きな たねが できて、一気に こおります。</p>
+            <h4>こおると あたたかく なる？</h4>
+            <p>水は こおる ときに <b>熱を 出します</b>。だから、−20 ℃の 水が こおり始めると、温度は 0 ℃まで 上がります。</p>
+            <h4>しぜんの 中では</h4>
+            <p>空の 雲には、0 ℃より つめたい 水の つぶが たくさん あります。飛行機や 木に ぶつかると、すぐに こおりつきます。</p>
+            <h4>やってみよう</h4>
+            <p>−5 ℃と −20 ℃で「コンと たたく」を おして、ちがいを くらべよう。−45 ℃まで ひやすと、どうなるかな？</p>`,
           boil: `
             <p>100 ℃に なると、水の 中からも 水蒸気の あわが 出てきます。これが ふっとうです。
             <b>全部 水蒸気に なるまで、温度は 100 ℃の まま</b>です。</p>
@@ -1457,6 +1623,7 @@
         ['melt', '融解と凝固', '氷が とける とき'],
         ['water', '液体の水：分子間力と拡散', '水の つぶの 動き'],
         ['evap', '常温での蒸発と空気の役割', '空気と 蒸発'],
+        ['cool', '過冷却と核生成', 'いっしゅんで こおる 水'],
         ['boil', '沸騰と凝縮', 'ふっとうする とき'],
         ['vapor', '水蒸気：圧力と速さの分布', '水蒸気の つぶ'],
         ['heat', '加熱曲線・潜熱・比熱', '熱と 温度の グラフ'],
@@ -1955,8 +2122,7 @@
           const { n } = this;
           const mols = buildIce(5, 3, 2);
           // the crystal grows outwards from the middle of the floor and melts in the reverse order
-          const fromCore = (m) => Math.hypot(m.site.x - MID, 1.3 * m.site.y, m.site.z - MID);
-          this.lattice = mols.sort((a, b) => fromCore(a) - fromCore(b));
+          this.lattice = mols.sort((a, b) => this.siteRank(a.site) - this.siteRank(b.site));
           this.siteOf = new Int32Array(n).fill(-1); // lattice site held by each molecule, -1 = free
           this.holder = []; // molecule on each occupied site; sites fill in order, so this is a stack
           this.isGas = new Uint8Array(n);
@@ -1988,6 +2154,15 @@
           }
           this.nPairs = -1;
           this.computeForces();
+        }
+
+        // coupling of the condensed molecules to the set temperature, 1/ps
+        get friction() {
+          return 1;
+        }
+
+        siteRank(p) {
+          return Math.hypot(p.x - MID, 1.3 * p.y, p.z - MID);
         }
 
         distFromPool(i) {
@@ -2151,7 +2326,7 @@
               count++;
               continue;
             }
-            const c1 = Math.exp(-(1 - 0.5 * this.free[i]) * span);
+            const c1 = Math.exp(-this.friction * (1 - 0.5 * this.free[i]) * span);
             const c2 = Math.sqrt(((1 - c1 * c1) * KB * this.T) / MASS);
             for (let d = 0; d < 3; d++) vel[a + d] = c1 * vel[a + d] + c2 * gaussian();
           }
@@ -2180,7 +2355,8 @@
           }
         }
 
-        advance(span) {
+        // temperature and phase fractions after `span` ps
+        evolve(span) {
           const [lo, hi] = heatRange(this.targetC);
           const goal = Math.min(hi, Math.max(lo, this.h));
           this.dir = Math.sign(goal - this.h);
@@ -2195,6 +2371,10 @@
           this.h = next;
           this.state = stateAt(this.h);
           this.T = C0 + this.state.tC;
+        }
+
+        advance(span) {
+          this.evolve(span);
           this.assignPhases();
           this.moveWalls(span);
 
@@ -2211,6 +2391,115 @@
             for (let d = 0; d < 3; d++) this.anchor[3 * i + d] = this.from[3 * i + d] + k * (goalPos[d] - this.from[3 * i + d]);
           }
           super.advance(span);
+        }
+      }
+
+      // ================= supercooled water that freezes from a nucleus =================
+      // Classical nucleation theory with the bulk values of water. Lengths in nm, dT = degrees below 0 °C.
+      const GAMMA_SL = 0.03; // J/m², ice-water interface
+      const FUSION_VOL = 3.06e8; // J/m³ of ice
+      const criticalRadius = (tC) => (tC < 0 ? ((2 * GAMMA_SL * C0) / (FUSION_VOL * -tC)) * 1e9 : Infinity);
+      const moleculesIn = (r) => ((4 / 3) * Math.PI * r ** 3 * 0.917 * 602.2) / MASS;
+      const barrierKT = (tC) => ((4 / 3) * Math.PI * GAMMA_SL * (criticalRadius(tC) * 1e-9) ** 2) / (1.380649e-23 * (C0 + tC));
+
+      const C_WATER = 4.2; // J/(g·K)
+      const C_ICE = 2.1;
+      const FUSION = 334; // J/g
+      const COOL_START_C = 5;
+      const COOL_BATH_C = -20;
+      const COOL_TAU = 6; // ps, heat exchange with the surroundings
+      const GROWTH = 0.06; // 1/(ps·K), speed of the ice front per degree of supercooling
+      const SPONTANEOUS_C = -40; // where nuclei appear by themselves within a few ps of the model
+      // nuclei the user can make: radius in the theory, number of molecules that stand for it in the model
+      const NUCLEI = { tap: { r: 5, shown: 10 }, seed: { r: 50, shown: 24 } };
+
+      class CoolSim extends PhaseSim {
+        // ice spreads from the front corner of the box, where the nucleus can be seen
+        // strong: the latent heat is already in the heat balance, so the work of pulling
+        // molecules into the crystal must not heat them a second time
+        get friction() {
+          return 8;
+        }
+
+        siteRank(p) {
+          return Math.hypot(p.x - 19, p.y - 9, p.z - 21);
+        }
+
+        reset() {
+          super.reset();
+          this.bathC = COOL_BATH_C;
+          this.tC = COOL_START_C;
+          this.ice = 0; // frozen fraction in the heat balance
+          this.nucleus = null; // { r, shown, age, grows }
+          this.failed = false; // the last nucleus disappeared
+          this.peak = null; // temperature before freezing set in
+          this.time = 0;
+          // melt the crystal: an equilibrated liquid is the starting point
+          this.siteOf.fill(-1);
+          this.holder = [];
+          this.free.fill(1);
+          this.melting = true;
+          for (let k = 0; k < 150; k++) this.advance(0.1);
+          this.melting = false;
+          this.time = 0;
+        }
+
+        nucleate(kind) {
+          if (this.ice > 0 || this.nucleus) return;
+          const { r, shown } = NUCLEI[kind];
+          this.nucleus = { r, shown, age: 0, grows: r > criticalRadius(this.tC) };
+          this.failed = false;
+        }
+
+        evolve(span) {
+          this.time += span;
+          if (!this.melting) {
+            const steps = Math.ceil(span / 0.02);
+            for (let k = 0; k < steps; k++) this.heatBalance(span / steps);
+          }
+          let shown = Math.round(this.ice * this.n);
+          if (this.nucleus) {
+            const { age, grows, shown: size } = this.nucleus;
+            shown = Math.max(shown, grows ? size : Math.round(size * Math.min(1, Math.max(0, 2 - age / 3))));
+          }
+          this.state = { phase: 'melt', tC: this.tC, melt: 1 - shown / this.n, boil: 0 };
+          this.T = C0 + this.tC;
+        }
+
+        heatBalance(dt) {
+          const c = C_WATER * (1 - this.ice) + C_ICE * this.ice;
+          this.tC -= ((this.tC - this.bathC) * dt) / COOL_TAU;
+          if (this.nucleus) {
+            const nuc = this.nucleus;
+            nuc.age += dt;
+            if (!nuc.grows && nuc.age > 6) {
+              this.nucleus = null;
+              this.failed = true;
+            } else if (nuc.grows && nuc.age > 1.5 && this.ice === 0) {
+              this.ice = 0.001;
+              this.peak = this.tC;
+            }
+          } else if (this.ice === 0 && this.tC < SPONTANEOUS_C + 8) {
+            // homogeneous nucleation: rate ~ exp(-barrier / kT)
+            if (Math.random() < 0.3 * dt * Math.exp(barrierKT(SPONTANEOUS_C) - barrierKT(this.tC))) this.nucleus = { r: criticalRadius(this.tC), shown: 10, age: 0, grows: true };
+          }
+          if (this.ice === 0) return;
+          // the front moves at a speed proportional to the supercooling; freezing releases heat, melting takes it up.
+          // Never cross 0 °C in one step.
+          const before = this.ice;
+          const limit = Math.abs((-this.tC * c) / FUSION);
+          const move = Math.min(limit, GROWTH * before ** (2 / 3) * Math.abs(this.tC) * dt);
+          this.ice = Math.min(1, before - Math.sign(this.tC) * move);
+          if (this.ice < 5e-4) this.ice = 0;
+          this.tC += ((this.ice - before) * FUSION) / c;
+          if (this.ice === 0 || this.ice === 1) this.nucleus = null;
+        }
+
+        get stage() {
+          if (this.ice === 1) return 'ice';
+          if (this.ice > 0) return this.tC > 0.05 || this.bathC > 0 ? 'melting' : this.tC < -1 ? 'burst' : 'slow';
+          if (this.nucleus) return 'nucleus';
+          return this.tC < 0 ? (this.failed ? 'failed' : 'supercooled') : 'water';
         }
       }
 
@@ -2864,6 +3153,50 @@
         };
       }
 
+      function makeCoolStage(sim) {
+        const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#coolStage canvas'));
+        const L = BOX_CONDENSED * SCENE;
+        const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, L, L)), new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+        box.position.setScalar(L / 2);
+        scene.add(box);
+        const water = makeMolecules(scene, sim, new THREE.MeshStandardMaterial({ roughness: 0.35 }), new THREE.MeshStandardMaterial({ roughness: 0.45 }));
+        const warm = new THREE.Color(0x12303c);
+        const cold = new THREE.Color(0x0a1a4a);
+        const iceO = new THREE.Color(0x4fc3ff);
+        const iceH = new THREE.Color(0xe2f5ff);
+        const cO = new THREE.Color();
+        const cH = new THREE.Color();
+        return {
+          resize,
+          pxPerNm,
+          restart() {
+            controls.target.set(L / 2, L * 0.4, L / 2);
+            camera.position
+              .set(0.62, 0.42, 0.78)
+              .normalize()
+              .multiplyScalar((L * 2.75) / Math.min(1, camera.aspect))
+              .add(controls.target);
+            controls.update();
+          },
+          render(atomScale) {
+            scene.background.lerpColors(warm, cold, Math.min(1, Math.max(0, -sim.tC / 40)));
+            water.update(atomScale);
+            for (let i = 0; i < sim.n; i++) {
+              const held = 1 - sim.free[i];
+              const glow = sim.siteOf[i] >= 0 && sim.nucleus?.grows !== false ? Math.min(1, held * 3) * (1 - sim.settle[i]) : 0; // latent heat being released
+              cO.set(0xd42020).lerp(iceO, held).lerp(FLASH, glow);
+              cH.set(0xf4f4f4).lerp(iceH, held).lerp(FLASH, glow * 0.7);
+              water.meshO.setColorAt(i, cO);
+              water.meshH.setColorAt(2 * i, cH);
+              water.meshH.setColorAt(2 * i + 1, cH);
+            }
+            water.meshO.instanceColor.needsUpdate = water.meshH.instanceColor.needsUpdate = true;
+            controls.update();
+            renderer.render(scene, camera);
+          },
+        };
+      }
+
       const sims = {
         ice: new Sim({ kind: 'ice', n: 240, box: BOX_CONDENSED, T: T_ICE }),
         water: new Sim({ kind: 'water', n: 240, box: BOX_CONDENSED, T: T_WATER }),
@@ -2876,8 +3209,10 @@
       ];
       const phaseSim = new PhaseSim();
       const stage = makeStage(phaseSim);
-      let evap = null; // { sim, stage, history }, created when its view is first opened
-      const resizeAll = () => [...views, stage, ...(evap ? [evap.stage] : [])].forEach((v) => v.resize());
+      // { sim, stage, history }, each created when its view is first opened
+      let evap = null;
+      let cool = null;
+      const resizeAll = () => [...views, stage, ...[evap, cool].filter(Boolean).map((o) => o.stage)].forEach((v) => v.resize());
       addEventListener('resize', resizeAll);
 
       // ================= UI =================
@@ -2903,10 +3238,10 @@
         scaleBar: document.getElementById('scaleBar'),
         morphText: document.getElementById('morphText'),
       };
-      const SECTIONS = { compare: document.querySelector('main'), morph: document.getElementById('morph'), evap: document.getElementById('evap') };
+      const SECTIONS = { compare: document.querySelector('main'), morph: document.getElementById('morph'), evap: document.getElementById('evap'), cool: document.getElementById('cool') };
       const urlView = new URLSearchParams(location.search).get('view');
       let view = Object.hasOwn(SECTIONS, urlView ?? '') ? urlView : 'compare';
-      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value), evap: Number(ui.speed.value) }; // each view keeps its own speed
+      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value), evap: Number(ui.speed.value), cool: Number(ui.speed.value) }; // each view keeps its own speed
       let psPerSecond;
       let paused = false;
       let iceTop = false;
@@ -2915,7 +3250,7 @@
         ui.speedVal.textContent = tx().speedVal(psPerSecond);
         ui.pause.textContent = tx().pause(paused);
         ui.iceView.textContent = tx().iceView(iceTop);
-        ui.lead.innerHTML = tx()[{ compare: 'lead', morph: 'morphLead', evap: 'evapLead' }[view]];
+        ui.lead.innerHTML = tx()[{ compare: 'lead', morph: 'morphLead', evap: 'evapLead', cool: 'coolLead' }[view]];
         ui.targetVal.textContent = formatC(phaseSim.targetC);
       }
 
@@ -3008,6 +3343,46 @@
         );
         showScale(evap.stage.pxPerNm(), eui.evapScaleText, eui.evapScaleBar);
       }
+      const cui = Object.fromEntries(
+        ['coolTemp', 'coolPhase', 'coolCurve', 'coolCount', 'coolScaleText', 'coolScaleBar', 'coolTarget', 'coolTargetVal'].map((id) => [id, document.getElementById(id)])
+      );
+      const nucleusButtons = [...document.querySelectorAll('#nuclei button')];
+      function openCool() {
+        const sim = new CoolSim();
+        cool = { sim, stage: makeCoolStage(sim), history: [] };
+        cool.stage.resize();
+        cool.stage.restart();
+      }
+      function applyBath() {
+        cool.sim.bathC = Number(cui.coolTarget.value);
+      }
+      cui.coolTarget.value = COOL_BATH_C;
+      cui.coolTarget.addEventListener('input', applyBath);
+      for (const b of nucleusButtons) b.addEventListener('click', () => cool.sim.nucleate(b.dataset.nucleus));
+      const COOL_WINDOW = 60; // ps shown in the temperature record
+      function refreshCoolHud() {
+        const { sim, history } = cool;
+        show(cui.coolTemp, formatC(Math.round(sim.tC) || 0));
+        show(cui.coolTargetVal, formatC(Number(cui.coolTarget.value)));
+        show(cui.coolPhase, tx().coolPhase[sim.stage]);
+        show(cui.coolCount, tx().coolCount(sim.holder.length, criticalRadius(sim.tC)));
+        for (const b of nucleusButtons) b.disabled = sim.ice > 0 || sim.nucleus !== null;
+        if (!history.length || sim.time - history.at(-1)[0] >= 0.2) history.push([sim.time, sim.tC]);
+        while (history[0][0] < sim.time - COOL_WINDOW) history.shift();
+        const start = Math.max(0, sim.time - COOL_WINDOW);
+        const Y = (t) => (66 - (54 * (t + 45)) / 65).toFixed(1);
+        const line = history.map(([t, v]) => `${(22 + (166 * (t - start)) / COOL_WINDOW).toFixed(1)},${Y(v)}`).join(' ');
+        show(
+          cui.coolCurve,
+          `<svg viewBox="0 0 190 78" aria-hidden="true">
+            <path d="M22 12V66H190" fill="none" stroke="#fff6" /><path d="M22 ${Y(0)}H190" stroke="#8fd0f5" stroke-dasharray="4 3" />
+            <polyline points="${line}" fill="none" stroke="#ffd34d" stroke-width="2" />
+            <text x="22" y="8">${tx().coolCurve}</text><text x="18" y="${+Y(0) + 3}" text-anchor="end">0</text><text x="18" y="${+Y(-40) + 3}" text-anchor="end">−40</text>
+            <text x="190" y="77" text-anchor="end">${Math.round(sim.time)} ps</text></svg>`
+        );
+        showScale(cool.stage.pxPerNm(), cui.coolScaleText, cui.coolScaleBar);
+      }
+
       function setTarget(tC) {
         phaseSim.targetC = tC;
         ui.target.value = tC;
@@ -3023,6 +3398,10 @@
         if (view === 'evap' && !evap) {
           openEvap();
           applyEvapControls();
+        }
+        if (view === 'cool' && !cool) {
+          openCool();
+          applyBath();
         }
         document.getElementById('markCtl').hidden = view !== 'morph';
         for (const b of document.querySelectorAll('#viewMode button')) b.classList.toggle('active', b.dataset.view === view);
@@ -3070,6 +3449,12 @@
           evap.sim.reset();
           evap.history = [];
           return evap.stage.restart();
+        }
+        if (view === 'cool') {
+          cool.sim.reset();
+          applyBath();
+          cool.history = [];
+          return cool.stage.restart();
         }
         phaseSim.reset();
         setTarget(START_C);
@@ -3136,6 +3521,21 @@
             ['4.2 Å 以内にある隣の分子（平均）', `${fmt(near / wet.length, 1)} 個`],
             instantT(sim),
           ]) + '<p class="cap">表面や壁ぎわの分子は隣が少ないため、平均は 12 より小さい。</p>';
+        },
+        cool() {
+          if (!cool) return `<p>「${tx().viewCool}」のモードを開くと、ここに数値を表示。</p>`;
+          const { sim } = cool;
+          const r = criticalRadius(sim.tC);
+          return liveTable([
+            ['状態', tx().coolPhase[sim.stage]],
+            ['水の温度・まわりの温度', `${fmt(sim.tC, 1)} ℃・${fmt(sim.bathC)} ℃`],
+            ['臨界半径 r*', sim.tC < -0.5 ? `${fmt(r, 1)} nm` : '—'],
+            ['臨界核の分子数', sim.tC < -0.5 ? `約 ${fmt(+moleculesIn(r).toPrecision(2))}` : '—'],
+            ['ΔG*/k<sub>B</sub>T', sim.tC < -0.5 ? fmt(+barrierKT(sim.tC).toPrecision(2)) : '—'],
+            ['凍った割合 f', `${fmt(100 * sim.ice, 1)} %`],
+            ['凍り始めたときの温度', sim.peak === null ? '—' : `${fmt(sim.peak, 1)} ℃`],
+            ['一気に凍る割合の予想 cΔT/L', sim.peak === null ? '—' : `${fmt((-100 * sim.peak * C_WATER) / FUSION)} %`],
+          ]);
         },
         evap() {
           if (!evap) return `<p>「${tx().viewEvap}」のモードを開くと、ここに数値を表示。</p>`;
@@ -3233,6 +3633,12 @@
           refreshEvapHud();
           return;
         }
+        if (view === 'cool') {
+          if (span > 0) cool.sim.advance(span);
+          cool.stage.render(atomScale);
+          refreshCoolHud();
+          return;
+        }
         if (span > 0) for (const s of Object.values(sims)) s.advance(span);
         for (const v of views) {
           v.update(atomScale);
@@ -3246,6 +3652,7 @@
       window.__Sim = Sim;
       window.__phaseSim = phaseSim;
       window.__evap = () => evap;
+      window.__cool = () => cool;
     </script>
   </body>
 </html>
