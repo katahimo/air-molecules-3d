@@ -458,11 +458,13 @@
         background-image: linear-gradient(90deg, #2447a8, #8fd0f5 69.2%, #37a6a0 69.3%);
       }
       #presets,
+      #baths,
       #nuclei {
         display: flex;
         gap: 8px;
       }
       #presets button,
+      #baths button,
       #nuclei button {
         font: inherit;
         font-size: 14px;
@@ -516,6 +518,13 @@
       }
       #evapTarget {
         background-image: linear-gradient(90deg, #8fd0f5, #37a6a0 40%, #f0b03c);
+      }
+      #baths {
+        margin-right: auto;
+      }
+      #baths button[aria-pressed='true'] {
+        background: #333;
+        color: #fff;
       }
       #nuclei button:disabled {
         color: #999;
@@ -706,6 +715,7 @@
       <div class="heat">
         <div class="heatRow">
           <label for="coolTarget"><span data-t="coolTargetLbl"></span> <output id="coolTargetVal" for="coolTarget"></output></label>
+          <div id="baths"><button data-bath="-5">−5 ℃</button><button data-bath="-20">−20 ℃</button></div>
           <div id="nuclei"><button data-nucleus="tap" data-t="tapLbl"></button><button data-nucleus="seed" data-t="seedLbl"></button></div>
         </div>
         <input id="coolTarget" class="tempSlider" type="range" min="-45" max="20" step="5" />
@@ -3439,6 +3449,7 @@
         ['coolTemp', 'coolPhase', 'coolCurve', 'coolCount', 'coolScaleText', 'coolScaleBar', 'coolTarget', 'coolTargetVal'].map((id) => [id, document.getElementById(id)])
       );
       const nucleusButtons = [...document.querySelectorAll('#nuclei button')];
+      const bathButtons = [...document.querySelectorAll('#baths button')];
       function openCool() {
         const sim = new CoolSim();
         cool = { sim, stage: makeCoolStage(sim), history: [] };
@@ -3447,9 +3458,15 @@
       }
       function applyBath() {
         cool.sim.bathC = Number(cui.coolTarget.value);
+        for (const b of bathButtons) b.setAttribute('aria-pressed', b.dataset.bath === cui.coolTarget.value);
       }
       cui.coolTarget.value = COOL_BATH_C;
       cui.coolTarget.addEventListener('input', applyBath);
+      for (const b of bathButtons)
+        b.addEventListener('click', () => {
+          cui.coolTarget.value = b.dataset.bath;
+          applyBath();
+        });
       for (const b of nucleusButtons) b.addEventListener('click', () => cool.sim.nucleate(b.dataset.nucleus));
       const COOL_WINDOW = 60; // ps shown in the temperature record
       function refreshCoolHud() {
