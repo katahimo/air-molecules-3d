@@ -3450,7 +3450,7 @@
       const SECTIONS = { compare: document.querySelector('main'), morph: document.getElementById('morph'), evap: document.getElementById('evap'), cool: document.getElementById('cool') };
       const urlView = new URLSearchParams(location.search).get('view');
       let view = Object.hasOwn(SECTIONS, urlView ?? '') ? urlView : 'compare';
-      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value), evap: Number(ui.speed.value), cool: SPEED_MAX_INDEX.cool }; // each view keeps its own speed
+      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value), evap: SPEED_MAX_INDEX.evap, cool: SPEED_MAX_INDEX.cool }; // each view keeps its own speed
       let psPerSecond;
       let paused = false;
       let iceTop = false;
