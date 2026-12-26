@@ -67,7 +67,7 @@
       #controls input[type="range"] {
         width: 160px;
       }
-      #controls button {
+      #controls button:not(.info) {
         font: inherit;
         padding: 3px 14px;
         border: 1px solid #999;
@@ -348,12 +348,13 @@
       [hidden] {
         display: none !important;
       }
-      #morph {
+      #morph,
+      #evap {
         padding: 8px 18px 18px;
         max-width: 1100px;
         margin: 0 auto;
       }
-      #stage {
+      .stage {
         position: relative;
         height: min(66vh, 680px);
         min-height: 380px;
@@ -362,7 +363,7 @@
         background: #0a1a33;
         color: #fff;
       }
-      #stage canvas {
+      .stage canvas {
         display: block;
         width: 100%;
         height: 100%;
@@ -374,16 +375,16 @@
         text-shadow: 0 1px 4px #000a;
         font-variant-numeric: tabular-nums;
       }
-      #hudState {
+      .hudTL {
         left: 18px;
         top: 14px;
       }
-      #hudTemp {
+      .hudTemp {
         font-size: 40px;
         font-weight: 700;
         line-height: 1.1;
       }
-      #hudPhase {
+      .hudPhase {
         font-size: 18px;
         margin-top: 4px;
       }
@@ -400,42 +401,43 @@
         height: 100%;
         background: #ffd34d;
       }
-      #hudCurve {
+      .hudTR {
         right: 16px;
         top: 14px;
         width: 190px;
       }
-      #hudCurve svg {
+      .hudTR svg {
         display: block;
         width: 100%;
         overflow: visible;
       }
-      #hudCurve text {
+      .hudTR text {
         fill: #fffc;
         font-size: 9px;
       }
-      #hudBox {
+      .hudBL {
         left: 18px;
         bottom: 14px;
         font-size: 14px;
         line-height: 1.6;
       }
-      #hudScale {
+      .hudBR {
         right: 18px;
         bottom: 14px;
         font-size: 13px;
         text-align: center;
       }
-      #scaleBar {
+      .scaleBar {
         height: 6px;
         margin: 3px 0 0 auto;
         border: 2px solid #fff;
         border-top: none;
       }
-      #heat {
+      .heat {
+        --thumb: 26px;
         margin: 14px 4px 0;
       }
-      #heatRow {
+      .heatRow {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
@@ -443,7 +445,7 @@
         gap: 8px 16px;
         font-size: 15px;
       }
-      #heatRow output {
+      .heatRow output {
         font-weight: 700;
         font-size: 20px;
         font-variant-numeric: tabular-nums;
@@ -462,11 +464,10 @@
         cursor: pointer;
       }
       #track {
-        --thumb: 26px;
         position: relative;
         padding-top: 16px;
       }
-      #target {
+      .tempSlider {
         appearance: none;
         -webkit-appearance: none;
         display: block;
@@ -476,7 +477,7 @@
         background: linear-gradient(90deg, #2b62c9, #8fd0f5 33.3%, #37a6a0 33.4%, #f0b03c 66.6%, #ef7d34 66.7%, #cf2f2f) center / 100% 12px no-repeat;
         cursor: pointer;
       }
-      #target::-webkit-slider-thumb {
+      .tempSlider::-webkit-slider-thumb {
         -webkit-appearance: none;
         width: var(--thumb);
         height: var(--thumb);
@@ -485,7 +486,7 @@
         background: #fff;
         box-sizing: border-box;
       }
-      #target::-moz-range-thumb {
+      .tempSlider::-moz-range-thumb {
         width: var(--thumb);
         height: var(--thumb);
         border-radius: 50%;
@@ -504,13 +505,29 @@
         font-size: 14px;
         line-height: 16px;
       }
+      #evapTarget {
+        background-image: linear-gradient(90deg, #8fd0f5, #37a6a0 40%, #f0b03c);
+      }
+      #lidCtl {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .key {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        margin: 0 3px 0 8px;
+        border: 1px solid #fff8;
+        border-radius: 50%;
+      }
       #ticks {
         position: relative;
         height: 20px;
         font-size: 13px;
         color: #555;
       }
-      #morphText {
+      .stageText {
         margin: 12px 0 0;
         padding: 10px 14px 10px 2.2em;
         min-height: 5.4em;
@@ -520,7 +537,7 @@
         font-size: 15px;
         line-height: 1.8;
       }
-      #morphNote {
+      .stageNote {
         margin: 8px 4px 0;
         font-size: 12.5px;
         line-height: 1.7;
@@ -530,22 +547,22 @@
         #controls label {
           flex-wrap: wrap;
         }
-        #hudCurve text {
+        .hudTR text {
           font-size: 13px;
         }
-        #hudTemp {
+        .hudTemp {
           font-size: 30px;
         }
-        #hudPhase {
+        .hudPhase {
           font-size: 15px;
         }
         #hudBar {
           width: 130px;
         }
-        #hudCurve {
+        .hudTR {
           width: 125px;
         }
-        #hudBox {
+        .hudBL {
           font-size: 12px;
         }
       }
@@ -573,7 +590,7 @@
           <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
         </div>
         <div id="viewMode">
-          <button data-view="compare" data-t="viewCompare"></button><button data-view="morph" data-t="viewMorph"></button>
+          <button data-view="compare" data-t="viewCompare"></button><button data-view="morph" data-t="viewMorph"></button><button data-view="evap" data-t="viewEvap"></button>
         </div>
       </div>
       <p id="lead"></p>
@@ -611,19 +628,19 @@
     </main>
 
     <section id="morph" hidden>
-      <div id="stage">
+      <div id="stage" class="stage">
         <canvas></canvas>
-        <div class="hud" id="hudState">
-          <div id="hudTemp"></div>
-          <div id="hudPhase"><span id="phaseName"></span><button type="button" id="phaseInfo" class="info" data-info="ice" aria-label="解説"></button></div>
+        <div class="hud hudTL">
+          <div id="hudTemp" class="hudTemp"></div>
+          <div class="hudPhase"><span id="phaseName"></span><button type="button" id="phaseInfo" class="info" data-info="ice" aria-label="解説"></button></div>
           <div id="hudBar"><i></i></div>
         </div>
-        <div class="hud" id="hudCurve"><div id="curve"></div><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
-        <div class="hud" id="hudBox"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button></div>
-        <div class="hud" id="hudScale"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar"></div></div>
+        <div class="hud hudTR"><div id="curve"></div><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
+        <div class="hud hudBL"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button></div>
+        <div class="hud hudBR"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar" class="scaleBar"></div></div>
       </div>
-      <div id="heat">
-        <div id="heatRow">
+      <div class="heat">
+        <div class="heatRow">
           <label for="target"><span data-t="targetLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button> <output id="targetVal" for="target"></output></label>
           <div id="presets">
             <button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
@@ -631,15 +648,37 @@
         </div>
         <div id="track">
           <div id="nowMark" class="at" aria-hidden="true">▼</div>
-          <input id="target" type="range" min="-100" max="200" step="5" />
+          <input id="target" class="tempSlider" type="range" min="-100" max="200" step="5" />
           <div id="ticks">
             <span class="at" style="--f: 0.3333" data-t="tickMelt"></span><span class="at" style="--f: 0.6667" data-t="tickBoil"></span>
           </div>
         </div>
       </div>
-      <ul id="morphText"></ul>
-      <p id="morphNote" data-t="morphNote"></p>
+      <ul id="morphText" class="stageText"></ul>
+      <p class="stageNote" data-t="morphNote"></p>
     </section>
+    <section id="evap" hidden>
+      <div id="evapStage" class="stage">
+        <canvas></canvas>
+        <div class="hud hudTL">
+          <div id="evapTemp" class="hudTemp"></div>
+          <div class="hudPhase"><span id="evapPhase"></span><button type="button" class="info" data-info="evap" aria-label="解説"></button></div>
+        </div>
+        <div class="hud hudTR"><div id="evapCurve"></div></div>
+        <div class="hud hudBL"><span id="evapCount"></span></div>
+        <div class="hud hudBR"><span id="evapScaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="evapScaleBar" class="scaleBar"></div></div>
+      </div>
+      <div class="heat">
+        <div class="heatRow">
+          <label for="evapTarget"><span data-t="evapTargetLbl"></span> <output id="evapTargetVal" for="evapTarget"></output></label>
+          <label id="lidCtl"><input id="lid" type="checkbox" /><span data-t="lidLbl"></span></label>
+        </div>
+        <input id="evapTarget" class="tempSlider" type="range" min="5" max="60" step="5" />
+      </div>
+      <ul class="stageText" data-t="evapText"></ul>
+      <p class="stageNote" data-t="evapNote"></p>
+    </section>
+
     <section id="topics">
       <h2 data-t="topicsTitle"></h2>
       <ul id="topicList"></ul>
@@ -718,6 +757,25 @@
           close: '閉じる',
           viewCompare: '3 つを比べる',
           viewMorph: '温度で変化させる',
+          viewEvap: '空気中で蒸発',
+          evapLead:
+            '空気（窒素 23・酸素 7 分子）に触れた常温の水 432 分子。沸点よりずっと低い温度でも、表面の速い分子から 1 個ずつ飛び出す。' +
+            `計算方法${infoIcon('model')}`,
+          evapTargetLbl: '空気と容器の温度',
+          lidLbl: 'ふたをする（水蒸気を逃がさない）',
+          evapPhase: (lid, left) => (left === 0 ? 'すべて蒸発' : lid ? '蒸発と凝縮（ふたあり）' : '蒸発（ふたなし）'),
+          evapCount: (c, sim) =>
+            `水に残る ${c.liquid}・空気中の水 ${c.air}・外へ出た ${c.out}<br />蒸発 のべ ${sim.evaporated} 回・水に戻った ${sim.returned} 回・空気の衝突 ${sim.hits} 回<br />` +
+            '<i class="key" style="background:#ffd34d"></i>空気が当たった直後<i class="key" style="background:#4fc3ff"></i>蒸発した分子',
+          evapCurve: '水に残る分子の数',
+          evapText: li([
+            '水の分子の速さはまちまちで、絶えずぶつかってエネルギーをやり取りしている。表面で大きなエネルギーを得た分子が、まわりの引力を振り切って飛び出す。',
+            '空気の分子は水面にぶつかり、エネルギーを与えたり奪ったりする。蒸発で冷えた水に熱を補う一方、飛び出した水の分子をはね返して水に戻すこともある。',
+            'ふたをすると水蒸気がたまり、戻る分子が増える。蒸発と凝縮の回数が等しくなった状態が飽和。',
+          ]),
+          evapNote:
+            '見やすさのため、空気の密度を 1 気圧の約 11 倍に、水の分子どうしの引力を他のモードの 80 % にしてある。蒸発の頻度は実際の数百倍。' +
+            '蒸発する分子は計算の結果として決まり、あらかじめ選んではいない。',
           morphLead:
             '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
             '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。' +
@@ -788,6 +846,23 @@
           close: 'とじる',
           viewCompare: '3つを くらべる',
           viewMorph: '温度を かえて 見る',
+          viewEvap: '空気の 中で かわく',
+          evapLead:
+            'コップの 水や ぬれた ふくは、ふっとう しなくても かわきます。空気の つぶ（青＝<ruby>窒素<rt>ちっそ</rt></ruby>、赤 2つ＝酸素）が ぶつかる 水面で、何が おきて いるか 見てみよう。' +
+            `この モデルの きまり${infoIcon('model')}`,
+          evapTargetLbl: '空気の 温度',
+          lidLbl: 'ふたを する',
+          evapPhase: (lid, left) => (left === 0 ? '全部 かわいた' : lid ? 'ふたを している' : '水が かわいていく'),
+          evapCount: (c, sim) =>
+            `水に のこっている つぶ ${c.liquid}こ<br />空気の 中の 水 ${c.air}こ・外へ 出た ${c.out}こ<br />` +
+            '<i class="key" style="background:#ffd34d"></i>空気が ぶつかった<i class="key" style="background:#4fc3ff"></i>蒸発した つぶ',
+          evapCurve: '水に のこった つぶの 数',
+          evapText: li([
+            '水の つぶの 速さは ばらばら。水面で とくに いきおいが ついた つぶが、空気の 中へ 飛び出す。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>。',
+            '空気の つぶは 水面に ぶつかって、熱を わたしたり、飛び出した 水の つぶを はね返したり する。',
+            'ふたを すると、水の つぶが にげられず、水に もどる つぶが ふえる。',
+          ]),
+          evapNote: '見やすいように、空気の つぶを 本物より 多くして、水が 早く かわくように してある。',
           morphLead:
             '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
             '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
@@ -1136,6 +1211,42 @@
             <h4>実際の水との違い</h4>
             <p>本モデルの引力には方向性がなく、分子は約 12 個の隣に囲まれる単純な液体に近い。実際の水は隣が 4〜5 個で、すき間が多い。</p>
             ${live('water')}`,
+          evap: `
+            <h4>沸点より低い温度で蒸発する理由</h4>
+            <p>25 ℃ の蒸発熱は 44.0 kJ/mol。1 分子が液体から離れるには、平均でこれだけのエネルギーが要る。
+            室温の熱エネルギー RT = 2.48 kJ/mol の約 18 倍に当たる。</p>
+            <div class="eq">exp(−<span class="fr"><span>ΔH</span><span>RT</span></span>) = exp(−17.7) ≈ 2×10<sup>−8</sup></div>
+            <p>この割合は小さいが 0 ではない。分子は 1 ps ほどの間隔で衝突を繰り返すため、表面のどこかで必要なエネルギーを得る分子が絶えず現れる。
+            温度が上がるとこの割合が急に増え、蒸発が速くなる。</p>
+            <h4>空気の衝突の役割</h4>
+            <ul>
+              <li><b>蒸発の直接の原因ではない</b>：飛び出すエネルギーの大半は、まわりの水の分子から受け取る。本モデルで、蒸発の直前（約 2 ps）に空気が当たっていたのは 16〜19 %。空気のない真空中の方が、水は速く蒸発する。</li>
+              <li><b>熱を運ぶ</b>：蒸発すると、エネルギーの大きい分子が抜けて水が冷える。冷えた水に空気の分子が当たると、平均として空気から水へエネルギーが移る。
+              水と空気が同じ温度なら、与える量と奪う量は平均で等しい。</li>
+              <li><b>行く手をふさぐ</b>：飛び出した水の分子は空気の分子に当たって向きを変え、一部は水面へ戻る。</li>
+              <li><b>風</b>：水面近くの水蒸気を運び去り、戻る分子を減らす。風があると早く乾くのはこのため。</li>
+            </ul>
+            <h4>蒸発の速さの上限</h4>
+            <p>水面から飛び出す分子の数は、飽和した水蒸気から水面へ飛び込む数と等しい（ヘルツ・クヌーセンの式）。</p>
+            <div class="eq">J = <span class="fr"><span>P<sub>飽和</sub></span><span>√(2πm${kT})</span></span> = 1.1×10<sup>26</sup> 個/(m<sup>2</sup>·s)（25 ℃、3.17 kPa）</div>
+            <p>この箱の水面（4 nm 角）では約 550 ps に 1 個。飛び込んだ分子がすべて水にとどまるとした値。
+            実際の静かな空気中では、大部分が水面に戻るため、減り方は 1 日に数 mm 程度にとどまる。</p>
+            <h4>気化熱</h4>
+            <p>25 ℃ の水 1 g の蒸発に 2440 J が要る。水 1 g が 1 ℃ 下がるときに出す熱 4.2 J の約 580 倍で、汗が体を冷やすのはこのため。
+            本モデルの水は厚さ約 1 nm と薄く、床からすぐに熱が入るため、平均の温度は設定とほとんど変わらない（25 ℃ の設定で 21〜25 ℃）。</p>
+            <h4>ふたと飽和</h4>
+            <p>ふたをすると空気中の水の分子が増え、水面へ戻る数も増える。飛び出す数と戻る数が等しくなると、見かけ上は蒸発が止まる（飽和、湿度 100 %）。
+            分子の出入りは続いている（動的平衡）。</p>
+            <h4>モデルの条件</h4>
+            <ul>
+              <li>水 432 分子、窒素 23・酸素 7 分子。容器は 4 nm 角、高さ 8 nm。</li>
+              <li>空気の密度は 1 気圧の約 11 倍。1 気圧では、この箱に空気の分子は 3 個ほどしか入らない。</li>
+              <li>水の引力は ε/k<sub>B</sub> = 480 K（他のモードは 600 K）。蒸発の頻度は 25 ℃ で 1 ps に 0.6〜0.8 回となり、実際の数百倍。</li>
+              <li>熱は、床に触れた水と、上端から戻る空気だけから入る。それ以外の分子の温度は調整していない。</li>
+              <li>空気の分子の力は、2 原子をまとめて 1 個の球とみなして計算する。</li>
+              <li>ふたなしでは、上端に達した水の分子を風で運ばれたとみなして取り除く。</li>
+            </ul>
+            ${live('evap')}`,
           boil: `
             <h4>温度が変わらない理由</h4>
             <p>蒸発熱は 2257 J/g（40.7 kJ/mol）で、融解熱の約 6.8 倍。残っていた水素結合をほぼすべて切るため、融解より多くの熱が要る。
@@ -1289,6 +1400,20 @@
             ぬれた ものが 100 ℃に ならなくても かわくのは、このためです。</p>
             <h4>やってみよう</h4>
             <p>色の ついた つぶを 1つ えらんで、どこへ 動くか 目で 追いかけよう。</p>`,
+          evap: `
+            <p>水は 100 ℃に ならなくても、少しずつ 空気の 中へ 出ていきます。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>です。</p>
+            <h4>どの つぶが 飛び出すの？</h4>
+            <p>水の つぶは、いつも おしくらまんじゅうを して います。たまたま <b>強く おされた 水面の つぶ</b>が、なかまの 引っぱる力を ふり切って 飛び出します。</p>
+            <h4>空気の つぶは 何を しているの？</h4>
+            <ul>
+              <li>水に ぶつかって、<b>熱を わたす</b>。</li>
+              <li>飛び出した 水の つぶを <b>はね返す</b>。</li>
+            </ul>
+            <p>じつは、空気が なくても 水は 蒸発します。空気の じゃまが ないので、もっと 早く かわきます。</p>
+            <h4>どうして すずしく なるの？</h4>
+            <p>いきおいの ある つぶが 出ていくと、のこった 水は 温度が 下がります。あせを かくと すずしいのは、このためです。</p>
+            <h4>やってみよう</h4>
+            <p>温度を 上げたり、ふたを したり して、水の へり方を くらべて みよう。</p>`,
           boil: `
             <p>100 ℃に なると、水の 中からも 水蒸気の あわが 出てきます。これが ふっとうです。
             <b>全部 水蒸気に なるまで、温度は 100 ℃の まま</b>です。</p>
@@ -1331,6 +1456,7 @@
         ['ice', '氷 Ih の構造と熱振動', '氷の つぶの ならび方'],
         ['melt', '融解と凝固', '氷が とける とき'],
         ['water', '液体の水：分子間力と拡散', '水の つぶの 動き'],
+        ['evap', '常温での蒸発と空気の役割', '空気と 蒸発'],
         ['boil', '沸騰と凝縮', 'ふっとうする とき'],
         ['vapor', '水蒸気：圧力と速さの分布', '水蒸気の つぶ'],
         ['heat', '加熱曲線・潜熱・比熱', '熱と 温度の グラフ'],
@@ -2088,6 +2214,247 @@
         }
       }
 
+      // ================= water evaporating into air =================
+      // The first N_FILM molecules are water, the rest air. Nothing decides which molecule evaporates: it follows
+      // from the forces. Heat enters only through the floor and through air molecules that come down from the top.
+      const N_FILM = 432;
+      const N_AIR = 30; // 23 N2 + 7 O2
+      const EVAP_W = 40; // Å, width and depth of the container
+      const EVAP_H = 80; // Å, height
+      const EVAP_EPS = 480 * KB; // weaker than EPS so that evaporation is frequent enough to watch
+      const EVAP_START_C = 25;
+      const AIR = [
+        { count: 23, mass: 28.014, inertia: 8.4, half: 0.5488, radius: 1.55, color: 0x2050d8 },
+        { count: 7, mass: 31.998, inertia: 11.7, half: 0.6037, radius: 1.52, color: 0xd42020 },
+      ];
+      const SIGMA_AIR = 3.6;
+      const SIGMA_MIX = (SIGMA + SIGMA_AIR) / 2;
+      const EPS_AIR = 95 * KB;
+      const EPS_MIX = 120 * KB;
+      const TOUCH = 1.15 * SIGMA_MIX; // Å, an air molecule this close to a water molecule is colliding with it
+
+      class EvapSim extends Sim {
+        constructor() {
+          super({ kind: 'evap', n: N_FILM + N_AIR, box: EVAP_W, T: C0 + EVAP_START_C });
+        }
+
+        reset() {
+          const { n } = this;
+          this.mass = new Float64Array(n).fill(MASS);
+          this.inertia = new Float64Array(n).fill(1.2);
+          let k = N_FILM;
+          for (const { count, mass, inertia } of AIR)
+            for (let c = 0; c < count; c++, k++) {
+              this.mass[k] = mass;
+              this.inertia[k] = inertia;
+            }
+          this.spin = new Float64Array(3 * n).map(gaussian); // angular velocity in units of its thermal value
+          this.time = 0;
+          this.vapor = new Uint8Array(N_FILM); // 1 = away from the liquid
+          this.gone = new Uint8Array(N_FILM); // 1 = left through the open top
+          this.alone = new Float64Array(N_FILM); // ps without a water neighbour
+          this.hitAt = new Float64Array(N_FILM).fill(-Infinity); // time of the last collision with air
+          this.touching = new Uint8Array(N_AIR);
+          this.hits = 0;
+          this.evaporated = 0;
+          this.returned = 0;
+          this.evaporatedAfterHit = 0;
+          const per = 12;
+          const gap = (EVAP_W - 5) / (per - 1);
+          for (let i = 0; i < n; i++) {
+            this.quat[i].copy(randomQuaternion());
+            const spot =
+              i < N_FILM
+                ? [2.5 + (i % per) * gap, 2.4 + Math.floor(i / (per * per)) * 3.1, 2.5 + (Math.floor(i / per) % per) * gap]
+                : [4 + 8 * ((i - N_FILM) % 5), 22 + 9 * Math.floor((i - N_FILM) / 5), 4 + 32 * Math.random()];
+            this.pos.set(spot, 3 * i);
+            this.thermalVelocity(i);
+          }
+          this.nPairs = -1;
+          this.computeForces();
+          this.settling = true; // let the film relax before anything is counted
+          for (let s = 0; s < 40; s++) this.advance(0.1);
+          this.settling = false;
+          this.time = 0;
+        }
+
+        thermalVelocity(i) {
+          const s = Math.sqrt((KB * this.T) / this.mass[i]);
+          for (let d = 0; d < 3; d++) this.vel[3 * i + d] = gaussian() * s;
+        }
+
+        computeForces() {
+          const { n, pos, frc } = this;
+          frc.fill(0);
+          if (this.listStale()) this.buildList();
+          for (let k = 0; k < this.nPairs; k++) {
+            const a = this.pairI[k];
+            const b = this.pairJ[k];
+            const airs = (a >= N_FILM) + (b >= N_FILM);
+            const s = airs === 0 ? SIGMA : airs === 1 ? SIGMA_MIX : SIGMA_AIR;
+            const eps = airs === 0 ? EVAP_EPS : airs === 1 ? EPS_MIX : EPS_AIR;
+            const i = 3 * a;
+            const j = 3 * b;
+            const dx = pos[i] - pos[j];
+            const dy = pos[i + 1] - pos[j + 1];
+            const dz = pos[i + 2] - pos[j + 2];
+            let r2 = dx * dx + dy * dy + dz * dz;
+            if (r2 > RC2) continue;
+            r2 = Math.max(r2, 0.6 * s * s);
+            const inv2 = (s * s) / r2;
+            const inv6 = inv2 * inv2 * inv2;
+            const fr = (24 * eps * inv6 * (2 * inv6 - 1)) / r2;
+            frc[i] += fr * dx;
+            frc[i + 1] += fr * dy;
+            frc[i + 2] += fr * dz;
+            frc[j] -= fr * dx;
+            frc[j + 1] -= fr * dy;
+            frc[j + 2] -= fr * dz;
+          }
+          // wetted container, for water only
+          for (let i = 0; i < N_FILM; i++) {
+            if (this.gone[i]) continue;
+            const a = 3 * i;
+            if (pos[a + 1] < WALL_REACH) frc[a + 1] += wallForce(3 * EVAP_EPS, pos[a + 1]);
+            for (const c of [a, a + 2]) {
+              if (pos[c] < WALL_REACH) frc[c] += wallForce(EVAP_EPS, pos[c]);
+              if (EVAP_W - pos[c] < WALL_REACH) frc[c] -= wallForce(EVAP_EPS, EVAP_W - pos[c]);
+            }
+          }
+        }
+
+        walls(i) {
+          const { pos, vel } = this;
+          for (let d = 0; d < 3; d++) {
+            const a = 3 * i + d;
+            const hi = (d === 1 ? EVAP_H : EVAP_W) - WALL_R;
+            if (pos[a] >= WALL_R && pos[a] <= hi) continue;
+            const top = d === 1 && pos[a] > hi;
+            if (top && i < N_FILM && !this.lid && !this.settling) {
+              this.leave(i);
+              return;
+            }
+            vel[a] = pos[a] < WALL_R ? Math.abs(vel[a]) : -Math.abs(vel[a]);
+            pos[a] = Math.min(hi, Math.max(WALL_R, pos[a]));
+            for (let e = 0; e < 3; e++) this.spin[3 * i + e] = gaussian();
+            if (!top) continue;
+            // the top stands for the surroundings: what comes back has the set temperature
+            this.thermalVelocity(i);
+            vel[a] = -Math.sqrt((-2 * Math.log(1 - Math.random()) * KB * this.T) / this.mass[i]);
+          }
+        }
+
+        // carried off by the surrounding air: parked far away, out of reach of every other molecule
+        leave(i) {
+          this.gone[i] = 1;
+          this.pos.set([0, 1e5 + 100 * i, 0], 3 * i);
+          this.vel.set([0, 0, 0], 3 * i);
+        }
+
+        step(dt) {
+          const { n, pos, vel, frc, mass } = this;
+          const kick = () => {
+            for (let i = 0; i < n; i++) {
+              const h = (0.5 * dt) / mass[i];
+              for (let a = 3 * i; a < 3 * i + 3; a++) vel[a] += h * frc[a];
+            }
+          };
+          kick();
+          for (let a = 0; a < 3 * n; a++) pos[a] += vel[a] * dt;
+          for (let i = 0; i < n; i++) if (i >= N_FILM || !this.gone[i]) this.walls(i);
+          this.computeForces();
+          kick();
+        }
+
+        // only the water touching the floor is in contact with a heat bath
+        thermostat(span) {
+          const c1 = Math.exp(-(this.settling ? 5 : 1) * span);
+          const c2 = Math.sqrt(((1 - c1 * c1) * KB * this.T) / MASS);
+          for (let i = 0; i < N_FILM; i++) {
+            if (this.gone[i] || (!this.settling && this.pos[3 * i + 1] > 4)) continue;
+            for (let a = 3 * i; a < 3 * i + 3; a++) this.vel[a] = c1 * this.vel[a] + c2 * gaussian();
+          }
+        }
+
+        rotate(span) {
+          const { quat, spin, inertia } = this;
+          const s = Math.sqrt(2 * 0.1 * span);
+          for (let i = 0; i < this.n; i++) {
+            if (i < N_FILM && !this.vapor[i]) {
+              rotateBy(quat[i], gaussian() * s, gaussian() * s, gaussian() * s);
+              continue;
+            }
+            const w = Math.sqrt((KB * this.T) / inertia[i]) * span;
+            rotateBy(quat[i], spin[3 * i] * w, spin[3 * i + 1] * w, spin[3 * i + 2] * w);
+          }
+        }
+
+        advance(span) {
+          super.advance(span);
+          this.time += span;
+          if (!this.settling) this.observe(span);
+        }
+
+        // book-keeping only: which molecules collided, evaporated or returned
+        observe(span) {
+          const { pos, vapor, gone, alone, touching, hitAt, time } = this;
+          const near = new Uint8Array(N_FILM);
+          const touched = new Uint8Array(N_AIR);
+          for (let k = 0; k < this.nPairs; k++) {
+            const a = Math.min(this.pairI[k], this.pairJ[k]);
+            const b = Math.max(this.pairI[k], this.pairJ[k]);
+            if (a >= N_FILM) continue;
+            const r = Math.hypot(pos[3 * a] - pos[3 * b], pos[3 * a + 1] - pos[3 * b + 1], pos[3 * a + 2] - pos[3 * b + 2]);
+            if (b < N_FILM) {
+              if (r < 1.6 * SIGMA) {
+                near[a]++;
+                near[b]++;
+              }
+            } else if (r < TOUCH) {
+              touched[b - N_FILM] = 1;
+              hitAt[a] = time;
+            }
+          }
+          for (let k = 0; k < N_AIR; k++) {
+            if (touched[k] && !touching[k]) this.hits++;
+            touching[k] = touched[k];
+          }
+          for (let i = 0; i < N_FILM; i++) {
+            if (gone[i]) continue;
+            alone[i] = near[i] === 0 && pos[3 * i + 1] > 5 ? alone[i] + span : 0;
+            if (!vapor[i] && alone[i] > 0.5) {
+              vapor[i] = 1;
+              this.evaporated++;
+              if (hitAt[i] > time - 2) this.evaporatedAfterHit++;
+            } else if (vapor[i] && near[i] >= 3) {
+              vapor[i] = 0;
+              this.returned++;
+            }
+          }
+        }
+
+        counts() {
+          let out = 0;
+          let air = 0;
+          for (let i = 0; i < N_FILM; i++) {
+            out += this.gone[i];
+            if (this.vapor[i] && !this.gone[i]) air++;
+          }
+          return { liquid: N_FILM - out - air, air, out };
+        }
+
+        waterTemperature() {
+          let sum = 0;
+          let c = 0;
+          for (let i = 0; i < N_FILM; i++) {
+            if (this.vapor[i] || this.gone[i]) continue;
+            sum += this.vel[3 * i] ** 2 + this.vel[3 * i + 1] ** 2 + this.vel[3 * i + 2] ** 2;
+            c++;
+          }
+          return c ? (MASS * sum) / (3 * c * KB) : NaN;
+        }
+      }
+
       // ================= rendering =================
       const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
       const matO = new THREE.MeshStandardMaterial({ color: 0xd42020, roughness: 0.35 });
@@ -2214,15 +2581,40 @@
         [H_MAX, 0x33191f],
       ].map(([h, c]) => [h, new THREE.Color(c)]);
 
-      function makeStage(sim) {
-        const distTo = (i, p) => Math.hypot(...p.map((x, d) => x - sim.pos[3 * i + d]));
-        const marked = MARKED.map(({ near, color }) => ({ i: sim.pick(() => true, (i) => distTo(i, near)), color }));
-        const canvas = document.querySelector('#stage canvas');
+      // canvas, lights, camera and mouse control shared by the large views
+      function makeScene(canvas) {
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color();
+        scene.background = new THREE.Color(0x0a2b42);
         addLights(scene);
+        const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        return {
+          renderer,
+          scene,
+          camera,
+          controls,
+          resize() {
+            const { clientWidth: w, clientHeight: h } = canvas;
+            if (!w) return;
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+          },
+          // width on screen of 1 nm at the centre of the view
+          pxPerNm() {
+            const dist = camera.position.distanceTo(controls.target);
+            return (canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist)) * 10 * SCENE;
+          },
+        };
+      }
+
+      function makeStage(sim) {
+        const distTo = (i, p) => Math.hypot(...p.map((x, d) => x - sim.pos[3 * i + d]));
+        const marked = MARKED.map(({ near, color }) => ({ i: sim.pick(() => true, (i) => distTo(i, near)), color }));
+        const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#stage canvas'));
 
         const unitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
         const box = new THREE.LineSegments(unitEdges, new THREE.LineBasicMaterial({ color: 0xd8ecff }));
@@ -2295,9 +2687,6 @@
           trail.visible = on;
         }
 
-        const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
-        const controls = new OrbitControls(camera, canvas);
-        controls.enableDamping = true;
         let seen = small; // box edge the camera is framed for; lags a little behind the real one
         function resetCamera() {
           seen = sim.edge * SCENE;
@@ -2335,13 +2724,6 @@
           trail.instanceMatrix.needsUpdate = true;
         }
 
-        function resize() {
-          const { clientWidth: w, clientHeight: h } = canvas;
-          if (!w) return;
-          renderer.setSize(w, h, false);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-        }
         setMarks(true);
 
         return {
@@ -2370,10 +2752,114 @@
             controls.update();
             renderer.render(scene, camera);
           },
-          // width on screen of 1 nm at the centre of the view
-          pxPerNm() {
-            const dist = camera.position.distanceTo(controls.target);
-            return (canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist)) * 10 * SCENE;
+          pxPerNm,
+        };
+      }
+
+      const FLASH = new THREE.Color(0xffd34d);
+      const VAPOR = new THREE.Color(0x4fc3ff);
+      const FLASH_PS = 0.6; // fading time of the glow after a collision with air
+      const DOTS = 900; // trail of the evaporated molecules
+      const DOT_LIFE = 4; // ps
+
+      function makeEvapStage(sim) {
+        const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#evapStage canvas'));
+        const [w, h] = [EVAP_W * SCENE, EVAP_H * SCENE];
+        const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, w)), new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+        box.position.set(w / 2, h / 2, w / 2);
+        const lid = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 1.04, 0.012, w * 1.04),
+          new THREE.MeshStandardMaterial({ color: 0x9fc4e8, roughness: 0.3, transparent: true, opacity: 0.5, depthWrite: false })
+        );
+        lid.position.set(w / 2, h + 0.006, w / 2);
+        scene.add(box, lid);
+
+        const water = makeMolecules(
+          scene,
+          { n: N_FILM, pos: sim.pos, quat: sim.quat },
+          new THREE.MeshStandardMaterial({ roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ roughness: 0.45 })
+        );
+        const air = new THREE.InstancedMesh(sphereGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), 2 * N_AIR);
+        const kinds = AIR.flatMap((kind) => Array(kind.count).fill(kind));
+        kinds.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
+        const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: VAPOR }), DOTS);
+        air.frustumCulled = trail.frustumCulled = false;
+        scene.add(air, trail);
+
+        let dots = []; // { p, born }, oldest first
+        let sinceDot = 0;
+        const m4 = new THREE.Matrix4();
+        const v = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        const cO = new THREE.Color();
+        const cH = new THREE.Color();
+
+        function updateTrail(span) {
+          sinceDot += span;
+          if (sinceDot >= 0.25) {
+            sinceDot = 0;
+            for (let i = 0; i < N_FILM; i++)
+              if (sim.vapor[i] && !sim.gone[i]) dots.push({ p: [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE), born: sim.time });
+          }
+          dots = dots.filter((d) => sim.time - d.born < DOT_LIFE).slice(-DOTS);
+          dots.forEach(({ p, born }, k) => {
+            const r = 0.0028 * (1 - (sim.time - born) / DOT_LIFE);
+            trail.setMatrixAt(k, m4.makeScale(r, r, r).setPosition(...p));
+          });
+          trail.count = dots.length;
+          trail.instanceMatrix.needsUpdate = true;
+        }
+
+        function updateColors() {
+          for (let i = 0; i < N_FILM; i++) {
+            const glow = Math.exp(-(sim.time - sim.hitAt[i]) / FLASH_PS);
+            cO.set(0xd42020);
+            cH.set(0xf4f4f4);
+            if (sim.vapor[i]) cO.copy(VAPOR);
+            cO.lerp(FLASH, glow);
+            cH.lerp(FLASH, glow * 0.7);
+            water.meshO.setColorAt(i, cO);
+            water.meshH.setColorAt(2 * i, cH);
+            water.meshH.setColorAt(2 * i + 1, cH);
+          }
+          water.meshO.instanceColor.needsUpdate = water.meshH.instanceColor.needsUpdate = true;
+        }
+
+        function updateAir(atomScale) {
+          kinds.forEach(({ half, radius }, k) => {
+            const i = N_FILM + k;
+            size.setScalar(radius * SCENE * atomScale);
+            for (const e of [0, 1]) {
+              v.set(e ? half : -half, 0, 0).applyQuaternion(sim.quat[i]);
+              v.set(v.x + sim.pos[3 * i], v.y + sim.pos[3 * i + 1], v.z + sim.pos[3 * i + 2]).multiplyScalar(SCENE);
+              air.setMatrixAt(2 * k + e, m4.compose(v, sim.quat[i], size));
+            }
+          });
+          air.instanceMatrix.needsUpdate = true;
+        }
+
+        return {
+          resize,
+          pxPerNm,
+          restart() {
+            dots = [];
+            controls.target.set(w / 2, h * 0.46, w / 2);
+            camera.position
+              .set(0.62, 0.3, 0.78)
+              .normalize()
+              .multiplyScalar((h * 2.15) / Math.min(1, camera.aspect * 1.25))
+              .add(controls.target);
+            controls.update();
+          },
+          render(atomScale, span) {
+            lid.visible = sim.lid;
+            water.update(atomScale);
+            updateColors();
+            updateAir(atomScale);
+            updateTrail(span);
+            controls.update();
+            renderer.render(scene, camera);
           },
         };
       }
@@ -2390,7 +2876,8 @@
       ];
       const phaseSim = new PhaseSim();
       const stage = makeStage(phaseSim);
-      const resizeAll = () => [...views, stage].forEach((v) => v.resize());
+      let evap = null; // { sim, stage, history }, created when its view is first opened
+      const resizeAll = () => [...views, stage, ...(evap ? [evap.stage] : [])].forEach((v) => v.resize());
       addEventListener('resize', resizeAll);
 
       // ================= UI =================
@@ -2416,8 +2903,10 @@
         scaleBar: document.getElementById('scaleBar'),
         morphText: document.getElementById('morphText'),
       };
-      let view = new URLSearchParams(location.search).get('view') === 'morph' ? 'morph' : 'compare';
-      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value) }; // each view keeps its own speed
+      const SECTIONS = { compare: document.querySelector('main'), morph: document.getElementById('morph'), evap: document.getElementById('evap') };
+      const urlView = new URLSearchParams(location.search).get('view');
+      let view = Object.hasOwn(SECTIONS, urlView ?? '') ? urlView : 'compare';
+      const speedIndex = { compare: Number(ui.speed.value), morph: Number(ui.speed.value), evap: Number(ui.speed.value) }; // each view keeps its own speed
       let psPerSecond;
       let paused = false;
       let iceTop = false;
@@ -2426,7 +2915,7 @@
         ui.speedVal.textContent = tx().speedVal(psPerSecond);
         ui.pause.textContent = tx().pause(paused);
         ui.iceView.textContent = tx().iceView(iceTop);
-        ui.lead.innerHTML = view === 'morph' ? tx().morphLead : tx().lead;
+        ui.lead.innerHTML = tx()[{ compare: 'lead', morph: 'morphLead', evap: 'evapLead' }[view]];
         ui.targetVal.textContent = formatC(phaseSim.targetC);
       }
 
@@ -2471,10 +2960,53 @@
         show(ui.box, tx().boxInfo(edge / 10, edge / BOX_CONDENSED));
         show(ui.morphText, tx().phaseText[state.phase]);
         ui.track.style.setProperty('--f', (state.tC + 100) / 300);
-        const px = stage.pxPerNm();
+        showScale(stage.pxPerNm(), ui.scaleText, ui.scaleBar);
+      }
+      function showScale(px, text, bar) {
         const nm = [10, 5, 2, 1, 0.5].find((l) => l * px <= 130) ?? 0.2;
-        show(ui.scaleText, tx().scaleLbl(nm));
-        ui.scaleBar.style.width = `${nm * px}px`;
+        show(text, tx().scaleLbl(nm));
+        bar.style.width = `${nm * px}px`;
+      }
+
+      const eui = Object.fromEntries(
+        ['evapTemp', 'evapPhase', 'evapCurve', 'evapCount', 'evapScaleText', 'evapScaleBar', 'evapTarget', 'evapTargetVal', 'lid'].map((id) => [id, document.getElementById(id)])
+      );
+      function openEvap() {
+        const sim = new EvapSim();
+        evap = { sim, stage: makeEvapStage(sim), history: [] };
+        evap.stage.resize();
+        evap.stage.restart();
+      }
+      function applyEvapControls() {
+        evap.sim.T = C0 + Number(eui.evapTarget.value);
+        evap.sim.lid = eui.lid.checked;
+      }
+      eui.evapTarget.value = EVAP_START_C;
+      eui.evapTarget.addEventListener('input', applyEvapControls);
+      eui.lid.addEventListener('change', applyEvapControls);
+      function refreshEvapHud() {
+        const { sim, history } = evap;
+        const c = sim.counts();
+        const setting = formatC(Number(eui.evapTarget.value));
+        show(eui.evapTemp, setting);
+        show(eui.evapTargetVal, setting);
+        show(eui.evapPhase, tx().evapPhase(sim.lid, c.liquid));
+        show(eui.evapCount, tx().evapCount(c, sim));
+        if (!history.length || sim.time - history.at(-1)[0] >= 1) {
+          history.push([sim.time, c.liquid]);
+          if (history.length > 400) evap.history = history.filter((_, k) => k % 2 === 0);
+        }
+        const end = Math.max(60, sim.time);
+        const line = history.map(([t, n]) => `${((190 * t) / end).toFixed(1)},${(66 - (50 * n) / N_FILM).toFixed(1)}`).join(' ');
+        show(
+          eui.evapCurve,
+          `<svg viewBox="0 0 190 78" aria-hidden="true">
+            <path d="M0 14V66H190" fill="none" stroke="#fff6" />
+            <polyline points="${line}" fill="none" stroke="#ffd34d" stroke-width="2" />
+            <text x="0" y="9">${tx().evapCurve}</text>
+            <text x="190" y="77" text-anchor="end">${Math.round(sim.time)} ps</text></svg>`
+        );
+        showScale(evap.stage.pxPerNm(), eui.evapScaleText, eui.evapScaleBar);
       }
       function setTarget(tC) {
         phaseSim.targetC = tC;
@@ -2487,8 +3019,11 @@
 
       function setView(next) {
         view = next;
-        document.querySelector('main').hidden = view !== 'compare';
-        document.getElementById('morph').hidden = view !== 'morph';
+        for (const [key, el] of Object.entries(SECTIONS)) el.hidden = key !== view;
+        if (view === 'evap' && !evap) {
+          openEvap();
+          applyEvapControls();
+        }
         document.getElementById('markCtl').hidden = view !== 'morph';
         for (const b of document.querySelectorAll('#viewMode button')) b.classList.toggle('active', b.dataset.view === view);
         ui.speed.value = speedIndex[view];
@@ -2531,6 +3066,11 @@
       ui.pause.addEventListener('click', togglePause);
       ui.reset.addEventListener('click', () => {
         if (view === 'compare') return Object.values(sims).forEach((s) => s.reset());
+        if (view === 'evap') {
+          evap.sim.reset();
+          evap.history = [];
+          return evap.stage.restart();
+        }
         phaseSim.reset();
         setTarget(START_C);
         stage.restart();
@@ -2596,6 +3136,20 @@
             ['4.2 Å 以内にある隣の分子（平均）', `${fmt(near / wet.length, 1)} 個`],
             instantT(sim),
           ]) + '<p class="cap">表面や壁ぎわの分子は隣が少ないため、平均は 12 より小さい。</p>';
+        },
+        evap() {
+          if (!evap) return `<p>「${tx().viewEvap}」のモードを開くと、ここに数値を表示。</p>`;
+          const { sim } = evap;
+          const c = sim.counts();
+          return liveTable([
+            ['水に残る・空気中・外へ出た', `${c.liquid}・${c.air}・${c.out}`],
+            ['空気と容器の温度（設定）', `${fmt(sim.T - C0)} ℃`],
+            ['水の瞬時の温度（運動エネルギーから計算）', c.liquid ? `${fmt(sim.waterTemperature() - C0)} ℃` : '—'],
+            ['経過時間', `${fmt(sim.time)} ps`],
+            ['蒸発した回数・水に戻った回数', `${sim.evaporated}・${sim.returned}`],
+            ['空気の分子が水に当たった回数', `${sim.hits}`],
+            ['蒸発の直前（約 2 ps）に空気が当たっていた割合', sim.evaporated ? `${fmt((100 * sim.evaporatedAfterHit) / sim.evaporated)} %` : '—'],
+          ]) + '<p class="cap">割合が小さいほど、水の分子どうしの衝突で飛び出したものが多い。</p>';
         },
         vapor() {
           const sim = view === 'morph' ? phaseSim : sims.vapor;
@@ -2673,6 +3227,12 @@
           refreshHud();
           return;
         }
+        if (view === 'evap') {
+          if (span > 0) evap.sim.advance(span);
+          evap.stage.render(atomScale, span);
+          refreshEvapHud();
+          return;
+        }
         if (span > 0) for (const s of Object.values(sims)) s.advance(span);
         for (const v of views) {
           v.update(atomScale);
@@ -2685,6 +3245,7 @@
       window.__sims = sims;
       window.__Sim = Sim;
       window.__phaseSim = phaseSim;
+      window.__evap = () => evap;
     </script>
   </body>
 </html>
