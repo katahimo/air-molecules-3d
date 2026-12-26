@@ -2537,14 +2537,25 @@
           this.failed = false; // the last nucleus disappeared
           this.peak = null; // temperature before freezing set in
           this.time = 0;
-          // melt the crystal: an equilibrated liquid is the starting point
+          // an equilibrated liquid is the starting point
           this.siteOf.fill(-1);
           this.holder = [];
           this.free.fill(1);
+          this.evolve(0);
+          if (this.liquid) {
+            this.pos.set(this.liquid.pos);
+            this.vel.set(this.liquid.vel);
+            this.quat.forEach((q, i) => q.copy(this.liquid.quat[i]));
+            this.nPairs = -1;
+            this.computeForces();
+            return;
+          }
+          // melting the crystal takes about half a second of computing: do it once and keep the result
           this.melting = true;
           for (let k = 0; k < 150; k++) this.advance(0.1);
           this.melting = false;
           this.time = 0;
+          this.liquid = { pos: this.pos.slice(), vel: this.vel.slice(), quat: this.quat.map((q) => q.clone()) };
         }
 
         nucleate(kind) {
