@@ -830,6 +830,7 @@
             '凍ると融解熱が出て、温度が 0 ℃ まで上がる。その後は、まわりへ熱が逃げた分だけゆっくり凍る。−40 ℃ 付近では、きっかけがなくても凍る。',
           ]),
           coolNote:
+            '温度を変えると、5 ℃ の水から自動でやり直す。' +
             '温度・氷の割合・核の成否は、実際の水の値を使った理論式で計算し、凍る場所と順番はその結果に合わせて決めている（分子の力だけから結晶ができる計算ではない）。' +
             '核の大きさは理論上の値で、画面では 10〜24 分子で表す。「氷のかけらを入れる」でも分子は追加せず、もとからある水 24 分子を氷の核に変える。凍る速さは実際の数千倍。',
           evapLead:
@@ -946,7 +947,7 @@
             'よく ひえて いるほど、小さい たねでも 大きく そだつ。',
             'こおる とき、水は 熱を 出す。だから 温度が 0 ℃まで 上がる！',
           ]),
-          coolNote: '「氷の かけらを 入れる」を おしても、つぶは ふえない。もとから ある 水の つぶの 一部を、氷の たねに かえている。どこから こおるかは、見やすいように 決めて ある。本物の 水は、もっと ゆっくり こおり、氷の たねは もっと たくさんの つぶで できている。',
+          coolNote: '温度を かえると、5 ℃の 水から やりなおす。「氷の かけらを 入れる」を おしても、つぶは ふえない。もとから ある 水の つぶの 一部を、氷の たねに かえている。どこから こおるかは、見やすいように 決めて ある。本物の 水は、もっと ゆっくり こおり、氷の たねは もっと たくさんの つぶで できている。',
           evapLead:
             'コップの 水や ぬれた ふくは、ふっとう しなくても かわきます。空気の つぶ（青＝<ruby>窒素<rt>ちっそ</rt></ruby>、赤 2つ＝酸素）が ぶつかる 水面で、何が おきて いるか 見てみよう。' +
             `この モデルの きまり${infoIcon('model')}`,
@@ -3460,12 +3461,19 @@
         cool.sim.bathC = Number(cui.coolTarget.value);
         for (const b of bathButtons) b.setAttribute('aria-pressed', b.dataset.bath === cui.coolTarget.value);
       }
+      // a new temperature starts a new experiment, so that no separate reset is needed
+      function restartCool() {
+        cool.sim.reset();
+        applyBath();
+        cool.history = [];
+      }
       cui.coolTarget.value = COOL_BATH_C;
       cui.coolTarget.addEventListener('input', applyBath);
+      cui.coolTarget.addEventListener('change', restartCool); // once the slider is released
       for (const b of bathButtons)
         b.addEventListener('click', () => {
           cui.coolTarget.value = b.dataset.bath;
-          applyBath();
+          restartCool();
         });
       for (const b of nucleusButtons) b.addEventListener('click', () => cool.sim.nucleate(b.dataset.nucleus));
       const COOL_WINDOW = 60; // ps shown in the temperature record
@@ -3560,9 +3568,7 @@
           return evap.stage.restart();
         }
         if (view === 'cool') {
-          cool.sim.reset();
-          applyBath();
-          cool.history = [];
+          restartCool();
           return cool.stage.restart();
         }
         phaseSim.reset();
