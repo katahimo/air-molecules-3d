@@ -454,19 +454,29 @@
         font-size: 20px;
         font-variant-numeric: tabular-nums;
       }
+      #target {
+        background-image: linear-gradient(90deg, #142a6b, #8fd0f5 57.8%, #37a6a0 57.9%, #f0b03c 78.8%, #ef7d34 78.9%, #cf2f2f);
+      }
       #coolTarget {
         background-image: linear-gradient(90deg, #2447a8, #8fd0f5 69.2%, #37a6a0 69.3%);
+      }
+      #motionRow {
+        justify-content: flex-start;
+        margin-top: 10px;
       }
       #presets,
       #baths,
       #airs,
+      #motions,
       #nuclei {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
       }
       #presets button,
       #baths button,
       #airs button,
+      #motions button,
       #nuclei button {
         font: inherit;
         font-size: 14px;
@@ -526,7 +536,8 @@
         margin-right: auto;
       }
       #baths button[aria-pressed='true'],
-      #airs button[aria-pressed='true'] {
+      #airs button[aria-pressed='true'],
+      #motions button[aria-pressed='true'] {
         background: #333;
         color: #fff;
       }
@@ -669,15 +680,19 @@
         <div class="heatRow">
           <label for="target"><span data-t="targetLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button> <output id="targetVal" for="target"></output></label>
           <div id="presets">
-            <button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
+            <button data-temp="-273.15" data-t="toZero"></button><button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
           </div>
         </div>
         <div id="track">
           <div id="nowMark" class="at" aria-hidden="true">▼</div>
-          <input id="target" class="tempSlider" type="range" min="-100" max="200" step="5" />
+          <input id="target" class="tempSlider" type="range" min="-275" max="200" step="5" />
           <div id="ticks">
-            <span class="at" style="--f: 0.3333" data-t="tickMelt"></span><span class="at" style="--f: 0.6667" data-t="tickBoil"></span>
+            <span class="at" data-tick="0" data-t="tickMelt"></span><span class="at" data-tick="100" data-t="tickBoil"></span>
           </div>
+        </div>
+        <div id="motionRow" class="heatRow">
+          <span><span data-t="motionLbl"></span><button type="button" class="info" data-info="zero" aria-label="解説"></button></span>
+          <div id="motions"><button data-quantum="1" data-t="quantumLbl"></button><button data-quantum="0" data-t="classicalLbl"></button></div>
         </div>
       </div>
       <ul id="morphText" class="stageText"></ul>
@@ -779,6 +794,21 @@
 
       const T_ICE = 263.15;
       const T_WATER = 298.15;
+      const ABS_ZERO_C = -273.15;
+      const HBAR = 6.35078; // amu·Å²/ps
+      const INERTIA = 1.2; // amu·Å², one value for all three axes
+      // a molecule of ice is a harmonic oscillator in position and in orientation
+      const ICE_RMS = 0.15; // Å per axis at T_ICE, classical
+      const ICE_SPRING = (KB * T_ICE) / ICE_RMS ** 2;
+      const ICE_OMEGA = Math.sqrt(ICE_SPRING / MASS); // rad/ps
+      const LIB_RMS = THREE.MathUtils.degToRad(10); // the same for the angle
+      const LIB_OMEGA = Math.sqrt((KB * T_ICE) / INERTIA) / LIB_RMS;
+      // Temperature at which a classical oscillator has the mean energy, and so the amplitude, of the quantum one at T:
+      // (ħω/2k) coth(ħω/2kT). At T = 0 the zero-point value ħω/2k is left.
+      function quantumT(T, omega) {
+        const zero = (HBAR * omega) / (2 * KB);
+        return zero / Math.tanh(zero / T);
+      }
       const T_VAPOR = 373.15;
       const BOX_CONDENSED = 25; // Å (25 cm in the scene)
       const BOX_VAPOR = 100; // Å (1 m in the scene)
@@ -866,6 +896,10 @@
             `計算方法${infoIcon('model')}`,
           markLbl: '3 分子に印をつけて追跡',
           targetLbl: '設定温度',
+          toZero: '絶対零度',
+          motionLbl: '氷の振動の計算',
+          quantumLbl: '量子力学（現実に近い）',
+          classicalLbl: '古典力学',
           toIce: '氷 −20 ℃',
           toWater: '水 25 ℃',
           toVapor: '水蒸気 120 ℃',
@@ -881,8 +915,11 @@
           curveX: '加えた熱 →',
           scaleLbl: (nm) => `${nm} nm`,
           boxInfo: (nm, k) => `箱の 1 辺 ${nm.toFixed(1)} nm（氷のときの ${k.toFixed(1)} 倍）<br />体積 ${Math.round(k ** 3).toLocaleString('ja-JP')} 倍・240 分子`,
+          iceMotionText: {
+            quantum: li(['分子は水素結合で六方晶の格子をつくり、格子点のまわりで振動する。', '量子力学では、絶対零度（−273.15 ℃）でも振動が残る（零点振動）。実際の氷に近いのはこちら。']),
+            classical: li(['分子は水素結合で六方晶の格子をつくり、格子点のまわりで振動する。', '古典力学では振幅 ∝ √T となり、絶対零度（−273.15 ℃）で完全に止まる。低温の実際の氷とは合わない。']),
+          },
           phaseText: {
-            ice: li(['分子は水素結合で六方晶の格子をつくり、格子点のまわりで振動する。', '温度を上げると振動の振幅が大きくなる（振幅 ∝ √T）。']),
             melt: li(['加えた熱は結晶をくずすことに使われ、とけ終わるまで温度は 0 ℃ のまま変わらない（融解熱 334 J/g）。', '表面から格子がくずれ、内側の結晶が最後まで残る。']),
             water: li(['分子は引き合ったまま、隣と入れ替わりながら拡散する。', '温度を上げると拡散が速くなる。']),
             boil: li(['加えた熱は分子どうしを引きはなすことに使われ、温度は 100 ℃ のまま変わらない（蒸発熱 2257 J/g、融解熱の約 7 倍）。', '気体になった分子がふたを押し上げ、体積が増える。分子の数は変わらない。破線の箱は氷・水のときの箱。', '冷やすと、壁や液面に触れた分子から水滴になって底にたまる。気体が減った分だけ、1 気圧で押されたふたが下がる。']),
@@ -983,6 +1020,10 @@
             `この モデルの きまり${infoIcon('model')}`,
           markLbl: '3この つぶに 色を つけて 追いかける',
           targetLbl: '目標の 温度',
+          toZero: 'いちばん つめたく',
+          motionLbl: '氷の ふるえ方',
+          quantumLbl: '本物に 近い（量子）',
+          classicalLbl: 'むかしの 考え方（古典）',
           toIce: '氷に する',
           toWater: '水に する',
           toVapor: '水蒸気に する',
@@ -998,8 +1039,11 @@
           curveX: 'くわえた 熱 →',
           scaleLbl: (nm) => `${nm * 10} cm`,
           boxInfo: (nm, k) => `箱の 1辺 ${nm < 10 ? `${Math.round(nm * 10)} cm` : `${(nm / 10).toFixed(1)} m`}（氷の ときの ${k.toFixed(1)}倍）<br />つぶの 数は ずっと 240こ`,
+          iceMotionText: {
+            quantum: li(['つぶが きちんと ならんで、その場で ぶるぶる ふるえている。', 'いちばん 低い 温度（−273.15 ℃）でも、ふるえは なくならない。本物の 氷は こちらに 近い。']),
+            classical: li(['つぶが きちんと ならんで、その場で ぶるぶる ふるえている。', 'むかしの 考え方では、いちばん 低い 温度（−273.15 ℃）で ぴたりと 止まる。本物の 氷とは ちがう。']),
+          },
           phaseText: {
-            ice: li(['つぶが きちんと ならんで、その場で ぶるぶる ふるえている。', '温度を 上げると、ふるえ方が 大きく なる。']),
             melt: li(['氷が とけて いる 間は、熱を くわえても 0 ℃の まま。熱は、ならんだ つぶを ばらす ために 使われる。', '外がわの つぶから じゅんに 動き出す。']),
             water: li(['つぶは くっついた まま、場所を 入れかえながら 動き回る。', '温度を 上げると、動きが 速く なる。']),
             boil: li(['ふっとうして いる 間は、熱を くわえても 100 ℃の まま。熱は、つぶどうしを 引きはなす ために 使われる。', '飛び出した つぶが ふたを おし上げて、かさが ふえる。つぶの 数は 同じ。点線の 箱は、氷の ときの 箱。', 'ひやすと、かべや 水面に ふれた つぶから 水に もどって、下に たまる。ふたは 空気に おされて 下がる。']),
@@ -1286,7 +1330,7 @@
               氷は実測の結晶構造に分子を置いて再現している。</li>
               <li>融点・沸点・潜熱は計算結果ではなく、実際の値を条件として与えている。</li>
               <li>「温度で変化させる」では、液体の分子に下向きの加速度を加えている。実際の重力はこの大きさでは無視できる。</li>
-              <li>分子内の振動と量子効果（H の零点振動など）は扱わない。</li>
+              <li>量子効果は、「温度で変化させる」の氷で「量子力学」を選んだときの揺れ幅だけに入れてある。水・水蒸気と分子内の振動では扱わない。</li>
             </ul>`,
           ice: `
             <h4>結晶構造</h4>
@@ -1304,10 +1348,59 @@
             <h4>熱振動</h4>
             <p>分子は格子点のまわりで振動する。ばねの力 F = −kx では、エネルギー等分配則から</p>
             <div class="eq">½k⟨x<sup>2</sup>⟩ = ½${kT}　→　√⟨x<sup>2</sup>⟩ = √(${kT}/k) ∝ √T</div>
-            <p>本モデルは −10 ℃ で 1 方向あたり 0.15 Å になる k を使う。モデルの実測値は −20 ℃ で 0.148 Å、−100 ℃ で 0.123 Å。</p>
+            <p>これは古典力学の式。低温では量子力学による零点振動が加わる（「絶対零度と零点振動」の項）。</p>
+            <p>本モデルは −10 ℃ で 1 方向あたり 0.15 Å になる k を使う。古典力学でのモデルの実測値は −20 ℃ で 0.148 Å、−100 ℃ で 0.123 Å。</p>
             <p>角振動数は √(k/m) = √(9720/18.0) ≈ 23 rad/ps、周期は約 0.27 ps（k = 9720 amu/ps<sup>2</sup>）。</p>
             <p>本モデルは各分子を独立に振動させる。実際の結晶では隣どうしが連動し、波（フォノン）として伝わる。</p>
             ${live('ice')}`,
+          zero: () => {
+            const amp = (T) => fmt(Math.sqrt((KB * T) / ICE_SPRING), 3);
+            const deg = (T) => fmt(10 * Math.sqrt(T / T_ICE), 1);
+            const row = (tC) => {
+              const T = C0 + tC;
+              return `<tr><td>${fmt(tC, tC === ABS_ZERO_C ? 2 : 0)} ℃</td><td>${amp(T)} Å</td><td>${amp(quantumT(T, ICE_OMEGA))} Å</td><td>${deg(T)}°</td><td>${deg(quantumT(T, LIB_OMEGA))}°</td></tr>`;
+            };
+            return `
+            <p>絶対零度（0 K = −273.15 ℃）は温度の下限。このとき分子の動きが止まるかどうかは、古典力学と量子力学で答えが違う。</p>
+            <ul>
+              <li><b>古典力学</b>：エネルギーを最低にすると、分子は格子点で完全に静止する。</li>
+              <li><b>量子力学</b>：エネルギーが最低の状態でも振動が残る（<b>零点振動</b>）。</li>
+            </ul>
+            <h4>現実に近いのは量子力学</h4>
+            <p>原子や分子のふるまいは量子力学に従うと考えられており、多くの実験がこれを支持している。
+            古典力学は、温度が十分に高いときによく合う近似。低温では次のように実験と合わなくなる。</p>
+            <ul>
+              <li>結晶の比熱：古典力学では温度によらず一定。実測は絶対零度に近づくと 0 に近づき、量子力学の計算と合う。</li>
+              <li>結晶中の原子の揺れ：X 線や中性子の回折で測ると、極低温でも 0 にならない。</li>
+              <li>ヘリウム：1 気圧では絶対零度近くまで冷やしても固体にならない。零点振動が大きく、弱い引力では結晶を保てないため。</li>
+            </ul>
+            <h4>止まらない理由</h4>
+            <div class="eq">Δx·Δp ≥ ħ/2</div>
+            <p>不確定性原理。位置のばらつき Δx と運動量のばらつき Δp は同時に 0 にならない。格子点で静止した分子は両方が 0 なので、存在できない。
+            ばねにつながれた分子（角振動数 ω）の最低エネルギーは、1 方向あたり</p>
+            <div class="eq">E<sub>0</sub> = ½ħω</div>
+            <p>温度 T での揺れ幅は</p>
+            <div class="eq">⟨x<sup>2</sup>⟩ = <span class="fr"><span>ħ</span><span>2mω</span></span> coth(<span class="fr"><span>ħω</span><span>2${kT}</span></span>)</div>
+            <p>高温では古典力学の ${kT}/k に近づき、絶対零度では ħ/(2mω) が残る。</p>
+            <h4>本モデルの揺れ幅（1 方向あたりの理論値）</h4>
+            <div class="tbl"><table>
+              <tr><th rowspan="2">温度</th><th colspan="2">位置</th><th colspan="2">向き</th></tr>
+              <tr><th>古典</th><th>量子</th><th>古典</th><th>量子</th></tr>
+              ${[-10, -100, -200, ABS_ZERO_C].map(row).join('')}
+            </table></div>
+            <p>向きの揺れは軽い H が動くため振動数が高く、零点振動の割合が大きい。冷やしてもほとんど小さくならない。</p>
+            <h4>モデルの限界</h4>
+            <ul>
+              <li>「量子力学」では、揺れ幅が上の式に合うように、古典力学の計算に加えるランダムな力を強めている。量子力学の方程式を直接解いてはいない。</li>
+              <li>絶対零度の分子は、実際には画面のように軌道を描いて動き回るのではない。位置が確率的に広がった、時間変化しない状態にある。画面の揺れはその広がりの大きさを表す。</li>
+              <li>零点振動のエネルギーは最低の状態のものなので、取り出して使えない。</li>
+              <li>ばねを 1 種類の振動数で表しているため、数値は実際の氷の目安。</li>
+            </ul>
+            <h4>絶対零度には到達できない</h4>
+            <p>有限回の操作で物質を絶対零度まで冷やすことはできない（熱力学第三法則）。限りなく近づけるだけ。スライダーの −273.15 ℃ は計算上の設定。</p>
+            <p>水や水蒸気も、ふつうに冷やせば途中で氷になる。絶対零度の近くで見えるのは氷の振動。</p>
+            ${live('ice')}`;
+          },
           melt: `
             <h4>温度が変わらない理由</h4>
             <p>加えた熱が運動エネルギーではなく、水素結合の網目をくずすための位置エネルギーに使われる。
@@ -1517,6 +1610,7 @@
             <div class="eq">⟨½mv<sup>2</sup>⟩ = (3/2)${kT}</div>
             <p>現在 ${fmt(phaseSim.T - 273.15)} ℃（${fmt(phaseSim.T)} K）で ${fmt(1.5 * 1.380649e-2 * phaseSim.T, 2)}×10<sup>-21</sup> J。
             0 ℃ の氷と 0 ℃ の水では平均の運動エネルギーが等しく、違うのは位置エネルギー。</p>
+            <p>この式は古典力学のもの。低温の氷では零点振動の分だけ運動エネルギーが大きく、絶対零度でも 0 にならない。</p>
             <h4>水 1 g に必要な熱（1 気圧）</h4>
             <div class="tbl"><table>
               <tr><th>変化</th><th>熱</th><th>割合</th></tr>
@@ -1596,6 +1690,19 @@
             ${FIG.ice}
             <h4>やってみよう</h4>
             <p>−100 ℃と 0 ℃で、ふるえ方を くらべて みよう。</p>`,
+          zero: `
+            <p>温度には、いちばん 低い ところが あります。<b>−273.15 ℃</b>で、<ruby>絶対零度<rt>ぜったいれいど</rt></ruby>と いいます。これより つめたい ものは ありません。</p>
+            <h4>つぶは 止まるの？</h4>
+            <p><b>むかしの 考え方（<ruby>古典力学<rt>こてんりきがく</rt></ruby>）</b>では、つぶは ぴたりと 止まります。</p>
+            <p><b>新しい 考え方（<ruby>量子力学<rt>りょうしりきがく</rt></ruby>）</b>では、つぶは 止まりません。小さな ふるえが のこります。これを <ruby>零点振動<rt>れいてんしんどう</rt></ruby>と いいます。</p>
+            <h4>本物に 近いのは どっち？</h4>
+            <p>本物に 近いのは <b>量子力学</b>だと 考えられています。とても つめたい ものを 調べた 実験の 結果と、よく 合うからです。</p>
+            <p>古典力学も まちがいばかりでは ありません。ボールの ような 大きな ものの 動きには、とても よく 合います。</p>
+            <h4>本物と ちがう ところ</h4>
+            <p>本物の つぶは、絶対零度では 画面の ように 動き回っている わけでは ありません。「どこに いるか」が ぼんやり 広がっています。画面の ふるえは、その 広がりの 大きさを 表しています。</p>
+            <p>本当に 絶対零度まで ひやす ことは、だれにも できません。近づく ことだけが できます。</p>
+            <h4>やってみよう</h4>
+            <p>「いちばん つめたく」を おして、つぶの ふるえが 小さく なるのを 待とう。それから「量子」と「古典」を きりかえて くらべて みよう。</p>`,
           melt: `
             <p>氷を あたためると 0 ℃で とけ始めます。<b>全部 とけるまで、温度は 0 ℃の まま</b>です。</p>
             <p>くわえた 熱が、つぶの 動きを 速く する ためでは なく、きちんと ならんだ つぶを ばらす ために 使われるからです。</p>
@@ -1681,6 +1788,7 @@
       const TOPICS = [
         ['molecule', '水分子の形と水素結合', '水の つぶの 形'],
         ['ice', '氷 Ih の構造と熱振動', '氷の つぶの ならび方'],
+        ['zero', '絶対零度と零点振動', 'いちばん つめたい 温度'],
         ['melt', '融解と凝固', '氷が とける とき'],
         ['water', '液体の水：分子間力と拡散', '水の つぶの 動き'],
         ['evap', '常温での蒸発と空気の役割', '空気と 蒸発'],
@@ -2145,7 +2253,7 @@
       // heating curve: `ps` is the time each stretch takes. The state is a pure function of the heat h (in ps along
       // the curve); the temperature stands still on the two plateaus while the phase fraction runs from 0 to 1.
       const CURVE = [
-        { phase: 'ice', T0: -100, T1: 0, ps: 8 },
+        { phase: 'ice', T0: ABS_ZERO_C, T1: 0, ps: 22 },
         { phase: 'melt', T0: 0, T1: 0, ps: 30 },
         { phase: 'water', T0: 0, T1: 100, ps: 10 },
         { phase: 'boil', T0: 100, T1: 100, ps: 45 },
@@ -2240,6 +2348,12 @@
       class PhaseSim extends Sim {
         constructor() {
           super({ kind: 'phase', n: N_PHASE, box: BOX_CONDENSED, T: C0 + START_C });
+          this.quantum = false; // zero-point motion of the ice
+        }
+
+        // temperature that sets the amplitude of an oscillation of the ice
+        oscillatorT(omega) {
+          return this.quantum ? quantumT(this.T, omega) : this.T;
         }
 
         reset() {
@@ -2262,7 +2376,7 @@
           this.anchor = new Float64Array(3 * n);
           this.lib = new Float64Array(3 * n);
           this.spin = new Float64Array(3 * n); // angular velocity in units of its thermal value
-          this.kSpring = (KB * T_ICE) / 0.15 ** 2;
+          this.kSpring = ICE_SPRING;
           this.targetC = START_C;
           this.h = heatRange(START_C)[0];
           this.dir = 0;
@@ -2463,7 +2577,8 @@
 
         // ice and water: Langevin. Vapour: a common scale factor, which keeps the flight paths straight.
         thermostat(span) {
-          const { n, vel, gas } = this;
+          const { n, vel, gas, free } = this;
+          const heldT = this.oscillatorT(ICE_OMEGA);
           let sum = 0;
           let count = 0;
           for (let i = 0; i < n; i++) {
@@ -2475,8 +2590,8 @@
               count++;
               continue;
             }
-            const c1 = Math.exp(-this.friction * (1 - 0.5 * this.free[i]) * span);
-            const c2 = Math.sqrt(((1 - c1 * c1) * KB * this.T) / MASS);
+            const c1 = Math.exp(-this.friction * (1 - 0.5 * free[i]) * span);
+            const c2 = Math.sqrt(((1 - c1 * c1) * KB * (heldT + free[i] * (this.T - heldT))) / MASS);
             for (let d = 0; d < 3; d++) vel[a + d] = c1 * vel[a + d] + c2 * gaussian();
           }
           if (count < 2) return;
@@ -2488,8 +2603,8 @@
         rotate(span) {
           const { n, quat, lib, spin, free, gas } = this;
           const f = Math.exp(-span / 0.3);
-          const g = THREE.MathUtils.degToRad(10) * Math.sqrt((this.T / T_ICE) * (1 - f * f)); // libration, as in Sim
-          const turn = Math.sqrt((KB * this.T) / 1.2) * span; // free rotation
+          const g = LIB_RMS * Math.sqrt((this.oscillatorT(LIB_OMEGA) / T_ICE) * (1 - f * f)); // libration, as in Sim
+          const turn = Math.sqrt((KB * this.T) / INERTIA) * span; // free rotation
           for (let i = 0; i < n; i++) {
             const a = 3 * i;
             if (this.siteOf[i] >= 0) {
@@ -3472,13 +3587,15 @@
         el.innerHTML = html;
       }
       const curveX = (h) => (190 * h) / H_MAX;
-      const curveY = (t) => 62 - (56 * (t + 100)) / 300;
+      const curveY = (t) => 62 - (56 * (t - ABS_ZERO_C)) / (200 - ABS_ZERO_C);
+      const trackF = (t) => (t - ui.target.min) / (ui.target.max - ui.target.min);
+      for (const el of document.querySelectorAll('[data-tick]')) el.style.setProperty('--f', trackF(Number(el.dataset.tick)));
       function drawCurve() {
         const pts = CURVE.map((c) => `${curveX(c.end)},${curveY(c.T1)}`).join(' ');
         show(
           ui.curve,
           `<svg viewBox="0 0 190 78" aria-hidden="true">
-            <polyline points="0,${curveY(-100)} ${pts}" fill="none" stroke="#fff9" stroke-width="2" stroke-linejoin="round" />
+            <polyline points="0,${curveY(ABS_ZERO_C)} ${pts}" fill="none" stroke="#fff9" stroke-width="2" stroke-linejoin="round" />
             <text x="${curveX(segOf('melt').start)}" y="${curveY(0) - 5}">0 ℃</text>
             <text x="${curveX(segOf('boil').start)}" y="${curveY(100) - 5}">100 ℃</text>
             <text x="190" y="76" text-anchor="end">${tx().curveX}</text>
@@ -3502,8 +3619,8 @@
         dot.setAttribute('cx', curveX(h));
         dot.setAttribute('cy', curveY(state.tC));
         show(ui.box, tx().boxInfo(edge / 10, edge / BOX_CONDENSED));
-        show(ui.morphText, tx().phaseText[state.phase]);
-        ui.track.style.setProperty('--f', (state.tC + 100) / 300);
+        show(ui.morphText, state.phase === 'ice' ? tx().iceMotionText[phaseSim.quantum ? 'quantum' : 'classical'] : tx().phaseText[state.phase]);
+        ui.track.style.setProperty('--f', trackF(state.tC));
         showScale(stage.pxPerNm(), ui.scaleText, ui.scaleBar);
       }
       function showScale(px, text, bar) {
@@ -3626,7 +3743,15 @@
         ui.target.value = tC;
         refreshLabels();
       }
-      ui.target.addEventListener('input', () => setTarget(Number(ui.target.value)));
+      // the slider moves in steps of 5 °C, so its lowest stop lies just below absolute zero
+      ui.target.addEventListener('input', () => setTarget(Math.max(ABS_ZERO_C, Number(ui.target.value))));
+      const motionButtons = [...document.querySelectorAll('#motions button')];
+      function setQuantum(on) {
+        phaseSim.quantum = on;
+        for (const b of motionButtons) b.setAttribute('aria-pressed', (b.dataset.quantum === '1') === on);
+      }
+      for (const b of motionButtons) b.addEventListener('click', () => setQuantum(b.dataset.quantum === '1'));
+      setQuantum(true);
       for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
       ui.mark.addEventListener('change', () => stage.setMarks(ui.mark.checked));
 
@@ -3714,7 +3839,11 @@
       let speeds = []; // recent snapshots of the vapour speeds, m/s
 
       const liveTable = (rows) => `<div class="tbl"><table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>`;
-      const instantT = (sim) => ['瞬時の温度（運動エネルギーから計算）', `${fmt(sim.temperature() - 273.15)} ℃`];
+      // with zero-point motion the kinetic energy is larger than (3/2)kT, so it no longer measures the temperature
+      const instantT = (sim) => [
+        sim.quantum ? '運動エネルギーを古典力学の式で温度に換算した値（零点振動の分だけ高い）' : '瞬時の温度（運動エネルギーから計算）',
+        `${fmt(sim.temperature() - 273.15)} ℃`,
+      ];
       const notNow = (phase) => `<p>${phase}の分子がないため計算対象外。</p>`;
       // values computed from the running model, refreshed while the dialog is open
       const LIVE = {
@@ -3740,7 +3869,10 @@
           return liveTable([
             ['格子点にある分子', `${held.length} 個`],
             ['振幅 √⟨x²⟩（1 方向あたり）', `${fmt(Math.sqrt(sum / (3 * held.length)), 3)} Å`],
-            ['理論値 √(k<sub>B</sub>T/k)', `${fmt(Math.sqrt((KB * sim.T) / sim.kSpring), 3)} Å`],
+            [
+              sim.quantum ? '理論値（量子力学）' : '理論値 √(k<sub>B</sub>T/k)',
+              `${fmt(Math.sqrt((KB * (sim.quantum ? sim.oscillatorT(ICE_OMEGA) : sim.T)) / sim.kSpring), 3)} Å`,
+            ],
             instantT(sim),
           ]);
         },
