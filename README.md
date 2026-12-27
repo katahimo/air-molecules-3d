@@ -45,7 +45,38 @@ http://localhost:8000/ を開く。
 - 物理演算
   - air_molecules.html：[Rapier](https://rapier.rs/) 3D（`@dimforge/rapier3d-compat` 0.14.0）の剛体シミュレーション
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
-- 各ページは 1 つの HTML ファイルで完結する。ライブラリは import map で unpkg から読み込む
+- ライブラリは import map で unpkg から読み込む
+- water_states.html 以外のページは 1 つの HTML ファイルで完結する。water_states.html は CSS と JavaScript を `water/` に分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+
+### water/ の構成
+
+| ファイル | 内容 |
+|---|---|
+| `main.js` | 入口。操作ボタン、画面の数値、アニメーションのループ |
+| `state.js` | 複数のファイルが読む画面の状態（`app`） |
+| `models.js` | 最初から動いているシミュレーション |
+| `sim.js` | 分子動力学の基本（`Sim`）、氷の結晶の作成 |
+| `phase-sim.js`・`cool-sim.js`・`evap-sim.js` | 「温度で変化させる」・「過冷却」・「空気中で蒸発」の計算 |
+| `physics.js` | 物理定数と式 |
+| `scene.js` | 3D 描画 |
+| `texts.js` | 画面の文言（「くわしい」「やさしい」） |
+| `info.js`・`figures.js` | ⓘ の解説文と図 |
+| `dialog.js` | 解説画面、動いている分子から計算する値 |
+| `format.js` | 数値の書式 |
+| `style.css` | 見た目 |
+
+## 検査
+
+公開には不要。Node.js 22 で実行する。
+
+```sh
+npm install
+npm run lint
+npm test
+```
+
+- `npm run lint`：未定義の変数、文言のキーの重複などを検出する
+- `npm test`：画面なしでシミュレーションの計算を確かめる（`test/`）
 
 ## 物理モデルの概要
 
@@ -79,7 +110,7 @@ water_states.html
   - 水の温度と氷の割合は、熱の出入り・融解熱・氷の成長速度の式で計算する。分子の結晶化はその割合に合わせる
   - 凍る分子と格子点の組み合わせは、移動距離の 2 乗の合計が最小になる割り当て（`assignMin`）で決める。「温度で変化させる」モードも同じ
 
-詳細は各ページの ⓘ アイコンの解説を参照。解説文は各 HTML ファイルの `INFO`（「くわしい」「やさしい」の 2 種類）。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`、動いている分子から計算する値は `LIVE`。
+詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
 ## 教材の追加手順
 

@@ -1,0 +1,13 @@
+{
+  "name": "bunshi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint water test",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "three": "0.160.0"
+  }
+}
