@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
+import { BULB_R, CELL_R, CELL_V, COIL_R, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
 import { energyLines, makeField } from '../circuit/field.js';
 
 const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
@@ -26,9 +26,9 @@ test('an open switch stops the current everywhere', () => {
 });
 
 test('as many electrons leave every joint as arrive, for any board', () => {
-  const kinds = ['empty', 'wire', 'cell', 'bulb', 'switch'];
-  for (let code = 0; code < 5 ** 7; code += 7) {
-    const parts = SLOTS.map((_, i) => ({ ...part(kinds[Math.floor(code / 5 ** i) % 5]), closed: true }));
+  const kinds = ['empty', 'wire', 'cell', 'bulb', 'switch', 'coil'];
+  for (let code = 0; code < 6 ** 7; code += 23) {
+    const parts = SLOTS.map((_, i) => ({ ...part(kinds[Math.floor(code / 6 ** i) % 6]), closed: true }));
     const { current } = solve(parts);
     NODES.forEach((_, n) => {
       const sum = SLOTS.reduce((t, s, i) => t + (s.a === n ? current[i] : 0) - (s.b === n ? current[i] : 0), 0);
@@ -98,9 +98,34 @@ test('before the switch closes, its two ends hang on opposite sides of the batte
     const side = sides(parts, solve(parts));
     assert.deepEqual([side[SLOTS[0].a], side[SLOTS[0].b]].map(Math.round).sort(), [0, 1]);
     // no current, so both ends of every bulb are on the same side
-    SLOTS.forEach((s, i) => parts[i].kind === 'bulb' && near(side[s.a], side[s.b], 1e-9));
+    SLOTS.forEach((s, i) => parts[i].kind === 'bulb' && assert.ok(Math.abs(side[s.a] - side[s.b]) < 1e-9));
   }
   const loose = PRESETS.one();
   loose[2] = part('wire');
   assert.ok(sides(loose, solve(loose)).every((v) => v === null));
+});
+
+const withSet = (name, set) => closed(name).map((p) => ({ ...p, ...set }));
+
+test('more batteries raise the current; a longer, thinner or hotter coil lowers it', () => {
+  near(cellAmp(withSet('one', { cells: 3 })), 3 * cellAmp(closed('one')) * ((BULB_R + CELL_R) / (BULB_R + 3 * CELL_R)), 0.01);
+  near(cellAmp(closed('coil')), CELL_V / (COIL_R + CELL_R), 0.01);
+  near(cellAmp(withSet('coil', { long: true })), CELL_V / (2 * COIL_R + CELL_R), 0.01);
+  near(cellAmp(withSet('coil', { thick: true })), CELL_V / (COIL_R / 2 + CELL_R), 0.01);
+  near(cellAmp(withSet('coil', { hot: true })), CELL_V / (2 * COIL_R + CELL_R), 0.01);
+});
+
+test('thick connecting wires leave the current as it is but halve the drift speed', () => {
+  const amp = cellAmp(closed('one'));
+  const thick = cellAmp(withSet('one', { thickWire: true }));
+  near(thick, amp, 0.002);
+  near(driftSpeed(thick, true), driftSpeed(amp) / 2, 0.002);
+});
+
+test('three batteries on ordinary boards are not taken for a short circuit', () => {
+  for (const name of Object.keys(PRESETS)) {
+    const parts = withSet(name, { cells: 3 });
+    assert.equal(isShort(parts, solve(parts)), false, name);
+    assert.ok(energyLines(parts, solve(parts)).every((l) => l.reached), name);
+  }
 });

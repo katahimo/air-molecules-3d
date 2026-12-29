@@ -34,6 +34,12 @@
           <div id="labels" aria-hidden="true"></div>
           <div id="status" class="hud" role="status"></div>
           <div id="speedNote" class="hud"></div>
+          <div id="slots" data-views="circuit"></div>
+        </div>
+        <div id="part" data-views="circuit">
+          <div id="partInfo" aria-live="polite"></div>
+          <div class="help" data-t="swapLbl"></div>
+          <div id="palette" class="row"></div>
         </div>
         <div id="steps" data-views="bulb">
           <button type="button" id="playBtn" data-t="play"></button>
@@ -46,7 +52,7 @@
 
       <section id="panel">
         <div class="row">
-          <button type="button" id="switchBtn" data-views="circuit cell bulb"></button>
+          <button type="button" id="switchBtn"></button>
           <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button>
           <button type="button" id="freshBtn" data-t="fresh" data-views="cell"></button>
         </div>
@@ -61,42 +67,48 @@
             <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
           </div>
         </fieldset>
-        <div id="ohm" data-views="ohm">
-          <p class="help" data-t="ohmHelp"></p>
+        <div id="settings" data-views="circuit ohm">
+          <p class="help" data-t="ohmHelp" data-views="ohm"></p>
           <fieldset>
             <legend data-t="cellsLbl"></legend>
             <div class="seg" data-set="cells">
-              <button type="button" data-value="0" data-t="cells0"></button><button type="button" data-value="1" data-t="cells1"></button><button type="button" data-value="2" data-t="cells2"></button><button type="button" data-value="3" data-t="cells3"></button>
+              <button type="button" data-value="1" data-t="cells1"></button><button type="button" data-value="2" data-t="cells2"></button><button type="button" data-value="3" data-t="cells3"></button>
             </div>
           </fieldset>
-          <fieldset>
-            <legend data-t="longLbl"></legend>
-            <div class="seg" data-set="long">
-              <button type="button" data-value="0" data-t="short"></button><button type="button" data-value="1" data-t="long"></button>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend data-t="thickLbl"></legend>
-            <div class="seg" data-set="thick">
+          <fieldset data-views="circuit">
+            <legend data-t="thickWireLbl"></legend>
+            <div class="seg" data-set="thickWire">
               <button type="button" data-value="0" data-t="thin"></button><button type="button" data-value="1" data-t="thick"></button>
             </div>
           </fieldset>
-          <fieldset>
-            <legend data-t="hotLbl"></legend>
-            <div class="seg" data-set="hot">
-              <button type="button" data-value="0" data-t="cold"></button><button type="button" data-value="1" data-t="hot"></button>
-            </div>
-          </fieldset>
+          <div id="coilSet">
+            <fieldset>
+              <legend data-t="longLbl"></legend>
+              <div class="seg" data-set="long">
+                <button type="button" data-value="0" data-t="short"></button><button type="button" data-value="1" data-t="long"></button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend data-t="thickLbl"></legend>
+              <div class="seg" data-set="thick">
+                <button type="button" data-value="0" data-t="thin"></button><button type="button" data-value="1" data-t="thick"></button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend data-t="hotLbl"></legend>
+              <div class="seg" data-set="hot">
+                <button type="button" data-value="0" data-t="cold"></button><button type="button" data-value="1" data-t="hot"></button>
+              </div>
+            </fieldset>
+          </div>
+          <p id="setWhy" class="help" data-views="circuit"></p>
+          <button type="button" id="undoBtn" data-t="undo"></button>
         </div>
         <fieldset data-views="circuit cell bulb">
           <legend data-t="buildLbl"></legend>
           <div id="presets" class="row">
-            <button type="button" data-preset="one" data-t="presetOne"></button><button type="button" data-preset="series" data-t="presetSeries"></button><button type="button" data-preset="parallel" data-t="presetParallel"></button>
+            <button type="button" data-preset="one" data-t="presetOne"></button><button type="button" data-preset="series" data-t="presetSeries"></button><button type="button" data-preset="parallel" data-t="presetParallel"></button><button type="button" data-preset="coil" data-t="presetCoil"></button>
           </div>
-          <p class="help" data-t="buildHelp"></p>
-          <div id="map"></div>
-          <div id="palette" class="row"></div>
-          <div id="partInfo"></div>
         </fieldset>
       </section>
     </main>

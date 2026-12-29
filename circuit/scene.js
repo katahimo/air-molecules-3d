@@ -1,7 +1,7 @@
 // 3D view of the board. Reads the circuit and draws it; never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BODY, M_PER_UNIT, NODES, SLOTS, arrivalAt, conducts, distanceAt, driftSpeed, switchDistance, voltsAt } from './circuit.js';
+import { M_PER_UNIT, NODES, SLOTS, arrivalAt, bodyOf, conducts, distanceAt, driftSpeed, switchDistance, voltsAt } from './circuit.js';
 
 const TUBE = 0.36;
 const SPACING = 0.5; // between neighbouring electrons
@@ -113,10 +113,10 @@ export function makeView(canvas) {
     scene.add(m);
     return m;
   };
-  const electrons = instanced(unit.sphere, std({ emissive: 0x12304e }), 120);
+  const electrons = instanced(unit.sphere, std({ emissive: 0x12304e }), 200);
   const PLAIN = new THREE.Color(0x4aa8ff);
   const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
-  const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 400);
+  const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 700);
   const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
   const energyArrows = instanced(new THREE.ConeGeometry(0.085, 0.27, 10), new THREE.MeshBasicMaterial({ color: 0xffc552, transparent: true, opacity: 0.65, depthWrite: false }), 1500);
 
@@ -155,34 +155,49 @@ export function makeView(canvas) {
     return m;
   }
 
+  // everything that carries the current is drawn wider when the wires are thick
+  const widthOf = (p) => (p.thickWire ? Math.SQRT2 : 1);
+
   function buildPart(p, i) {
     const s = SLOTS[i];
+    const body = bodyOf(p);
+    const w = widthOf(p);
     const g = slotFrame(s);
     const tube = (from, to) => {
       const t = new THREE.Mesh(unit.tube, mats.tube);
       t.position.y = (from + to) / 2;
-      t.scale.y = to - from;
+      t.scale.set(w, to - from, w);
       g.add(t);
     };
     const end = s.len / 2;
-    if (p.kind === 'wire' || p.kind === 'bulb') tube(-end, end);
+    if (p.kind === 'wire' || p.kind === 'bulb' || p.kind === 'coil') tube(-end, end);
     if (p.kind === 'cell' || p.kind === 'switch') {
-      tube(-end, -BODY[p.kind] / 2);
-      tube(BODY[p.kind] / 2, end);
+      tube(-end, -body / 2);
+      tube(body / 2, end);
     }
     if (p.kind === 'cell') {
       const up = p.plus === 'b' ? 1 : -1;
-      const can = own(new THREE.CylinderGeometry(0.72, 0.72, 1.6, 28), mats.cell);
-      can.position.y = -0.3 * up;
-      const top = own(new THREE.CylinderGeometry(0.72, 0.72, 0.5, 28), mats.cellTop);
-      top.position.y = 0.75 * up;
-      const nib = own(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 20), mats.metal);
-      nib.position.y = 1.1 * up;
-      const plus = sign('＋');
-      plus.position.y = 0.75 * up;
-      const minus = sign('−');
-      minus.position.y = -0.75 * up;
-      g.add(can, top, nib, plus, minus);
+      const length = body / p.cells;
+      const wide = [1, 0.88, 0.8][p.cells - 1];
+      for (let n = 0; n < p.cells; n++) {
+        const one = new THREE.Group();
+        const can = own(new THREE.CylinderGeometry(0.72, 0.72, 1.6, 28), mats.cell);
+        can.position.y = -0.3 * up;
+        const top = own(new THREE.CylinderGeometry(0.72, 0.72, 0.5, 28), mats.cellTop);
+        top.position.y = 0.75 * up;
+        const nib = own(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 20), mats.metal);
+        nib.position.y = 1.1 * up;
+        one.add(can, top, nib);
+        one.scale.set(wide, length / 2.4, wide);
+        one.position.y = (n - (p.cells - 1) / 2) * length;
+        g.add(one);
+        for (const [text, side] of [['＋', 1], ['−', -1]]) {
+          const mark = sign(text);
+          mark.scale.setScalar(p.cells === 1 ? 0.9 : 0.6);
+          mark.position.y = one.position.y + (side * up * 0.75 * length) / 2.4;
+          g.add(mark);
+        }
+      }
     }
     if (p.kind === 'switch') {
       // blocks lie square to the board, so they are placed outside the slot's own axes
@@ -208,7 +223,7 @@ export function makeView(canvas) {
       const coil = [];
       for (let k = 0; k <= 160; k++) {
         const a = (k / 160) * 2 * Math.PI * 6;
-        coil.push(new THREE.Vector3(0.42 * Math.cos(a), -0.7 + (1.4 * k) / 160, 0.42 * Math.sin(a)));
+        coil.push(new THREE.Vector3(0.42 * w * Math.cos(a), -0.7 + (1.4 * k) / 160, 0.42 * w * Math.sin(a)));
       }
       const wire = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 200, 0.035, 6), new THREE.MeshBasicMaterial(), true);
       const glass = own(new THREE.SphereGeometry(1.15, 28, 20), std({ color: 0xffffff, transparent: true, opacity: 0.13, roughness: 0.1, depthWrite: false }), true);
@@ -216,10 +231,20 @@ export function makeView(canvas) {
       g.add(wire, glass, halo);
       glows.push({ slot: i, wire, halo });
     }
+    if (p.kind === 'coil') {
+      const turns = p.long ? 16 : 8;
+      const n = turns * 16;
+      const points = Array.from({ length: n + 1 }, (_, k) => {
+        const a = (k / 16) * 2 * Math.PI;
+        return new THREE.Vector3(0.58 * w * Math.cos(a), (k / n - 0.5) * body, 0.58 * w * Math.sin(a));
+      });
+      const metal = std({ color: p.hot ? 0xff6a3a : 0xd98a4e, emissive: p.hot ? 0x7a1c08 : 0x000000, metalness: 0.3 });
+      g.add(own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), n, p.thick ? 0.085 : 0.06, 7), metal, true));
+    }
     partGroup.add(g);
   }
 
-  const inBody = (p, s, x) => (p.kind === 'cell' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < BODY[p.kind] / 2;
+  const inBody = (p, s, x) => (p.kind === 'cell' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < bodyOf(p) / 2;
 
   function setCircuit(parts) {
     dispose(partGroup);
@@ -233,15 +258,18 @@ export function makeView(canvas) {
       if (p.kind === 'empty') return;
       buildPart(p, i);
       const s = SLOTS[i];
-      for (let k = 0; k < s.len / SPACING; k++) {
-        carriers.push({ slot: i, x: k * SPACING, marked: k === 2, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
+      const w = widthOf(p);
+      const spacing = p.thickWire ? SPACING / 2 : SPACING;
+      for (let k = 0; k < s.len / spacing; k++) {
+        carriers.push({ slot: i, x: k * spacing, w, marked: k === 2, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
       }
       for (let x = 0.5; x < s.len; x += 0.5) {
         if (inBody(p, s, x)) continue;
-        for (let k = 0; k < 4; k++) {
-          const a = (k * Math.PI) / 2 + Math.PI / 4;
-          const side = 0.24 * Math.cos(a);
-          m4.makeScale(0.085, 0.085, 0.085).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, 0.24 * Math.sin(a), s.from[1] + s.dir[1] * x + s.dir[0] * side);
+        const ring = p.thickWire ? 8 : 4;
+        for (let k = 0; k < ring; k++) {
+          const a = ((k + 0.5) * 2 * Math.PI) / ring;
+          const side = 0.24 * w * Math.cos(a);
+          m4.makeScale(0.085, 0.085, 0.085).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, 0.24 * w * Math.sin(a), s.from[1] + s.dir[1] * x + s.dir[0] * side);
           ions.setMatrixAt(nIon++, m4);
         }
       }
@@ -267,18 +295,19 @@ export function makeView(canvas) {
       const n = Math.round(s.len / 0.75);
       for (let k = 0; k < n; k++) {
         const x = ((k + 0.5) * s.len) / n;
-        const body = BODY[parts[i].kind];
+        const body = bodyOf(parts[i]);
+        const w = widthOf(parts[i]);
         if ((parts[i].kind === 'cell' || parts[i].kind === 'switch') && Math.abs(x - s.len / 2) < body / 2) continue;
         // an open switch joins nothing, so each half belongs to its own end
         const own = parts[i].kind === 'switch' ? side[x < s.len / 2 ? s.a : s.b] : side[s.a] === null ? null : voltsAt(parts, side, i, x);
-        if (own !== null) pieces.push({ s, x, own, sign: k % 2 === 1, late: distanceAt(parts, dist, i, x) });
+        if (own !== null) pieces.push({ s, x, w, own, sign: k % 2 === 1, late: distanceAt(parts, dist, i, x) });
       }
     });
     // the farthest ones first: they are the last to be reached, so the rest can be hidden by count
     pieces.sort((a, b) => b.late - a.late);
-    pieces.forEach(({ s, x, own, sign: marked, late }, n) => {
+    pieces.forEach(({ s, x, w, own, sign: marked, late }, n) => {
       v.set(s.from[0] + s.dir[0] * x, 0, s.from[1] + s.dir[1] * x);
-      sleeves.setMatrixAt(n, m4.compose(v, q.setFromUnitVectors(Y, d.set(s.dir[0], 0, s.dir[1])), size.set(1, 1, 1)));
+      sleeves.setMatrixAt(n, m4.compose(v, q.setFromUnitVectors(Y, d.set(s.dir[0], 0, s.dir[1])), size.set(w, 1, w)));
       sleeves.setColorAt(n, tint.lerpColors(MINUS, PLUS, own));
       if (!marked || (own > 0.25 && own < 0.75)) return;
       const mark = sign(own > 0.5 ? '＋' : '−');
@@ -294,8 +323,9 @@ export function makeView(canvas) {
   }
 
   // small arrows drift along the lines to show the direction; nothing in the steady field itself moves
-  const ARROW_GAP = 1.5;
-  const ARROW_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1;
+  const ARROW_GAP = 2.4;
+  const ARROW_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 7; // units per s
+  let drift = 0; // how far the arrows have come
   let tracks = []; // per line: points at equal distances (step), when the change arrives at each, own phase
   function setEnergy(lines, parts) {
     const dist = switchDistance(parts);
@@ -316,11 +346,11 @@ export function makeView(canvas) {
       return { spots, late, length: curve.getLength(), phase: ((n * 0.618) % 1) * ARROW_GAP };
     });
   }
-  function drawEnergy(time, reach) {
+  function drawEnergy(reach) {
     let n = 0;
     for (const { spots, late, length, phase } of tracks) {
       const last = spots.length - 1;
-      for (let s = (phase + time * ARROW_SPEED) % ARROW_GAP; s < length && n < energyArrows.instanceMatrix.count; s += ARROW_GAP) {
+      for (let s = (phase + drift) % ARROW_GAP; s < length && n < energyArrows.instanceMatrix.count; s += ARROW_GAP) {
         const f = (s / length) * last;
         const k = Math.min(last - 1, Math.floor(f));
         if (late[k] > reach) continue;
@@ -384,16 +414,22 @@ export function makeView(canvas) {
   // a tap, not a drag, picks a slot
   function onPick(callback) {
     let down = null;
+    const slotAt = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+      return ray.intersectObjects(picks)[0]?.object.userData.slot;
+    };
+    canvas.addEventListener('pointermove', (e) => {
+      canvas.style.cursor = !e.buttons && slotAt(e) !== undefined ? 'pointer' : '';
+    });
     canvas.addEventListener('pointerdown', (e) => {
       down = [e.clientX, e.clientY];
     });
     canvas.addEventListener('pointerup', (e) => {
       if (!controls.enabled || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-      const r = canvas.getBoundingClientRect();
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      const hit = ray.intersectObjects(picks)[0];
-      if (hit) callback(hit.object.userData.slot);
+      const slot = slotAt(e);
+      if (slot !== undefined) callback(slot);
     });
   }
 
@@ -404,7 +440,9 @@ export function makeView(canvas) {
     energyArrows.visible = energyGroup.visible = showEnergy;
     const reach = front ? front.reach : 1e9;
     mats.line.uniforms.reach.value = reach;
-    if (showEnergy) drawEnergy(time, reach);
+    // in slow motion the arrows keep to the light speed of that scale, so that they never overtake the change
+    drift += dt * Math.min(ARROW_SPEED, front?.speed ?? Infinity);
+    if (showEnergy) drawEnergy(reach);
     pushes.visible = !!front;
     sleeves.visible = poleGroup.visible = poles !== null;
     if (poles !== null) {
@@ -415,7 +453,7 @@ export function makeView(canvas) {
 
     SLOTS.forEach((s, i) => {
       // electrons run against the current
-      if (!front) offset[i] -= ((Math.sign(sol.current[i]) * driftSpeed(sol.current[i])) / M_PER_UNIT) * speedUp * dt;
+      if (!front) offset[i] -= ((Math.sign(sol.current[i]) * driftSpeed(sol.current[i], parts[i].thickWire)) / M_PER_UNIT) * speedUp * dt;
       offset[i] = ((offset[i] % s.len) + s.len) % s.len;
     });
     let n = 0;
@@ -426,8 +464,8 @@ export function makeView(canvas) {
       const wobble = 0.02 * Math.sin(3 * time + f[0]) + 0.015 * Math.sin(4.7 * time + f[1]);
       const x = ((c.x + offset[c.slot]) % s.len) + wobble;
       if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
-      const side = 0.13 * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
-      const y = 0.13 * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
+      const side = 0.13 * c.w * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
+      const y = 0.13 * c.w * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
       const r = c.marked ? 0.17 : 0.13;
       electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
       m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
@@ -444,9 +482,9 @@ export function makeView(canvas) {
         const way = -Math.sign(sol.current[i]);
         q.setFromUnitVectors(Y, d.set(s.dir[0] * way, 0, s.dir[1] * way));
         for (let x = 0.75; x < s.len; x += 0.75) {
-          if (parts[i].kind === 'cell' && Math.abs(x - s.len / 2) < BODY.cell / 2) continue;
+          if (parts[i].kind === 'cell' && Math.abs(x - s.len / 2) < bodyOf(parts[i]) / 2) continue;
           if (distanceAt(parts, front.dist, i, x) > front.reach) continue;
-          v.set(s.from[0] + s.dir[0] * x, 0.62, s.from[1] + s.dir[1] * x);
+          v.set(s.from[0] + s.dir[0] * x, 0.74, s.from[1] + s.dir[1] * x);
           pushes.setMatrixAt(k++, m4.compose(v, q, size.set(1.5, 1.3, 1.5)));
         }
       });

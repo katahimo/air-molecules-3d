@@ -12,6 +12,7 @@ export const ROOM_K = 300;
 
 // radiated power grows with the 4th power of the temperature
 export const filamentKelvin = (watt) => (ROOM_K ** 4 + (REF_K ** 4 - ROOM_K ** 4) * (watt / REF_W)) ** 0.25;
+export const MELT_K = 3695; // tungsten melts
 // filament assumed 0.03 mm thick, tungsten with 2 free electrons per atom
 export const filamentDrift = (amp) => Math.abs(amp) / (1.26e29 * E_CHARGE * Math.PI * 0.015e-3 ** 2); // m/s
 

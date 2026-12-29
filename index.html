@@ -154,21 +154,8 @@
       const GAP = null;
 
       // teaching pages, in the suggested order; add an entry here when a new page is added
+      // (air_quiz.html is left out on purpose: it opens by its direct link only)
       const PAGES = [
-        {
-          href: 'air_quiz.html',
-          atoms: [O, O, GAP, N, N],
-          detail: {
-            title: '予想問題：空気の分子の数',
-            text: '1 辺 10 nm の箱に入っている空気の分子の数を予想する問題。窒素と酸素の数の比も扱う。解答後、3D モデルで確認できる。',
-            tags: ['空気', '予想・クイズ'],
-          },
-          easy: {
-            title: 'よそう もんだい：空気の つぶは いくつ？',
-            text: '小さな 箱の 中に、空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）が いくつ 入っているか よそうしよう。答えは 動く もけいで たしかめられるよ。',
-            tags: ['空気', 'クイズ'],
-          },
-        },
         {
           href: 'air_molecules.html',
           atoms: [N, N, GAP, O, O, GAP, H, O, H],
@@ -217,7 +204,7 @@
         detail: {
           title: '分子モデル教材',
           lead:
-            '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。2 つの 3D モデルのページは、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。予想問題は小学生向け。',
+            '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。どのページも、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。',
           footer:
             '動作環境：WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）。three.js と Rapier を CDN から読み込むため、インターネット接続が必要。<br />' +
             '<a href="https://katahimo.com/kyoiku/">かたひもの学習ツール一覧</a>　ソースコード：<a href="https://github.com/katahimo/air-molecules-3d">GitHub</a>',

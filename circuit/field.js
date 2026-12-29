@@ -1,7 +1,7 @@
 // Energy flow around the circuit, calculated rather than drawn by hand: the Poynting vector S = E × H.
 // E comes from the charge that has to sit on the surface of the parts to give them their potentials,
 // H from the current (Biot-Savart). Lengths are units of the 3D view, S is in W per unit².
-import { BODY, SLOTS, conducts, solveLinear, voltsAt } from './circuit.js';
+import { SLOTS, bodyOf, conducts, solveLinear, voltsAt } from './circuit.js';
 
 const STEP = 0.4; // length of one charged piece
 const SOFT = 0.25; // radius of a charged piece
@@ -14,7 +14,7 @@ export function makeField(parts, sol) {
     const n = Math.round(s.len / STEP);
     for (let k = 0; k < n; k++) {
       const x = ((k + 0.5) * s.len) / n;
-      if (!conducts(p) && Math.abs(x - s.len / 2) < BODY.switch / 2) continue; // the gap of an open switch
+      if (!conducts(p) && Math.abs(x - s.len / 2) < bodyOf(p) / 2) continue; // the gap of an open switch
       q.push([s.from[0] + s.dir[0] * x, s.from[1] + s.dir[1] * x, voltsAt(parts, sol.volts, i, x)]);
     }
   });
@@ -54,28 +54,28 @@ export function makeField(parts, sol) {
   };
 }
 
-const RING = 0.5; // the lines end this far from the filament
+const RING = 0.5; // the lines end this far from the filament or coil
 const TRACE = 0.12;
 // distance from a point to the body of the part in slot i
-export function bodyDistance(i, kind, [x, y, z]) {
+export function bodyDistance(i, p, [x, y, z]) {
   const s = SLOTS[i];
   const rx = x - s.from[0];
   const rz = z - s.from[1];
   const along = rx * s.dir[0] + rz * s.dir[1];
-  const over = Math.max(0, Math.abs(along - s.len / 2) - BODY[kind] / 2);
+  const over = Math.max(0, Math.abs(along - s.len / 2) - bodyOf(p) / 2);
   return Math.hypot(over, y, rx * s.dir[1] - rz * s.dir[0]);
 }
 
-// Lines along S that end at the bulbs, each traced backwards to the battery it comes from.
+// Lines along S that end at the bulbs and coils, each traced backwards to the battery it comes from.
 export function energyLines(parts, sol, perRing = 6) {
   const lines = [];
   const cells = parts.flatMap((p, i) => (p.kind === 'cell' && sol.current[i] !== 0 ? [i] : []));
   if (!cells.length) return lines;
   const field = makeField(parts, sol);
   parts.forEach((p, i) => {
-    if (p.kind !== 'bulb' || sol.heat[i] < 1e-6) return;
+    if ((p.kind !== 'bulb' && p.kind !== 'coil') || sol.heat[i] < 1e-6) return;
     const s = SLOTS[i];
-    for (const off of [-0.4, 0.4]) {
+    for (const off of [-0.29 * bodyOf(p), 0.29 * bodyOf(p)]) {
       for (let k = 0; k < perRing; k++) {
         const ang = ((k + 0.5) * 2 * Math.PI) / perRing;
         const x = s.len / 2 + off;
@@ -93,7 +93,7 @@ export function energyLines(parts, sol, perRing = 6) {
           const full = back(at.map((c, a) => c + half[a]), TRACE);
           at = at.map((c, a) => c + full[a]);
           points.push(at);
-          reached = cells.some((c) => bodyDistance(c, 'cell', at) < 0.6);
+          reached = cells.some((c) => bodyDistance(c, parts[c], at) < 0.6);
         }
         lines.push({ slot: i, reached, points: points.reverse() }); // battery → bulb
       }
