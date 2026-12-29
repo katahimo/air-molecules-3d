@@ -10,6 +10,7 @@ document.body.insertAdjacentHTML(
     ${across('picCan', [[0, '#1d242a'], [0.3, '#77858f'], [0.55, '#39444c'], [1, '#11161a']])}
     ${across('picTop', [[0, '#8a5200'], [0.3, '#ffd27a'], [0.6, '#d98f1c'], [1, '#6d3f00']])}
     ${across('picMetal', [[0, '#6b747a'], [0.35, '#f4f7f8'], [1, '#6b747a']])}
+    ${across('picCap', [[0, '#17305f'], [0.3, '#7ea6f0'], [0.6, '#2f5bb0'], [1, '#122448']])}
     <radialGradient id="picGlass" cx="0.38" cy="0.35">${stops([[0, '#fffef2'], [0.45, '#ffeb8f'], [1, '#e8b93a']])}</radialGradient>
   </defs></svg>`,
 );
@@ -30,6 +31,7 @@ const PART = {
     const turns = Array.from({ length: 9 }, (_, k) => `<ellipse cx="${-1.6 + 0.4 * k}" rx=".26" ry=".85" fill="none" stroke="#9c4f1f" stroke-width=".22"/><path d="M${-1.6 + 0.4 * k} -.85A.26 .85 0 0 1 ${-1.34 + 0.4 * k} 0" fill="none" stroke="#f3b07c" stroke-width=".12"/>`);
     return rect(-1.9, -0.4, 3.8, 0.8, '#f1ead8') + turns.join('');
   },
+  cap: () => `${rect(-1.7, -1.05, 3.4, 2.1, 'url(#picCap)', 0.3)}${rect(-1.25, -1.05, 0.6, 2.1, '#dfe9ff')}${line('M-.95 -.35V.35', '#24407c', 0.2)}`,
   switch: () =>
     `${rect(-1.9, -0.75, 3.8, 1.5, '#c9a06a', 0.15)}${rect(-1.9, 0.5, 3.8, 0.25, '#94703f', 0.1)}${rect(-1.45, -0.4, 0.6, 0.8, 'url(#picMetal)', 0.1)}${rect(0.85, -0.4, 0.6, 0.8, 'url(#picMetal)', 0.1)}` +
     `${line('M-1.15 0L.75 -1.5', '#59636a', 0.36)}${line('M-1.15 -.04L.75 -1.54', '#dfe6ea', 0.16)}<circle cx=".8" cy="-1.54" r=".34" fill="#c62828"/>`,

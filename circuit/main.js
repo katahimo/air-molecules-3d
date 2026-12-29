@@ -1,4 +1,4 @@
-import { CELL_V, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance } from './circuit.js';
+import { CAP_F, CELL_V, E_CHARGE, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, advanceCaps, capState, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance } from './circuit.js';
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
 import { listTopics } from './dialog.js';
@@ -50,7 +50,7 @@ function setHtml(el, html) {
 
 const PART_OF = { ohm: 'coil' };
 // the explanation that goes with a kind of part, and the view that shows its inside
-const TOPIC_OF = { wire: 'current', cell: 'cell', bulb: 'bulb', coil: 'ohm', switch: 'signal' };
+const TOPIC_OF = { wire: 'current', cell: 'cell', bulb: 'bulb', coil: 'ohm', cap: 'cap', switch: 'signal' };
 const INSIDE = { cell: 'cell', bulb: 'bulb', coil: 'ohm' };
 // the part to look into: the chosen one, else one that carries a current, else any
 function slotOf(kind) {
@@ -61,6 +61,7 @@ function slotOf(kind) {
 // voltage over the shown coil
 const coilVolts = () => Math.abs(sol.current[app.slot]) * resistance(app.parts[app.slot]);
 // the bulb would burn out in reality
+const capSlots = () => SLOTS.map((_, i) => i).filter((i) => app.parts[i].kind === 'cap');
 const melts = (i) => app.parts[i].kind === 'bulb' && filamentKelvin(sol.heat[i]) > MELT_K;
 // current through the shown battery, positive while it discharges
 function cellAmp() {
@@ -173,11 +174,17 @@ function updateHud() {
   } else if (app.front) {
     head = status.front;
     note = $('showEnergy').checked ? speedNote.frontEnergy : speedNote.front;
-  } else if (!top) {
-    head = app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
+  } else if (top < 1e-3) {
+    head = capSlots().some((i) => app.parts[i].volts) ? status.capFull : app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
     note = speedNote.off;
   } else if (short) head = status.short;
   else if (melt) head = status.melt;
+  if (!app.front && capSlots().length) {
+    const i = capSlots().reduce((x, y) => (Math.abs(app.parts[y].volts) > Math.abs(app.parts[x].volts) ? y : x));
+    const state = capState(app.parts, sol, i);
+    if (!short && !melt && state !== 'rest') head = status[state];
+    note = speedNote.cap(Math.abs(app.parts[i].volts), state === 'discharge' ? app.watched : null);
+  }
   setHtml($('status'), head);
   setHtml($('speedNote'), note);
 }
@@ -204,7 +211,9 @@ function updatePanel() {
   $('switchBtn').disabled = !switches.length;
   $('switchBtn').innerHTML = !switches.length ? words.noSwitch : allClosed ? words.switchOff : words.switchOn;
   const closed = solve(app.parts.map((p) => ({ ...p, closed: true })));
-  $('slowBtn').disabled = !switches.length || closed.current.every((amp) => !amp);
+  // the slow motion shows the first instant, for which a capacitor would need a story of its own
+  $('slowBtn').innerHTML = capSlots().length ? words.slowCap : words.slow;
+  $('slowBtn').disabled = capSlots().length > 0 || !switches.length || closed.current.every((amp) => !amp);
   $('playBtn').disabled = app.view === 'bulb' && !closed.current[app.slot];
   for (const b of document.querySelectorAll('#stepBtns button')) {
     b.classList.toggle('active', Number(b.dataset.step) === app.step);
@@ -227,17 +236,25 @@ function updatePanel() {
     b.innerHTML = words.part[b.dataset.part];
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
-  const amp = Math.abs(sol.current[app.chosen]);
   const action = { cell: words.flip, switch: p.closed ? words.openSwitch : words.closeSwitch }[p.kind];
-  const now =
-    p.kind === 'empty' || p.kind === 'cell' ? '' : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
   setHtml(
     $('partInfo'),
     `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}${TOPIC_OF[p.kind] ? `<button type="button" class="info" data-info="${TOPIC_OF[p.kind]}" aria-label="解説"></button>` : ''}</h2><div class="row">` +
       (INSIDE[p.kind] ? `<button type="button" class="look" data-act="look">${words.look[p.kind]}</button>` : '') +
       (action ? `<button type="button" data-act="change">${action}</button>` : '') +
-      `</div><p>${words.about[p.kind]}${now && `<br />${now}`}</p>`,
+      `</div><p>${words.about[p.kind]}<br /><span id="partNow"></span></p>`,
   );
+  updateNow();
+}
+// what goes on in the chosen part; apart from the buttons, since it changes all the time with a capacitor
+function updateNow() {
+  const words = t();
+  const { kind, volts } = app.parts[app.chosen];
+  const amp = Math.abs(sol.current[app.chosen]);
+  let now = '';
+  if (kind === 'cap') now = words.capInfo(Math.abs(volts), (CAP_F * Math.abs(volts)) / E_CHARGE);
+  else if (kind !== 'empty' && kind !== 'cell') now = app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
+  setHtml($('partNow'), now);
 }
 
 // after any change of the parts
@@ -409,6 +426,22 @@ view.setChosen(app.chosen);
 applyTexts();
 view.home();
 
+// charges and discharges the capacitors
+let capKey = '';
+function runCaps(dt) {
+  const caps = capSlots();
+  if (!caps.length || app.front) return;
+  sol = advanceCaps(app.parts, sol, dt);
+  // the energy lines keep their shape while a capacitor discharges, but not while it fills up
+  const key = caps.map((i) => (capState(app.parts, sol, i) === 'charge' ? `charge${Math.floor(Math.abs(app.parts[i].volts) / 0.5)}` : capState(app.parts, sol, i))).join();
+  if (key !== capKey) energyStale = true;
+  capKey = key;
+  if (app.view === 'circuit') {
+    updateHud();
+    updateNow();
+  }
+}
+
 function renderMicro(dt, time, showEnergy) {
   const amp = Math.abs(sol.current[app.slot] ?? 0);
   const batteries = app.view === 'ohm' ? coilVolts() / CELL_V : 0;
@@ -452,9 +485,10 @@ function frame(now) {
   }
   updateTimer();
   if (app.zoom) advanceZoom(dt);
+  runCaps(real);
   if (!app.front && app.view === 'circuit') {
     const seconds = Math.floor(app.watched);
-    app.watched += dt;
+    app.watched += real;
     if (Math.floor(app.watched) !== seconds) updateHud();
   }
   const showEnergy = $('showEnergy').checked;

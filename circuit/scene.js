@@ -9,7 +9,12 @@ const Y = new THREE.Vector3(0, 1, 0);
 const BULB_FULL = 0.37; // W, one bulb on one battery
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
+const CAP_MARK_V = 0.25;
+const CAP_MARKS = 18; // for 4.5 V
 const mats = {
+  lack: new THREE.SpriteMaterial({ color: 0xff7a6a, transparent: true }),
+  plate: std({ color: 0xc8d2d8, transparent: true, opacity: 0.35, depthWrite: false }),
+  surplus: std({ color: 0x4aa8ff, emissive: 0x12304e }),
   tube: std({ color: 0xe0a070, transparent: true, opacity: 0.22, depthWrite: false }),
   terminal: std({ color: 0x66747d }),
   screw: std({ color: 0xd9dfe2, metalness: 0.4 }),
@@ -127,6 +132,7 @@ export function makeView(canvas) {
   let energyGroup = new THREE.Group();
   scene.add(partGroup, energyGroup, poleGroup);
   let glows = []; // { slot, wire, halo }
+  let stores = []; // { slot, sides: [marks at the a side, marks at the b side] } of the capacitors
   let carriers = []; // one entry per electron
   const offset = SLOTS.map(() => 0);
 
@@ -171,7 +177,7 @@ export function makeView(canvas) {
     };
     const end = s.len / 2;
     if (p.kind === 'wire' || p.kind === 'bulb' || p.kind === 'coil') tube(-end, end);
-    if (p.kind === 'cell' || p.kind === 'switch') {
+    if (p.kind === 'cell' || p.kind === 'switch' || p.kind === 'cap') {
       tube(-end, -body / 2);
       tube(body / 2, end);
     }
@@ -231,6 +237,36 @@ export function makeView(canvas) {
       g.add(wire, glass, halo);
       glows.push({ slot: i, wire, halo });
     }
+    if (p.kind === 'cap') {
+      const shell = own(new THREE.CylinderGeometry(0.95, 0.95, body, 28), std({ color: 0x6fa8ff, transparent: true, opacity: 0.16, depthWrite: false }), true);
+      g.add(shell);
+      const plus = sign('＋');
+      const sides = [-1, 1].map((end) => {
+        const plate = own(new THREE.CylinderGeometry(0.85, 0.85, 0.1, 28), mats.plate);
+        plate.position.y = 0.5 * end;
+        const lead = own(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 12), mats.metal);
+        lead.position.y = 0.8 * end;
+        g.add(plate, lead);
+        // places for the marks, spread evenly over the inner face
+        return Array.from({ length: CAP_MARKS }, (_, k) => {
+          const r = 0.76 * Math.sqrt((k + 0.5) / CAP_MARKS);
+          const at = [r * Math.cos(2.4 * k), 0.36 * end, r * Math.sin(2.4 * k)];
+          const less = plus.clone();
+          less.material = mats.lack;
+          less.scale.setScalar(0.5);
+          less.renderOrder = 2;
+          const more = new THREE.Mesh(unit.sphere, mats.surplus);
+          more.scale.setScalar(0.12);
+          for (const mark of [less, more]) {
+            mark.position.set(...at);
+            g.add(mark);
+          }
+          return { less, more };
+        });
+      });
+      mats.lack.map ??= plus.material.map;
+      stores.push({ slot: i, sides });
+    }
     if (p.kind === 'coil') {
       const turns = p.long ? 16 : 8;
       const n = turns * 16;
@@ -244,13 +280,14 @@ export function makeView(canvas) {
     partGroup.add(g);
   }
 
-  const inBody = (p, s, x) => (p.kind === 'cell' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < bodyOf(p) / 2;
+  const inBody = (p, s, x) => (p.kind === 'cell' || p.kind === 'cap' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < bodyOf(p) / 2;
 
   function setCircuit(parts) {
     dispose(partGroup);
     partGroup = new THREE.Group();
     scene.add(partGroup);
     glows = [];
+    stores = [];
     carriers = [];
     let nIon = 0;
     for (const { userData } of picks) userData.frame.visible = parts[userData.slot].kind === 'empty';
@@ -492,6 +529,18 @@ export function makeView(canvas) {
       pushes.instanceMatrix.needsUpdate = true;
     }
 
+    // one mark for every CAP_MARK_V: electrons too many on the − side, too few on the + side
+    for (const { slot, sides } of stores) {
+      const { volts } = parts[slot];
+      sides.forEach((marks, end) => {
+        const isPlus = volts > 0 === (end === 1);
+        marks.forEach(({ less, more }, k) => {
+          const on = k < Math.round(Math.abs(volts) / CAP_MARK_V);
+          less.visible = on && isPlus;
+          more.visible = on && !isPlus;
+        });
+      });
+    }
     for (const g of glows) {
       const level = Math.min(1.3, Math.sqrt((front ? front.heat : sol.heat)[g.slot] / BULB_FULL));
       g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.6 * level, 0.28 + 0.25 * level);

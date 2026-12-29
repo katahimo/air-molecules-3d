@@ -8,6 +8,8 @@ export const CELL_V = 1.5;
 export const CELL_R = 0.5; // Ω inside one battery
 export const BULB_R = 5; // Ω, taken as constant
 export const COIL_R = 20; // Ω, about 2.3 m of copper wire 0.05 mm thick, wound up, at room temperature
+export const CAP_F = 1; // F, a large (electric double-layer) capacitor
+export const CAP_R = 0.2; // Ω inside it
 const WIRE_R = 0.002; // Ω, about 10 cm of the wire
 export const M_PER_UNIT = 0.02; // 1 unit of the 3D view stands for 2 cm
 
@@ -30,9 +32,9 @@ export const SLOTS = [
   const len = Math.hypot(bx - ax, bz - az);
   return { ...s, len, from: [ax, az], dir: [(bx - ax) / len, (bz - az) / len] };
 });
-export const PARTS = ['empty', 'wire', 'cell', 'bulb', 'coil', 'switch'];
+export const PARTS = ['empty', 'wire', 'cell', 'bulb', 'coil', 'cap', 'switch'];
 // length of the middle of a slot that the part itself takes up
-const BODY = { bulb: 1.4, switch: 1.6 };
+const BODY = { bulb: 1.4, switch: 1.6, cap: 2.2 };
 export function bodyOf(p) {
   if (p.kind === 'cell') return [2.4, 3.6, 4.6][p.cells - 1];
   if (p.kind === 'coil') return p.long ? 4.2 : 2.4;
@@ -46,12 +48,14 @@ export const SETTINGS = { cells: 1, thickWire: false, long: false, thick: false,
 export const resistanceOf = ({ long, thick, hot }) => ((long ? 2 : 1) * (hot ? 2 : 1)) / (thick ? 2 : 1);
 
 // plus: the end of the slot that the + side of a battery points to
-export const part = (kind) => ({ kind, plus: 'b', closed: false, ...SETTINGS });
+// volts: of a capacitor, positive when its b side is the + side
+export const part = (kind) => ({ kind, plus: 'b', closed: false, volts: 0, ...SETTINGS });
 const board = (...kinds) => kinds.map(part);
 export const PRESETS = {
   one: () => board('switch', 'empty', 'cell', 'bulb', 'empty', 'wire', 'empty'),
   series: () => board('switch', 'bulb', 'cell', 'empty', 'bulb', 'wire', 'wire'),
   coil: () => board('switch', 'empty', 'cell', 'coil', 'empty', 'wire', 'empty'),
+  cap: () => board('switch', 'wire', 'cell', 'cap', 'bulb', 'wire', 'wire'),
   parallel: () => board('switch', 'wire', 'cell', 'bulb', 'bulb', 'wire', 'wire'),
 };
 
@@ -59,10 +63,15 @@ export const conducts = (p) => p.kind !== 'empty' && !(p.kind === 'switch' && !p
 export function resistance(p) {
   if (p.kind === 'cell') return p.cells * CELL_R;
   if (p.kind === 'bulb') return BULB_R;
+  if (p.kind === 'cap') return CAP_R;
   if (p.kind === 'coil') return COIL_R * resistanceOf(p);
   return p.thickWire ? WIRE_R / 2 : WIRE_R;
 }
-const emf = (p) => (p.kind !== 'cell' ? 0 : (p.plus === 'b' ? 1 : -1) * p.cells * CELL_V); // rise from a to b
+// rise from a to b; at any one moment a capacitor acts like a battery of its present voltage
+function emf(p) {
+  if (p.kind === 'cap') return p.volts;
+  return p.kind === 'cell' ? (p.plus === 'b' ? 1 : -1) * p.cells * CELL_V : 0;
+}
 
 function solveLinear(m, rhs) {
   const n = rhs.length;
@@ -121,11 +130,37 @@ export function solve(parts) {
   return { volts, current, heat: current.map((amp, i) => amp * amp * resistance(parts[i])) };
 }
 
+// Lets the capacitors charge or discharge for dt seconds and returns the new solution.
+const CAP_STEP = 0.01; // s
+export function advanceCaps(parts, sol, dt) {
+  const caps = parts.flatMap((p, i) => (p.kind === 'cap' ? [i] : []));
+  let now = sol;
+  for (let left = dt; left > 1e-9 && caps.length; left -= CAP_STEP) {
+    const h = Math.min(left, CAP_STEP);
+    for (const i of caps) {
+      const next = parts[i].volts - (now.current[i] * h) / CAP_F;
+      // the long faint end of the discharge is cut off
+      parts[i].volts = Math.abs(next) < 0.05 && Math.abs(next) < Math.abs(parts[i].volts) ? 0 : next;
+    }
+    now = solve(parts);
+  }
+  return now;
+}
+// 'charge', 'discharge' or 'rest' of the capacitor in slot i
+export function capState(parts, sol, i) {
+  if (Math.abs(sol.current[i]) < 0.01) return 'rest';
+  return sol.current[i] * parts[i].volts > 0 ? 'discharge' : 'charge';
+}
+
 // m/s in the connecting wires; the same current needs only half the speed in a wire with twice the cross-section
 export const driftSpeed = (amp, thickWire = false) => Math.abs(amp) / (N_CU * E_CHARGE * WIRE_AREA * (thickWire ? 2 : 1));
 export const electronsPerSecond = (amp) => Math.abs(amp) / E_CHARGE;
 export const SHORT_A = 2.2; // more than this through a battery is a short circuit here
-export const isShort = (parts, sol) => parts.some((p, i) => p.kind === 'cell' && Math.abs(sol.current[i]) > SHORT_A);
+// the rush into an empty capacitor is soon over and does not count
+export function isShort(parts, sol) {
+  const lasting = parts.some((p) => p.kind === 'cap') ? solve(parts.map((p) => (p.kind === 'cap' ? part('empty') : p))) : sol;
+  return parts.some((p, i) => p.kind === 'cell' && Math.abs(lasting.current[i]) > SHORT_A);
+}
 
 // Distance along the parts from the nearest closed switch to every joint, in units of the 3D view.
 export function switchDistance(parts) {

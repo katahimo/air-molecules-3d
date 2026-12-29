@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BULB_R, CELL_R, CELL_V, COIL_R, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
+import { BULB_R, CELL_R, CELL_V, CAP_F, CAP_R, COIL_R, advanceCaps, capState, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
 import { energyLines, makeField } from '../circuit/field.js';
 
 const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
@@ -128,4 +128,42 @@ test('three batteries on ordinary boards are not taken for a short circuit', () 
     assert.equal(isShort(parts, solve(parts)), false, name);
     assert.ok(energyLines(parts, solve(parts)).every((l) => l.reached), name);
   }
+});
+
+const run = (parts, seconds) => advanceCaps(parts, solve(parts), seconds);
+
+test('a charged capacitor keeps the bulb lit for seconds after the switch is opened', () => {
+  const parts = closed('cap');
+  const full = run(parts, 15);
+  const cap = parts.findIndex((p) => p.kind === 'cap');
+  const bulb = parts.findIndex((p) => p.kind === 'bulb');
+  near(Math.abs(parts[cap].volts), (CELL_V * BULB_R) / (BULB_R + CELL_R), 0.01);
+  assert.equal(capState(parts, full, cap), 'rest');
+  const start = Math.abs(parts[cap].volts);
+  for (const p of parts) p.closed = false;
+  const before = Math.sign(full.current[bulb]);
+  const tau = (BULB_R + CAP_R) * CAP_F;
+  const later = run(parts, tau);
+  near(Math.abs(parts[cap].volts), start / Math.E, 0.01);
+  assert.equal(capState(parts, later, cap), 'discharge');
+  assert.equal(Math.sign(later.current[bulb]), before); // the bulb's current keeps its direction
+  assert.ok(energyLines(parts, later).length > 0 && energyLines(parts, later).every((l) => l.reached));
+  assert.ok(run(parts, 5 * tau).current.every((amp) => amp === 0));
+});
+
+test('energy flows into the bulb and the capacitor while it is being charged', () => {
+  for (const cells of [1, 3]) {
+    const parts = closed('cap').map((p) => ({ ...p, cells }));
+    const sol = run(parts, 0.5);
+    const lines = energyLines(parts, sol);
+    assert.deepEqual([...new Set(lines.map((l) => parts[l.slot].kind))].sort(), ['bulb', 'cap']);
+    assert.ok(lines.every((l) => l.reached), `${lines.filter((l) => !l.reached).length} of ${lines.length} lost`);
+    assert.equal(isShort(parts, solve(parts)), false);
+  }
+});
+
+test('a capacitor in the only way through stops the current once it is full', () => {
+  const parts = closed('one').map((p, i) => (i === 5 ? { ...part('cap'), closed: true } : p));
+  assert.ok(cellAmp(parts) > 0.2);
+  assert.ok(run(parts, 60).current.every((amp) => Math.abs(amp) < 1e-3));
 });

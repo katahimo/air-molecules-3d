@@ -1,7 +1,7 @@
 // Energy flow around the circuit, calculated rather than drawn by hand: the Poynting vector S = E × H.
 // E comes from the charge that has to sit on the surface of the parts to give them their potentials,
 // H from the current (Biot-Savart). Lengths are units of the 3D view, S is in W per unit².
-import { SLOTS, bodyOf, conducts, solveLinear, voltsAt } from './circuit.js';
+import { SLOTS, bodyOf, capState, conducts, solveLinear, voltsAt } from './circuit.js';
 
 const STEP = 0.4; // length of one charged piece
 const SOFT = 0.25; // radius of a charged piece
@@ -66,14 +66,16 @@ export function bodyDistance(i, p, [x, y, z]) {
   return Math.hypot(over, y, rx * s.dir[1] - rz * s.dir[0]);
 }
 
-// Lines along S that end at the bulbs and coils, each traced backwards to the battery it comes from.
+// Lines along S that end at the bulbs, the coils and the capacitors being charged, each traced backwards to
+// the battery or the discharging capacitor it comes from.
 export function energyLines(parts, sol, perRing = 6) {
   const lines = [];
-  const cells = parts.flatMap((p, i) => (p.kind === 'cell' && sol.current[i] !== 0 ? [i] : []));
-  if (!cells.length) return lines;
+  const sources = parts.flatMap((p, i) => ((p.kind === 'cell' && sol.current[i] !== 0) || (p.kind === 'cap' && capState(parts, sol, i) === 'discharge') ? [i] : []));
+  if (!sources.length) return lines;
   const field = makeField(parts, sol);
   parts.forEach((p, i) => {
-    if ((p.kind !== 'bulb' && p.kind !== 'coil') || sol.heat[i] < 1e-6) return;
+    const takes = p.kind === 'cap' ? capState(parts, sol, i) === 'charge' && Math.abs(p.volts) > 0.2 : (p.kind === 'bulb' || p.kind === 'coil') && sol.heat[i] > 1e-5;
+    if (!takes) return;
     const s = SLOTS[i];
     for (const off of [-0.29 * bodyOf(p), 0.29 * bodyOf(p)]) {
       for (let k = 0; k < perRing; k++) {
@@ -93,7 +95,7 @@ export function energyLines(parts, sol, perRing = 6) {
           const full = back(at.map((c, a) => c + half[a]), TRACE);
           at = at.map((c, a) => c + full[a]);
           points.push(at);
-          reached = cells.some((c) => bodyDistance(c, parts[c], at) < 0.6);
+          reached = sources.some((c) => bodyDistance(c, parts[c], at) < 0.6);
         }
         lines.push({ slot: i, reached, points: points.reverse() }); // battery → bulb
       }
