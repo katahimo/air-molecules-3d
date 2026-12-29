@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, driftSpeed, isShort, part, solve } from '../circuit/circuit.js';
+import { energyLines, makeField } from '../circuit/field.js';
+
+const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
+function closed(name) {
+  const parts = PRESETS[name]();
+  for (const p of parts) p.closed = true;
+  return parts;
+}
+const cellAmp = (parts) => Math.abs(solve(parts).current[parts.findIndex((p) => p.kind === 'cell')]);
+
+test('1 A in a 1 mm² copper wire drifts at about 0.07 mm/s', () => {
+  near(driftSpeed(1) * 1000, 0.0735, 0.005);
+});
+
+test('currents follow Ohm\'s law for one bulb, two in series and two in parallel', () => {
+  near(cellAmp(closed('one')), CELL_V / (BULB_R + CELL_R), 0.01);
+  near(cellAmp(closed('series')), CELL_V / (2 * BULB_R + CELL_R), 0.01);
+  near(cellAmp(closed('parallel')), CELL_V / (BULB_R / 2 + CELL_R), 0.01);
+});
+
+test('an open switch stops the current everywhere', () => {
+  for (const make of Object.values(PRESETS)) assert.ok(solve(make()).current.every((amp) => amp === 0));
+});
+
+test('as many electrons leave every joint as arrive, for any board', () => {
+  const kinds = ['empty', 'wire', 'cell', 'bulb', 'switch'];
+  for (let code = 0; code < 5 ** 7; code += 7) {
+    const parts = SLOTS.map((_, i) => ({ ...part(kinds[Math.floor(code / 5 ** i) % 5]), closed: true }));
+    const { current } = solve(parts);
+    NODES.forEach((_, n) => {
+      const sum = SLOTS.reduce((t, s, i) => t + (s.a === n ? current[i] : 0) - (s.b === n ? current[i] : 0), 0);
+      assert.ok(Math.abs(sum) < 1e-6, `board ${code}, joint ${n}: ${sum}`);
+    });
+  }
+});
+
+test('a battery joined to itself by wire counts as a short circuit, a bulb does not', () => {
+  const parts = closed('one');
+  assert.equal(isShort(parts, solve(parts)), false);
+  parts[3] = part('wire');
+  assert.equal(isShort(parts, solve(parts)), true);
+});
+
+// total S through a sphere around the middle of a slot
+function outflow(parts, sol, i, radius) {
+  const field = makeField(parts, sol);
+  const s = SLOTS[i];
+  const c = [s.from[0] + (s.dir[0] * s.len) / 2, 0, s.from[1] + (s.dir[1] * s.len) / 2];
+  const N = 20000;
+  let sum = 0;
+  for (let k = 0; k < N; k++) {
+    const y = 1 - (2 * (k + 0.5)) / N;
+    const r = Math.sqrt(1 - y * y);
+    const a = k * Math.PI * (3 - Math.sqrt(5));
+    const u = [r * Math.cos(a), y, r * Math.sin(a)];
+    const v = field(u.map((x, d) => c[d] + radius * x));
+    sum += u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  }
+  return (sum * 4 * Math.PI * radius * radius) / N;
+}
+
+test('the energy that flows through space into a bulb equals the heat of the bulb', () => {
+  const parts = closed('one');
+  const sol = solve(parts);
+  near(outflow(parts, sol, 3, 1.8), -sol.heat[3], 0.1);
+  near(outflow(parts, sol, 2, 2), sol.heat[3], 0.1);
+});
+
+test('every energy line leads from a battery to a bulb', () => {
+  for (const name of Object.keys(PRESETS)) {
+    const parts = closed(name);
+    const lines = energyLines(parts, solve(parts));
+    const lost = lines.filter((l) => !l.reached).length;
+    assert.ok(lines.length > 0 && lost === 0, `${name}: ${lost} of ${lines.length} lines are lost`);
+  }
+});

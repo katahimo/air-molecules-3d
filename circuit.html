@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>電子が見える回路</title>
+    <link rel="stylesheet" href="circuit/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 data-t="title"></h1>
+      <span class="trial" data-t="trial"></span>
+      <div id="textMode" class="seg">
+        <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
+      </div>
+      <p id="lead" data-t="lead"></p>
+    </header>
+
+    <main>
+      <section id="view">
+        <div id="stage">
+          <canvas></canvas>
+          <div id="status" class="hud" role="status"></div>
+          <div id="speedNote" class="hud"></div>
+        </div>
+        <div id="legend" data-t="legend"></div>
+      </section>
+
+      <section id="panel">
+        <div class="row">
+          <button type="button" id="switchBtn"></button>
+          <button type="button" id="slowBtn" data-t="slow"></button>
+        </div>
+        <fieldset>
+          <legend data-t="showLbl"></legend>
+          <label><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
+          <label><input type="checkbox" id="showEnergy" /><span data-t="energyLbl"></span></label>
+        </fieldset>
+        <fieldset>
+          <legend data-t="speedLbl"></legend>
+          <div id="speed" class="seg">
+            <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend data-t="buildLbl"></legend>
+          <div id="presets" class="row">
+            <button type="button" data-preset="one" data-t="presetOne"></button><button type="button" data-preset="series" data-t="presetSeries"></button><button type="button" data-preset="parallel" data-t="presetParallel"></button>
+          </div>
+          <p class="help" data-t="buildHelp"></p>
+          <div id="map"></div>
+          <div id="palette" class="row"></div>
+          <div id="partInfo"></div>
+        </fieldset>
+      </section>
+    </main>
+
+    <section id="notes">
+      <h2 data-t="notesTitle"></h2>
+      <div data-t="notes"></div>
+    </section>
+
+    <script type="module" src="circuit/main.js"></script>
+  </body>
+</html>

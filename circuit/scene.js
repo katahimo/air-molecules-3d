@@ -1,0 +1,338 @@
+// 3D view of the board. Reads the circuit and draws it; never changes it.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BODY, M_PER_UNIT, NODES, SLOTS, conducts, distanceAt, driftSpeed } from './circuit.js';
+
+const TUBE = 0.36;
+const SPACING = 0.5; // between neighbouring electrons
+const Y = new THREE.Vector3(0, 1, 0);
+const BULB_FULL = 0.37; // W, one bulb on one battery
+
+const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
+const mats = {
+  tube: std({ color: 0xe0a070, transparent: true, opacity: 0.22, depthWrite: false }),
+  joint: std({ color: 0xb8703a, metalness: 0.4 }),
+  cell: std({ color: 0x3c4650 }),
+  cellTop: std({ color: 0xc98f2b, metalness: 0.3 }),
+  metal: std({ color: 0xb9c2c8, metalness: 0.5 }),
+  base: std({ color: 0x5d6b73 }),
+  slot: new THREE.LineBasicMaterial({ color: 0x4b6877 }),
+  pick: new THREE.MeshBasicMaterial({ visible: false }),
+  chosen: new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.16, depthWrite: false }),
+  line: new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.3, depthWrite: false }),
+};
+const unit = {
+  tube: new THREE.CylinderGeometry(TUBE, TUBE, 1, 20, 1, true),
+  sphere: new THREE.SphereGeometry(1, 16, 12),
+  cone: new THREE.ConeGeometry(0.11, 0.34, 10),
+};
+
+function sign(text) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.font = 'bold 60px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 32, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.setScalar(0.9);
+  return s;
+}
+
+// a slot's own axes: local y runs from the a end to the b end, the middle is the origin
+function slotFrame(s) {
+  const g = new THREE.Group();
+  g.position.set(s.from[0] + (s.dir[0] * s.len) / 2, 0, s.from[1] + (s.dir[1] * s.len) / 2);
+  g.quaternion.setFromUnitVectors(Y, new THREE.Vector3(s.dir[0], 0, s.dir[1]));
+  return g;
+}
+
+export function makeView(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x10222c);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x506070, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(4, 12, 6);
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.minDistance = 5;
+  controls.maxDistance = 45;
+
+  const outline = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+  const picks = SLOTS.map((s, i) => {
+    const g = slotFrame(s);
+    const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, s.len - 1.2, 8), mats.pick);
+    pick.userData = { slot: i };
+    const frame = new THREE.LineSegments(outline, mats.slot);
+    frame.scale.set(1.1, s.len - 1.2, 1.1);
+    pick.userData.frame = frame;
+    g.add(pick, frame);
+    scene.add(g);
+    return pick;
+  });
+  const chosen = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24), mats.chosen);
+  scene.add(chosen);
+
+  const jointMeshes = NODES.map(([x, z]) => {
+    const m = new THREE.Mesh(unit.sphere, mats.joint);
+    m.position.set(x, 0, z);
+    m.scale.setScalar(0.46);
+    scene.add(m);
+    return m;
+  });
+
+  const instanced = (geo, mat, n) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.frustumCulled = false;
+    m.count = 0;
+    scene.add(m);
+    return m;
+  };
+  const electrons = instanced(unit.sphere, std({ color: 0x4aa8ff, emissive: 0x1c5fae }), 120);
+  const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 400);
+  const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
+  const energyArrows = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0xffc552 }), 3000);
+
+  let partGroup = new THREE.Group();
+  let energyGroup = new THREE.Group();
+  scene.add(partGroup, energyGroup);
+  let glows = []; // { slot, wire, halo }
+  let carriers = []; // one entry per electron
+  const offset = SLOTS.map(() => 0);
+
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const size = new THREE.Vector3();
+
+  function dispose(group) {
+    scene.remove(group);
+    group.traverse((o) => {
+      if (o.userData.own) {
+        o.geometry.dispose();
+        if (o.userData.ownMaterial) o.material.dispose();
+      }
+      if (o.isSprite) {
+        o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+  }
+  function own(geo, mat, ownMaterial = false) {
+    const m = new THREE.Mesh(geo, mat);
+    m.userData = { own: true, ownMaterial };
+    return m;
+  }
+
+  function buildPart(p, i) {
+    const s = SLOTS[i];
+    const g = slotFrame(s);
+    const tube = (from, to) => {
+      const t = new THREE.Mesh(unit.tube, mats.tube);
+      t.position.y = (from + to) / 2;
+      t.scale.y = to - from;
+      g.add(t);
+    };
+    const end = s.len / 2;
+    if (p.kind === 'wire' || p.kind === 'bulb') tube(-end, end);
+    if (p.kind === 'cell' || p.kind === 'switch') {
+      tube(-end, -BODY[p.kind] / 2);
+      tube(BODY[p.kind] / 2, end);
+    }
+    if (p.kind === 'cell') {
+      const up = p.plus === 'b' ? 1 : -1;
+      const can = own(new THREE.CylinderGeometry(0.72, 0.72, 1.6, 28), mats.cell);
+      can.position.y = -0.3 * up;
+      const top = own(new THREE.CylinderGeometry(0.72, 0.72, 0.5, 28), mats.cellTop);
+      top.position.y = 0.75 * up;
+      const nib = own(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 20), mats.metal);
+      nib.position.y = 1.1 * up;
+      const plus = sign('＋');
+      plus.position.y = 0.75 * up;
+      const minus = sign('−');
+      minus.position.y = -0.75 * up;
+      g.add(can, top, nib, plus, minus);
+    }
+    if (p.kind === 'switch') {
+      for (const y of [-0.8, 0.8]) {
+        const post = new THREE.Mesh(unit.sphere, mats.metal);
+        post.scale.setScalar(0.42);
+        post.position.y = y;
+        g.add(post);
+      }
+      if (p.closed) tube(-0.8, 0.8);
+      else {
+        // the lever stands up in world space, so it is placed outside the slot's own axes
+        const lever = own(new THREE.CylinderGeometry(0.13, 0.13, 1.7, 12), mats.metal);
+        d.set(s.dir[0], 1.1, s.dir[1]).normalize();
+        lever.quaternion.setFromUnitVectors(Y, d);
+        lever.position.copy(g.position).add(v.set(s.dir[0] * -0.8, 0, s.dir[1] * -0.8)).addScaledVector(d, 0.85);
+        partGroup.add(lever);
+      }
+    }
+    if (p.kind === 'bulb') {
+      const coil = [];
+      for (let k = 0; k <= 160; k++) {
+        const a = (k / 160) * 2 * Math.PI * 6;
+        coil.push(new THREE.Vector3(0.42 * Math.cos(a), -0.7 + (1.4 * k) / 160, 0.42 * Math.sin(a)));
+      }
+      const wire = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 200, 0.035, 6), new THREE.MeshBasicMaterial(), true);
+      const glass = own(new THREE.SphereGeometry(1.15, 28, 20), std({ color: 0xffffff, transparent: true, opacity: 0.13, roughness: 0.1, depthWrite: false }), true);
+      const halo = own(new THREE.SphereGeometry(1.13, 28, 20), new THREE.MeshBasicMaterial({ color: 0xffdf70, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), true);
+      g.add(wire, glass, halo);
+      glows.push({ slot: i, wire, halo });
+    }
+    partGroup.add(g);
+  }
+
+  const inBody = (p, s, x) => (p.kind === 'cell' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < BODY[p.kind] / 2;
+
+  function setCircuit(parts) {
+    dispose(partGroup);
+    partGroup = new THREE.Group();
+    scene.add(partGroup);
+    glows = [];
+    carriers = [];
+    let nIon = 0;
+    for (const { userData } of picks) userData.frame.visible = parts[userData.slot].kind === 'empty';
+    parts.forEach((p, i) => {
+      if (p.kind === 'empty') return;
+      buildPart(p, i);
+      const s = SLOTS[i];
+      for (let k = 0; k < s.len / SPACING; k++) {
+        carriers.push({ slot: i, x: k * SPACING, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
+      }
+      for (let x = 0.5; x < s.len; x += 0.5) {
+        if (inBody(p, s, x)) continue;
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 + Math.PI / 4;
+          const side = 0.24 * Math.cos(a);
+          m4.makeScale(0.085, 0.085, 0.085).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, 0.24 * Math.sin(a), s.from[1] + s.dir[1] * x + s.dir[0] * side);
+          ions.setMatrixAt(nIon++, m4);
+        }
+      }
+    });
+    ions.count = nIon;
+    ions.instanceMatrix.needsUpdate = true;
+    jointMeshes.forEach((m, n) => {
+      m.visible = SLOTS.some((s, i) => parts[i].kind !== 'empty' && (s.a === n || s.b === n));
+    });
+  }
+
+  function setEnergy(lines) {
+    dispose(energyGroup);
+    energyGroup = new THREE.Group();
+    scene.add(energyGroup);
+    let n = 0;
+    for (const { points } of lines) {
+      const pts = points.map((p) => new THREE.Vector3(...p));
+      const curve = new THREE.CatmullRomCurve3(pts.filter((_, k) => k % 3 === 0 || k === pts.length - 1));
+      energyGroup.add(own(new THREE.TubeGeometry(curve, Math.ceil(pts.length / 2), 0.022, 5), mats.line));
+      for (let k = 6; k < pts.length - 1 && n < energyArrows.instanceMatrix.count; k += 12) {
+        q.setFromUnitVectors(Y, d.subVectors(pts[k + 1], pts[k]).normalize());
+        energyArrows.setMatrixAt(n++, m4.compose(pts[k], q, size.set(1, 1, 1)));
+      }
+    }
+    energyArrows.count = n;
+    energyArrows.instanceMatrix.needsUpdate = true;
+  }
+
+  function setChosen(i) {
+    const s = SLOTS[i];
+    const g = slotFrame(s);
+    chosen.position.copy(g.position);
+    chosen.quaternion.copy(g.quaternion);
+    chosen.scale.set(1.25, s.len - 0.9, 1.25);
+  }
+
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  function home() {
+    resize();
+    controls.target.set(0, 0, 0.2);
+    camera.position.set(0, 0.86, 0.62).normalize().multiplyScalar(Math.max(16, 23.5 / camera.aspect));
+    controls.update();
+  }
+
+  // a tap, not a drag, picks a slot
+  function onPick(callback) {
+    let down = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      down = [e.clientX, e.clientY];
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+      const r = canvas.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+      const hit = ray.intersectObjects(picks)[0];
+      if (hit) callback(hit.object.userData.slot);
+    });
+  }
+
+  // front: null in the steady state, or { reach, dist } while the change spreads from the switch
+  function render({ parts, sol, dt, time, speedUp, front, showElectrons, showEnergy }) {
+    electrons.visible = ions.visible = showElectrons;
+    energyArrows.visible = energyGroup.visible = showEnergy && !front;
+    pushes.visible = !!front;
+
+    SLOTS.forEach((s, i) => {
+      // electrons run against the current
+      if (!front) offset[i] -= ((Math.sign(sol.current[i]) * driftSpeed(sol.current[i])) / M_PER_UNIT) * speedUp * dt;
+      offset[i] = ((offset[i] % s.len) + s.len) % s.len;
+    });
+    let n = 0;
+    for (const c of carriers) {
+      const s = SLOTS[c.slot];
+      const f = c.phase;
+      const wobble = 0.06 * Math.sin(9 * time + f[0]) + 0.05 * Math.sin(14.3 * time + f[1]);
+      const x = ((c.x + offset[c.slot]) % s.len) + wobble;
+      if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
+      const side = 0.12 * Math.sin(7.7 * time + f[2]) + 0.06 * Math.sin(12.1 * time + f[3]);
+      const y = 0.16 * Math.sin(8.3 * time + f[4]);
+      m4.makeScale(0.13, 0.13, 0.13).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
+      electrons.setMatrixAt(n++, m4);
+    }
+    electrons.count = n;
+    electrons.instanceMatrix.needsUpdate = true;
+
+    if (front) {
+      let k = 0;
+      SLOTS.forEach((s, i) => {
+        if (!conducts(parts[i]) || !sol.current[i]) return;
+        const way = -Math.sign(sol.current[i]);
+        q.setFromUnitVectors(Y, d.set(s.dir[0] * way, 0, s.dir[1] * way));
+        for (let x = 0.75; x < s.len; x += 0.75) {
+          if (parts[i].kind === 'cell' && Math.abs(x - s.len / 2) < BODY.cell / 2) continue;
+          if (distanceAt(parts, front.dist, i, x) > front.reach) continue;
+          v.set(s.from[0] + s.dir[0] * x, 0.62, s.from[1] + s.dir[1] * x);
+          pushes.setMatrixAt(k++, m4.compose(v, q, size.set(1.5, 1.3, 1.5)));
+        }
+      });
+      pushes.count = k;
+      pushes.instanceMatrix.needsUpdate = true;
+    }
+
+    for (const g of glows) {
+      const level = front ? 0 : Math.min(1.3, Math.sqrt(sol.heat[g.slot] / BULB_FULL));
+      g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.6 * level, 0.28 + 0.25 * level);
+      g.halo.material.opacity = 0.42 * level;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  return { setCircuit, setEnergy, setChosen, resize, home, onPick, render };
+}
