@@ -14,10 +14,18 @@
       #thick { font-size: 34px; font-weight: 700; line-height: 1.2; }
       #perf { right: 16px; top: 12px; font-size: 12px; text-align: right; opacity: 0.8; }
       #bar { height: 3px; margin: 2px 0 0 auto; border: solid #fff; border-width: 0 2px 2px; }
-      #note { left: 16px; right: 16px; bottom: 64px; font-size: 12.5px; opacity: 0.85; }
-      #ctl { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px; }
+      #bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; pointer-events: none; }
+      #note { position: static; margin-bottom: 8px; font-size: 12.5px; opacity: 0.85; }
+      #ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px; }
+      #ctl > * { pointer-events: auto; }
       button, select { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #89a; background: #14305c; color: #fff; }
-      @media (max-width: 600px) { #note { bottom: 104px; } }
+      @media (max-width: 600px) { #ctl { gap: 6px 8px; font-size: 13px; } #ctl button, #ctl select { padding: 4px 7px; } }
+      dialog { max-width: 620px; max-height: 84vh; overflow: auto; box-sizing: border-box; border: 0; border-radius: 10px; color: #222; font-size: 14px; line-height: 1.7; }
+      dialog h2 { font-size: 18px; margin: 0; }
+      dialog h3 { font-size: 15px; margin: 14px 0 0; }
+      dialog p, dialog ul { margin: 6px 0; }
+      table { border-collapse: collapse; }
+      td, th { border: 1px solid #ccc; padding: 3px 10px; text-align: right; }
       #loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; background: #0a1a33; }
     </style>
     <script type="importmap">
@@ -34,13 +42,17 @@
       <canvas></canvas>
       <div id="info" class="hud">氷の壁の長さ<div id="thick"></div><div id="count"></div></div>
       <div id="perf" class="hud"><div id="stats"></div><div id="nm"></div><div id="bar"></div></div>
-      <div id="note" class="hud">冷たい板（左）から水が凍っていく。赤と白 = 水、青 = 氷、黄色 = いま凍った分子。まわりは全部水で、氷の近くの分子だけを表示。凍る場所は事前に決めている。本物は、分子がくっついたり離れたりをくり返しながら、もっと不規則に、ずっとゆっくり凍る。</div>
+      <div id="bottom">
+      <div id="note" class="hud">赤と白 = 水、青 = 氷、黄色 = いま凍った分子。左の冷たい板から、くっついたり離れたりをくり返しながら氷が育つ。並ぶ位置は事前に決めていて、どこから埋まるかは偶然。凍る速さは熱の計算から求め、500 倍に早回し。</div>
       <div id="ctl">
         <label>大きさ <select id="size"><option value="12,4,7">約 2,700 個</option><option value="22,5,11" selected>約 1 万個</option><option value="44,5,11">約 2 万個</option></select></label>
-        <label>速さ <select id="speed"><option value="1">×0.5</option><option value="2" selected>×1</option><option value="4">×2</option></select></label>
+        <label>板の温度 <select id="plateC"><option value="-10">−10 ℃</option><option value="-5">−5 ℃</option><option value="-2">−2 ℃</option></select></label>
+        <label>再生 <select id="speed"><option value="1">×0.5</option><option value="2" selected>×1</option><option value="4">×2</option></select></label>
         <label><input id="small" type="checkbox" /> 小さく表示</label>
-        <button id="pause">一時停止</button><button id="reset">はじめから</button>
+        <button id="more">本物ならどれくらい？</button><button id="pause">一時停止</button><button id="reset">はじめから</button>
       </div>
+      </div>
+      <dialog id="calc"><div id="calcBody"></div><form method="dialog"><button>閉じる</button></form></dialog>
       <div id="loading">準備中…</div>
     </div>
     <script type="module" src="main.js"></script>
