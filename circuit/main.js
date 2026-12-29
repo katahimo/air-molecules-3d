@@ -22,7 +22,7 @@ const app = {
   step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
   playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
-  zoom: null, // { to, slot, f } while the camera flies into a part
+  zoom: null, // { to, legs, f } while the camera flies to another view; a leg is { slot, s }, slot null = whole board
   // slow motion: { phase: 'before', left } with the switch still open, then { phase: 'spread', ns, end, dist, heat }
   front: null,
 };
@@ -82,19 +82,43 @@ function show(name) {
   $('showEnergy').checked = !!app.energy[name];
   app.view = name;
   app.slot = name === 'circuit' ? null : slotOf(name);
+  if (name === 'bulb') sims.bulb.settle(sol.heat[app.slot]);
   for (const [key, m] of Object.entries(micro)) m.activate(key === name);
   if (name === 'circuit') view.home();
   $('speedNote').hidden = false;
   applyTexts();
 }
+// flies there: out of the present part to the whole board, then into the next part
 function open(name) {
-  const slot = name === 'circuit' ? null : slotOf(name);
-  if (app.view !== 'circuit' || slot === null || matchMedia('(prefers-reduced-motion: reduce)').matches) show(name);
-  else {
-    app.front = null;
-    app.zoom = { to: name, slot, f: 0 };
-    updatePanel();
+  if (name === (app.zoom?.to ?? app.view)) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    show(name);
+    return;
   }
+  const legs = [];
+  const from = app.slot;
+  if (app.view !== 'circuit') {
+    show('circuit');
+    view.jumpTo(from);
+    legs.push({ slot: null, s: 0.9 });
+    if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
+  } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
+  if (name !== 'circuit') legs.push({ slot: slotOf(name), s: 0.9 });
+  app.front = null;
+  app.zoom = { to: name, legs, f: 0 };
+  view.startFlight(legs[0].slot);
+  updatePanel();
+  updateHud();
+}
+function advanceZoom(dt) {
+  const { zoom } = app;
+  zoom.f = Math.min(1, zoom.f + dt / zoom.legs[0].s);
+  view.fly(zoom.f);
+  if (zoom.f < 1) return;
+  zoom.legs.shift();
+  zoom.f = 0;
+  if (zoom.legs.length) view.startFlight(zoom.legs[0].slot);
+  else show(zoom.to);
 }
 
 function updateHud() {
@@ -122,7 +146,7 @@ function updateHud() {
 
 function updatePanel() {
   const words = t();
-  for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.view);
+  for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.zoom?.to ?? app.view);
   for (const b of document.querySelectorAll('#views button')) {
     b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
     b.disabled = b.dataset.view !== 'circuit' && slotOf(b.dataset.view) === null;
@@ -187,6 +211,7 @@ function setAllSwitches(closed) {
 }
 
 function setStep(step, seconds = 0) {
+  if (app.view !== 'bulb') return; // still on the way there
   // the steps need a current
   if (step && !sol.current[app.slot]) setAllSwitches(true);
   app.step = step;
@@ -256,6 +281,7 @@ for (const b of document.querySelectorAll('#textMode button')) {
 $('switchBtn').addEventListener('click', () => setAllSwitches(app.parts.some((p) => p.kind === 'switch' && !p.closed)));
 const BEFORE_S = 7; // time to look at the circuit before the switch closes
 $('slowBtn').addEventListener('click', () => {
+  if (app.zoom) show('circuit');
   setAllSwitches(false);
   view.setPoles(app.parts, sides(app.parts, sol), switchDistance(app.parts.map((p) => ({ ...p, closed: true }))));
   app.front = { phase: 'before', left: BEFORE_S };
@@ -325,11 +351,7 @@ function frame(now) {
     }
     updateHud();
   }
-  if (app.zoom) {
-    app.zoom.f = Math.min(1, app.zoom.f + dt / 0.9);
-    view.zoom(app.zoom.slot, app.zoom.f);
-    if (app.zoom.f === 1) show(app.zoom.to);
-  }
+  if (app.zoom) advanceZoom(dt);
   const showEnergy = $('showEnergy').checked;
   if (app.view !== 'circuit') {
     renderMicro(dt, now / 1000, showEnergy);

@@ -336,25 +336,36 @@ export function makeView(canvas) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+  // where the camera stands and looks: over the whole board (slot null), or right in front of one part
+  function pose(slot) {
+    const from = new THREE.Vector3(0, 0.86, 0.62).normalize().multiplyScalar(Math.max(16, 23.5 / camera.aspect));
+    if (slot === null) return { at: from, look: new THREE.Vector3(0, 0, 0.2) };
+    const look = slotFrame(SLOTS[slot]).position;
+    return { at: from.sub(look).normalize().multiplyScalar(0.9).add(look), look };
+  }
+  let flight = null; // { from, to, closing } while the camera moves by itself
+  function place({ at, look }) {
+    camera.position.copy(at);
+    controls.target.copy(look);
+    camera.lookAt(look);
+  }
   function home() {
     resize();
+    flight = null;
     controls.enabled = true;
-    controls.target.set(0, 0, 0.2);
-    camera.position.set(0, 0.86, 0.62).normalize().multiplyScalar(Math.max(16, 23.5 / camera.aspect));
+    place(pose(null));
     controls.update();
   }
-
-  // flies from the present position into a slot; f runs from 0 to 1
-  let flight = null;
-  function zoom(i, f) {
+  function startFlight(slot) {
     controls.enabled = false;
-    flight ??= { from: camera.position.clone(), look: controls.target.clone() };
+    flight = { from: { at: camera.position.clone(), look: controls.target.clone() }, to: pose(slot), closing: slot !== null };
+  }
+  // f runs from 0 to 1
+  function fly(f) {
     const e = f * f * (3 - 2 * f);
-    const to = slotFrame(SLOTS[i]).position;
-    v.copy(flight.look).lerp(to, Math.min(1, 1.6 * e));
-    camera.position.copy(flight.from).lerp(to.clone().addScaledVector(d.subVectors(flight.from, to).normalize(), 0.9), e);
-    camera.lookAt(v);
-    if (f >= 1) flight = null;
+    // the part stays in the middle of the picture while the camera is near it
+    const turn = flight.closing ? Math.min(1, 1.6 * e) : Math.max(0, 1.6 * e - 0.6);
+    place({ at: flight.from.at.clone().lerp(flight.to.at, e), look: flight.from.look.clone().lerp(flight.to.look, turn) });
   }
 
   // a tap, not a drag, picks a slot
@@ -436,5 +447,5 @@ export function makeView(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { renderer, zoom, setCircuit, setEnergy, setPoles, setChosen, resize, home, onPick, render };
+  return { renderer, startFlight, fly, jumpTo: (slot) => place(pose(slot)), setCircuit, setEnergy, setPoles, setChosen, resize, home, onPick, render };
 }

@@ -49,6 +49,12 @@ export class BulbSim {
     this.rayDue = 0;
   }
 
+  // the temperature of a bulb that has been running (or been off) for a while
+  settle(watt) {
+    this.kelvin = filamentKelvin(watt);
+    this.rays = [];
+  }
+
   anyDirection(length) {
     const x = 2 * this.random() - 1;
     const a = 2 * Math.PI * this.random();
