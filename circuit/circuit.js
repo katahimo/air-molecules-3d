@@ -130,6 +130,9 @@ export function solve(parts) {
   return { volts, current, heat: current.map((amp, i) => amp * amp * resistance(parts[i])) };
 }
 
+// voltage between the two ends of a part, as a meter would show it
+export const voltsOver = (sol, i) => Math.abs(sol.volts[SLOTS[i].a] - sol.volts[SLOTS[i].b]);
+
 // Lets the capacitors charge or discharge for dt seconds and returns the new solution.
 const CAP_STEP = 0.01; // s
 export function advanceCaps(parts, sol, dt) {

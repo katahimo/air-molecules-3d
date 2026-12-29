@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BULB_R, CELL_R, CELL_V, CAP_F, CAP_R, COIL_R, advanceCaps, capState, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
+import { BULB_R, CELL_R, CELL_V, CAP_F, CAP_R, COIL_R, advanceCaps, capState, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance, voltsOver } from '../circuit/circuit.js';
 import { energyLines, makeField } from '../circuit/field.js';
 
 const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
@@ -19,6 +19,14 @@ test('currents follow Ohm\'s law for one bulb, two in series and two in parallel
   near(cellAmp(closed('one')), CELL_V / (BULB_R + CELL_R), 0.01);
   near(cellAmp(closed('series')), CELL_V / (2 * BULB_R + CELL_R), 0.01);
   near(cellAmp(closed('parallel')), CELL_V / (BULB_R / 2 + CELL_R), 0.01);
+});
+
+test('a meter shows less than 1.5 V at a battery that works, and the bulbs in series share it', () => {
+  const open = PRESETS.one();
+  near(voltsOver(solve(open), 2), CELL_V, 1e-6);
+  const sol = solve(closed('series'));
+  near(voltsOver(sol, 2), CELL_V - CELL_R * Math.abs(sol.current[2]), 1e-6);
+  near(voltsOver(sol, 1) + voltsOver(sol, 4), voltsOver(sol, 2), 0.02);
 });
 
 test('an open switch stops the current everywhere', () => {

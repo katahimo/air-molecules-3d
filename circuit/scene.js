@@ -436,6 +436,11 @@ export function makeView(canvas) {
     chosen.scale.set(1.25, s.len - 0.9, 1.25);
   }
 
+  // where a point of the board lies on the canvas, in px
+  function project(x, z) {
+    v.set(x, 0, z).project(camera);
+    return [((v.x + 1) / 2) * canvas.clientWidth, ((1 - v.y) / 2) * canvas.clientHeight];
+  }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
@@ -581,5 +586,5 @@ export function makeView(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { renderer, startFlight, fly, jumpTo: (slot) => place(pose(slot)), setCircuit, setEnergy, setPoles, setChosen, resize, home, onPick, render };
+  return { renderer, project, startFlight, fly, jumpTo: (slot) => place(pose(slot)), setCircuit, setEnergy, setPoles, setChosen, resize, home, onPick, render };
 }

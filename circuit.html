@@ -34,6 +34,7 @@
         <div id="stage">
           <canvas></canvas>
           <div id="labels" aria-hidden="true"></div>
+          <div id="meters" aria-hidden="true"></div>
           <div id="top">
             <div id="status" class="hud" role="status"></div>
             <button type="button" id="viewInfo" class="info" data-info="current" aria-label="解説"></button>
@@ -64,10 +65,11 @@
           <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button><span data-views="circuit"><button type="button" class="info" data-info="signal" aria-label="解説"></button></span>
           <button type="button" id="freshBtn" data-t="fresh" data-views="cell"></button>
         </div>
-        <fieldset data-views="circuit bulb">
+        <fieldset data-views="circuit bulb cell cap">
           <legend data-t="showLbl"></legend>
           <label data-views="circuit"><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
-          <label><input type="checkbox" id="showEnergy" checked /><span><span data-t="energyLbl"></span><button type="button" class="info" data-info="energy" aria-label="解説"></button></span></label>
+          <label data-views="circuit bulb"><input type="checkbox" id="showEnergy" checked /><span><span data-t="energyLbl"></span><button type="button" class="info" data-info="energy" aria-label="解説"></button></span></label>
+          <label><input type="checkbox" id="showNumbers" checked /><span><span data-t="numbersLbl"></span><button type="button" class="info" data-info="current" aria-label="解説"></button></span></label>
         </fieldset>
         <fieldset data-views="circuit">
           <legend><span data-t="speedLbl"></span><button type="button" class="info" data-info="speed" aria-label="解説"></button></legend>

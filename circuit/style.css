@@ -108,6 +108,34 @@ button.active {
   white-space: nowrap;
   pointer-events: none;
 }
+#meters span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 7px;
+  border: 1px solid #ffd98a80;
+  border-radius: 6px;
+  background: #0a1a33d0;
+  color: #fff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#meters b,
+#partNow b {
+  font-weight: 600;
+}
+#meters .volt {
+  color: #ffe08a;
+}
+#meters .amp {
+  color: #8fd0ff;
+}
+#meters .heat {
+  color: #ffab7a;
+}
 #labels b {
   color: #ffd98a;
 }
@@ -490,6 +518,10 @@ input[type="checkbox"] {
   }
   #labels span {
     padding: 0 4px;
+    font-size: 11px;
+  }
+  #meters span {
+    padding: 1px 4px;
     font-size: 11px;
   }
   #stage {

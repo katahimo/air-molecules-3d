@@ -1,4 +1,4 @@
-import { CAP_F, CELL_V, E_CHARGE, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, advanceCaps, capState, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance } from './circuit.js';
+import { CAP_F, CELL_V, E_CHARGE, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, advanceCaps, capState, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance, voltsOver } from './circuit.js';
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
 import { listTopics } from './dialog.js';
@@ -68,6 +68,46 @@ const melts = (i) => app.parts[i].kind === 'bulb' && filamentKelvin(sol.heat[i])
 function cellAmp() {
   const amp = sol.current[app.slot];
   return app.parts[app.slot].plus === 'b' ? amp : -amp;
+}
+
+// what meters at a part would show: [voltage, current, temperature of a filament], as far as the part has them
+function readings(i) {
+  const { kind, volts } = app.parts[i];
+  if (kind === 'empty') return [];
+  const { volt, amp, kelvin } = t().meter;
+  const list = [`<b class="amp">${amp(Math.abs(sol.current[i]))}</b>`];
+  if (INSIDE[kind]) list.unshift(`<b class="volt">${volt(kind === 'cap' ? Math.abs(volts) : voltsOver(sol, i))}</b>`);
+  if (kind === 'bulb') list.push(`<b class="heat">${kelvin(app.view === 'bulb' ? sims.bulb.kelvin : filamentKelvin(sol.heat[i]), melts(i))}</b>`);
+  return list;
+}
+// where a part's readings go, from the middle of the part (x, z), and which point of the tag lies there
+const BESIDE = { at: [1.35, 0], pin: [0, -50] };
+const ABOVE = { at: [0, -1.5], pin: [-50, -100] };
+const BELOW = { at: [0, 1.4], pin: [-50, 0] };
+const METER_AT = { topL: ABOVE, topR: ABOVE, left: BESIDE, mid: BESIDE, right: BESIDE, botL: BELOW, botR: BELOW };
+function updateMeters() {
+  const inside = app.view !== 'circuit';
+  // the view of the coil has its numbers in the headline; a used-up battery on the screen gives none
+  const on = $('showNumbers').checked && !app.zoom && !app.front && app.view !== 'ohm' && !(app.view === 'cell' && sims.cell.empty);
+  $('meters').hidden = !on;
+  if (!on) return;
+  [...$('meters').children].forEach((el, i) => {
+    el.hidden = inside ? i !== app.slot : !INSIDE[app.parts[i].kind];
+    if (el.hidden) return;
+    setHtml(el, readings(i).join('<br />'));
+    const width = $('stage').clientWidth;
+    if (inside) {
+      el.style.transform = `translate(${width - 12}px, ${$('top').offsetTop + $('top').offsetHeight + 8}px) translate(-100%, 0)`;
+      return;
+    }
+    const s = SLOTS[i];
+    const place = ({ at, pin }) => ({ pin, xy: view.project(s.from[0] + (s.dir[0] * s.len) / 2 + at[0], s.from[1] + (s.dir[1] * s.len) / 2 + at[1]) });
+    let tag = place(METER_AT[s.key]);
+    // no room beside the last part on a phone: then below it, so that the part stays in sight
+    if (tag.pin === BESIDE.pin && tag.xy[0] + el.offsetWidth > width - 4) tag = place(BELOW);
+    const left = tag.xy[0] + (tag.pin[0] / 100) * el.offsetWidth;
+    el.style.transform = `translate(${Math.max(4, Math.min(width - 4 - el.offsetWidth, left))}px, ${tag.xy[1]}px) translate(0, ${tag.pin[1]}%)`;
+  });
 }
 
 function updateMicroHud() {
@@ -254,7 +294,9 @@ function updateNow() {
   let now = '';
   if (kind === 'cap') now = words.capInfo(Math.abs(volts), (CAP_F * Math.abs(volts)) / E_CHARGE);
   else if (kind !== 'empty' && kind !== 'cell') now = app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
-  setHtml($('partNow'), now);
+  // the detailed words always give the numbers; those of a capacitor are among its own
+  const numbers = kind !== 'cap' && !app.front && (app.mode === 'detail' || $('showNumbers').checked) ? readings(app.chosen).join('　') : '';
+  setHtml($('partNow'), [numbers, now].filter(Boolean).join('<br />'));
 }
 
 // after any change of the parts
@@ -334,6 +376,7 @@ SLOTS.forEach((_, i) => {
   b.type = 'button';
   b.addEventListener('click', () => pick(i));
   $('slots').append(b);
+  $('meters').append(document.createElement('span'));
 });
 for (const kind of PARTS) {
   const b = document.createElement('button');
@@ -457,6 +500,10 @@ function runCaps(dt) {
   }
 }
 
+$('showNumbers').addEventListener('change', () => {
+  updateNow();
+  updateHud();
+});
 function renderMicro(dt, time, showEnergy) {
   const amp = Math.abs(sol.current[app.slot] ?? 0);
   const batteries = app.view === 'ohm' ? coilVolts() / CELL_V : 0;
@@ -500,6 +547,7 @@ function frame(now) {
     if (app.arrived.left <= 0) app.arrived = null;
   }
   updateTimer();
+  updateMeters();
   if (app.zoom) advanceZoom(dt);
   runCaps(real);
   if (!app.front && app.view === 'circuit') {
