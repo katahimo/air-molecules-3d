@@ -61,7 +61,7 @@ http://localhost:8000/ を開く。
 | `physics.js` | 物理定数と式 |
 | `scene.js` | 3D 描画 |
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
-| `info.js`・`figures.js` | ⓘ の解説文と図 |
+| `info.js`・`figures.js`・`terms.js` | ⓘ の解説文と図、各話題の「記号と言葉」（くわしいのみ） |
 | `dialog.js` | 解説画面、動いている分子から計算する値 |
 | `format.js` | 数値の書式 |
 | `style.css` | 見た目 |

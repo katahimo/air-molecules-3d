@@ -1,4 +1,5 @@
 // Explanation dialog, including the values computed from the running models.
+import { termList } from './terms.js';
 import { C0, ICE_OMEGA, KB, MASS, SIGMA, vMean } from './physics.js';
 import { app } from './state.js';
 import { fmt, formatC, range } from './format.js';
@@ -138,7 +139,7 @@ function showTopic(i) {
   info.Topic.innerHTML = TOPICS.map((t, k) => `<option value="${k}"${k === topic ? ' selected' : ''}>${topicTitle(t)}</option>`).join('');
   info.Title.textContent = topicTitle(TOPICS[topic]);
   const entry = INFO[app.textMode][key];
-  info.Body.innerHTML = typeof entry === 'function' ? entry() : entry;
+  info.Body.innerHTML = (typeof entry === 'function' ? entry() : entry) + (app.textMode === 'detail' ? termList(key) : '');
   speeds = [];
   refreshLive();
   info.Dlg.scrollTop = 0;
