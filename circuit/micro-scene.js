@@ -6,6 +6,8 @@ import { FIL, ROOM_K } from './bulb-sim.js';
 import { CAP_LIQUID, PLATE_X, SITES } from './cap-sim.js';
 
 const COLOR = { electron: 0x4aa8ff, zinc: 0x9fb0ba, oxide: 0xe9eef0, manganese: 0x7d62a8, manganeseH: 0xb59a5a, O: 0xd42020, H: 0xf4f4f4, K: 0x9a6bff, push: 0x7dffb0, energy: 0xffc552 };
+// Radii of the electrons, a third to two fifths of the atoms around them. A real electron is far smaller still.
+const E_R = { cell: 0.13, bulb: 0.13, ohm: 0.1, cap: 0.11 };
 const Y = new THREE.Vector3(0, 1, 0);
 const sphere = new THREE.SphereGeometry(1, 18, 12);
 const cone = new THREE.ConeGeometry(0.2, 0.7, 12);
@@ -153,8 +155,8 @@ export function makeBatteryView(renderer) {
           waterH.add(x + 0.22 * Math.cos(turn + 1.824), y + 0.22 * Math.sin(turn + 1.824), z, 0.14);
         }
       }
-      for (const { at: [x, y, z], f } of free) electrons.add(x + 0.25 * Math.sin(5 * time + f), y + 0.25 * Math.sin(6.3 * time + 2 * f), z + 0.3 * Math.sin(4.4 * time + 3 * f), 0.13);
-      for (const [x, y, z] of sim.electrons()) moving.add(x, y, z, 0.2);
+      for (const { at: [x, y, z], f } of free) electrons.add(x + 0.25 * Math.sin(5 * time + f), y + 0.25 * Math.sin(6.3 * time + 2 * f), z + 0.3 * Math.sin(4.4 * time + 3 * f), 0.8 * E_R.cell);
+      for (const [x, y, z] of sim.electrons()) moving.add(x, y, z, E_R.cell);
       for (const b of all) b.end();
       stage.draw();
     },
@@ -213,9 +215,9 @@ export function makeCapView(renderer) {
         (charge > 0 ? positive : negative).add(x, y, z, 0.25);
         (charge > 0 ? plusSigns : minusSigns).add(x, y, z + 0.26, 0.3);
       }
-      for (const k of sim.minus) electrons.add(-PLATE_X - 0.05, ...SITES[k], 0.17);
+      for (const k of sim.minus) electrons.add(-PLATE_X - 0.05, ...SITES[k], E_R.cap);
       for (const k of sim.plus) lacks.add(PLATE_X + 0.05, ...SITES[k], 0.42);
-      for (const at of sim.electrons()) electrons.add(...at, 0.2);
+      for (const at of sim.electrons()) electrons.add(...at, E_R.cap);
       for (const b of all) b.end();
       stage.draw();
     },
@@ -260,7 +262,7 @@ export function makeFilamentView(renderer) {
   skin.rotation.z = Math.PI / 2;
   scene.add(skin);
   const atoms = balls(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }), 200);
-  const electrons = balls(std({ emissive: 0x12406e }), 60);
+  const electrons = balls(std({ emissive: 0x1c5fae }), 60);
   const visible = balls(new THREE.MeshBasicMaterial({ color: 0xffe680 }), 60, waveGeometry(5));
   const infrared = balls(new THREE.MeshBasicMaterial({ color: 0xb0405a }), 60, waveGeometry(2));
   const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
@@ -309,7 +311,7 @@ export function makeFilamentView(renderer) {
       for (const e of sim.electrons) {
         // brighter and larger the more the field has given it since the last collision
         const f = Math.min(1, Math.max(0, sim.extra(e)) / 1.2);
-        electrons.add(...e.pos, 0.16 + 0.08 * f);
+        electrons.add(...e.pos, E_R.bulb * (1 + 0.3 * f));
         electrons.tint(color.copy(CALM).lerp(CHARGED, f));
       }
       for (const r of sim.rays) (r.visible ? visible : infrared).arrow(r.from.map((x, a) => x + r.dir[a] * (0.7 + 3.4 * r.t)), r.dir, Math.min(1, r.t * 5));
@@ -347,7 +349,7 @@ export function makeOhmView(renderer) {
   scene.add(floor);
 
   const atoms = balls(std({}), 420);
-  const electrons = balls(std({ emissive: 0x12406e }), 100);
+  const electrons = balls(std({ emissive: 0x1c5fae }), 100);
   const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
   const bar = new THREE.BoxGeometry(1, 0.24, 0.24);
   const minus = balls(new THREE.MeshBasicMaterial({ color: 0xb79bff }), 60, bar);
@@ -385,7 +387,7 @@ export function makeOhmView(renderer) {
       }
       for (const e of sim.electrons) {
         const f = Math.min(1, Math.max(0, sim.extra(e)) / 1.2);
-        electrons.add(...e.pos, 0.15 + 0.05 * f);
+        electrons.add(...e.pos, E_R.ohm * (1 + 0.3 * f));
         electrons.tint(color.copy(CALM).lerp(CHARGED, f));
       }
       if (batteries > 0) {

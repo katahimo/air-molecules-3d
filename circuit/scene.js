@@ -9,12 +9,16 @@ const Y = new THREE.Vector3(0, 1, 0);
 const BULB_FULL = 0.37; // W, one bulb on one battery
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
+// Radii on the screen. A real electron is far smaller than this; at least it must look clearly smaller than an atom.
+const ION_R = 0.12;
+const ELECTRON_R = 0.07;
+const MARKED_R = 0.09;
 const CAP_MARK_V = 0.25;
 const CAP_MARKS = 18; // for 4.5 V
 const mats = {
   lack: new THREE.SpriteMaterial({ color: 0xff7a6a, transparent: true }),
   plate: std({ color: 0xc8d2d8, transparent: true, opacity: 0.35, depthWrite: false }),
-  surplus: std({ color: 0x4aa8ff, emissive: 0x12304e }),
+  surplus: std({ color: 0x4aa8ff, emissive: 0x1c5fae }),
   tube: std({ color: 0xe0a070, transparent: true, opacity: 0.22, depthWrite: false }),
   terminal: std({ color: 0x66747d }),
   screw: std({ color: 0xd9dfe2, metalness: 0.4 }),
@@ -118,10 +122,12 @@ export function makeView(canvas) {
     scene.add(m);
     return m;
   };
-  const electrons = instanced(unit.sphere, std({ emissive: 0x12304e }), 200);
+  const electrons = instanced(unit.sphere, new THREE.MeshBasicMaterial({ transparent: true }), 200);
+  electrons.renderOrder = 2;
   const PLAIN = new THREE.Color(0x4aa8ff);
   const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
-  const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 700);
+  const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.5, depthWrite: false }), 700);
+  ions.renderOrder = 1; // before the electrons, which would vanish among them otherwise
   const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
   const energyArrows = instanced(new THREE.ConeGeometry(0.085, 0.27, 10), new THREE.MeshBasicMaterial({ color: 0xffc552, transparent: true, opacity: 0.65, depthWrite: false }), 1500);
 
@@ -256,7 +262,7 @@ export function makeView(canvas) {
           less.scale.setScalar(0.5);
           less.renderOrder = 2;
           const more = new THREE.Mesh(unit.sphere, mats.surplus);
-          more.scale.setScalar(0.12);
+          more.scale.setScalar(MARKED_R);
           for (const mark of [less, more]) {
             mark.position.set(...at);
             g.add(mark);
@@ -306,7 +312,7 @@ export function makeView(canvas) {
         for (let k = 0; k < ring; k++) {
           const a = ((k + 0.5) * 2 * Math.PI) / ring;
           const side = 0.24 * w * Math.cos(a);
-          m4.makeScale(0.085, 0.085, 0.085).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, 0.24 * w * Math.sin(a), s.from[1] + s.dir[1] * x + s.dir[0] * side);
+          m4.makeScale(ION_R, ION_R, ION_R).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, 0.24 * w * Math.sin(a), s.from[1] + s.dir[1] * x + s.dir[0] * side);
           ions.setMatrixAt(nIon++, m4);
         }
       }
@@ -503,7 +509,7 @@ export function makeView(canvas) {
       if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
       const side = 0.13 * c.w * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
       const y = 0.13 * c.w * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
-      const r = c.marked ? 0.17 : 0.13;
+      const r = c.marked ? MARKED_R : ELECTRON_R;
       electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
       m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
       electrons.setMatrixAt(n++, m4);
