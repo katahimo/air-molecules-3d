@@ -187,6 +187,9 @@ const FOCUS = [
   { energy: 0, pushes: 0, electrons: 0.2, atoms: 0.7, light: 1 },
 ];
 
+const ENERGY_ARROWS = 37;
+const ENERGY_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.3;
+
 export function makeFilamentView(renderer) {
   const stage = makeStage(renderer, 15.5);
   const { scene, balls } = stage;
@@ -208,13 +211,14 @@ export function makeFilamentView(renderer) {
       strength[name] += (goal - strength[name]) * (1 - Math.exp(-6 * dt));
       if (Math.abs(goal - strength[name]) < 0.01) strength[name] = goal;
       for (const { mesh } of members) {
-        const solid = strength[name] === 1;
+        const opacity = strength[name] * (mesh === energy.mesh ? 0.6 : 1);
+        const solid = opacity === 1;
         if (mesh.material.transparent === solid) {
           mesh.material.transparent = !solid;
           mesh.material.depthWrite = solid;
           mesh.material.needsUpdate = true;
         }
-        mesh.material.opacity = strength[name];
+        mesh.material.opacity = opacity;
         mesh.visible = strength[name] > 0;
       }
     }
@@ -248,11 +252,12 @@ export function makeFilamentView(renderer) {
       for (const r of sim.rays) (r.visible ? visible : infrared).arrow(r.from.map((x, a) => x + r.dir[a] * (0.7 + 3.4 * r.t)), r.dir, Math.min(1, r.t * 5));
       if (amp > 0) for (const x of [-4, 0, 4]) pushes.arrow([x, FIL.radius + 0.75, 0], [1, 0, 0]);
       if (amp > 0 && (showEnergy || step === 1)) {
-        for (const x of [-5, -2, 2, 5]) {
-          for (let k = 0; k < 6; k++) {
-            const a = ((k + 0.5) * Math.PI) / 3;
-            energy.arrow([x, (FIL.radius + 1.6) * Math.cos(a), (FIL.radius + 1.6) * Math.sin(a)], [0, -Math.cos(a), -Math.sin(a)]);
-          }
+        // drifts inwards from all sides, every arrow at its own time so that no front forms
+        for (let n = 0; n < ENERGY_ARROWS; n++) {
+          const f = (n * 0.618 + time * ENERGY_SPEED) % 1;
+          const a = ((n % 8) * Math.PI) / 4 + 0.3;
+          const r = FIL.radius + 3.2 - 2.8 * f;
+          energy.arrow([-5.2 + (10.4 * n) / (ENERGY_ARROWS - 1), r * Math.cos(a), r * Math.sin(a)], [0, -Math.cos(a), -Math.sin(a)], 0.62 * Math.max(0.01, Math.min(1, f / 0.2, (1 - f) / 0.2)));
         }
       }
       for (const b of all) b.end();

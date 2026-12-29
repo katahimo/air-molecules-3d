@@ -267,12 +267,19 @@ input[type="checkbox"] {
   font-size: 18px;
   margin: 10px 0 0;
 }
+#notes details {
+  border-bottom: 1px solid #cfcabd;
+}
+#notes summary {
+  padding: 10px 2px;
+  cursor: pointer;
+}
 #notes h3 {
+  display: inline;
   font-size: 15px;
-  margin: 14px 0 2px;
 }
 #notes p {
-  margin: 0;
+  margin: 0 0 12px 18px;
   font-size: 14px;
 }
 @media (max-width: 900px) {
