@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { R_H, R_O } from '../water/physics.js';
 import { WallSim } from './wall.js';
-import { heatShare, leaveRatio, speedAt, timeTo } from './growth.js';
+import { frontC, heatShare, leaveRatio, speedAt, thicknessAt, timeTo } from './growth.js';
+import { TANK, makeMacro } from './macro.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = document.querySelector('canvas');
+const canvas = $('mol');
+const macro = makeMacro($('macro'));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); // in nm
@@ -131,15 +133,82 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  macro.resize();
 }
 addEventListener('resize', resize);
 
+// Drawing back: time runs by a fixed factor per second until it reaches real time, and the thickness follows from it.
+const SPEED_UP = 1.3; // 1/s
+const END = 1.2; // s of growth at which the camera has arrived
+let far = null; // { t: s of growth, t0, d0: distance (m) and view at the start, seen: s since the button was pressed }
+function setFar(on) {
+  $('stage').classList.toggle('far', on);
+  $('out').textContent = on ? '分子に戻る' : '引いて見る';
+  far = on ? { t: Math.max(sim.real, 1e-9), t0: Math.max(sim.real, 1e-9), d0: view.dist * 1e-9, target: view.target.clone(), seen: 0 } : null;
+  slow = 0;
+  if (!on) $('macro').style.opacity = 0;
+}
+$('out').onclick = () => setFar(!far);
+const LIKE = [[3e-4, 8e-4, 'シャープペンの芯'], [5e-5, 1.5e-4, '髪の毛の太さ'], [5e-6, 1.2e-5, '赤血球'], [7e-7, 3e-6, '細菌'], [6e-8, 2e-7, 'ウイルス']];
+const length = (m, digits = 2) => {
+  const [k, unit] = [[1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'µm'], [1e-9, 'nm']].find(([k]) => m >= k * 0.9999) ?? [1e-9, 'nm'];
+  return `${Number((m / k).toPrecision(digits))} ${unit}`;
+};
+let slow = 0;
+function drawFar(raw) {
+  const real = Number($('farSpeed').value);
+  const dt = paused ? 0 : Math.min(raw, 0.25);
+  far.seen += dt;
+  const rate = far.t < END ? Math.min(far.t * SPEED_UP, 1) : real;
+  // exact growth of t while it is exponential
+  if (rate === far.t * SPEED_UP) far.t *= Math.exp(SPEED_UP * dt);
+  else far.t += rate * dt;
+  far.t = Math.min(far.t, timeTo(0.95 * TANK[0], sim.plateC)); // stop before the ice reaches the glass
+  const h = thicknessAt(far.t, sim.plateC);
+  const p = Math.min(1, Math.log(far.t / far.t0) / Math.log(END / far.t0));
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const d1 = (Math.max(TANK[1] * 0.85, (TANK[0] * 0.66) / camera.aspect) / half) * 1.12;
+  const dist = far.d0 * (d1 / far.d0) ** p;
+  const ease = THREE.MathUtils.smoothstep(p, 0, 0.35);
+  const end = new THREE.Vector3(TANK[0] * 0.46, -TANK[1] * 0.06, -TANK[2] / 2).multiplyScalar((dist / d1) * ease);
+  const target = new THREE.Vector3(far.target.x, far.target.y - sim.size[1] / 20, far.target.z - sim.size[2] / 10).multiplyScalar(1e-9).add(end);
+  // turning and zooming by hand act on both pictures
+  const arm = camera.position.clone().sub(controls.target).divideScalar(view.dist);
+  const fade = THREE.MathUtils.smoothstep(dist / far.d0, 1.15, 5);
+  $('macro').style.opacity = fade;
+  if (fade < 1) {
+    const keep = [camera.position.clone(), controls.target.clone()];
+    camera.position.copy(end).multiplyScalar(1e9).add(keep[1]).addScaledVector(arm, dist * 1e9);
+    renderer.render(scene, camera);
+    camera.position.copy(keep[0]);
+  }
+  if (fade > 0) macro.render({ h, dist, target, camera, arm });
+  $('thick').textContent = length(h);
+  const like = LIKE.find(([a, b]) => h >= a && h < b);
+  const cold = frontC(h, sim.plateC);
+  $('count').innerHTML = `経過時間 ${duration(far.t)}<br />${like ? `${like[2]}くらい` : '&nbsp;'}<br />板 ${`${sim.plateC}`.replace('-', '−')} ℃、氷の面 ${cold > -0.05 ? 'ほぼ 0' : cold.toFixed(1).replace('-', '−')} ℃<br />${far.t < END ? `画面の 1 秒で ${duration(rate)}` : real === 1 ? '現実と同じ速さ' : `現実の ${real} 倍速`}`;
+  bar(canvas.clientHeight / (2 * half * dist * arm.length()));
+  // two slow seconds in a row make the picture coarser
+  slow = raw > 0.045 && !paused ? slow + raw : 0;
+  if (slow > 2 && fade === 1) {
+    macro.coarser();
+    slow = 0;
+  }
+}
+// scale bar for a number of pixels per metre
+function bar(px) {
+  const len = 10 ** Math.floor(Math.log10(130 / px));
+  const nice = [5, 2, 1].find((k) => k * len * px <= 130) * len;
+  $('nm').textContent = length(nice, 1);
+  $('bar').style.width = `${nice * px}px`;
+}
 let paused = false;
 $('pause').onclick = () => {
   paused = !paused;
   $('pause').textContent = paused ? '再開' : '一時停止';
 };
 function restart() {
+  if (far) setFar(false);
   $('loading').style.display = '';
   ready = false;
   window.setTimeout(() => {
@@ -164,6 +233,12 @@ function animate(now) {
   const dt = Math.min(0.1, raw);
   last = now;
   if (!ready) return;
+  if (far) {
+    controls.update();
+    drawFar(raw);
+    $('stats').innerHTML = `${Math.round(1 / Math.max(raw, 0.001))} fps<br />画質 ${Math.round(100 * macro.ratio)} %`;
+    return;
+  }
   const span = paused ? 0 : Math.min(dt, 1 / 20) * PS_PER_SECOND;
   const t0 = performance.now();
   // a slow computer runs slower instead of stuttering
@@ -192,8 +267,7 @@ function animate(now) {
     for (const k in acc) acc[k] = 0;
   }
   const px = canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(controls.target));
-  $('nm').textContent = '1 nm';
-  $('bar').style.width = `${px}px`;
+  bar(px * 1e9);
 }
 const sig = (x) => Number(x.toPrecision(2)).toLocaleString('ja-JP');
 function duration(t) {

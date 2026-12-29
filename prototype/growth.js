@@ -13,3 +13,9 @@ export const frontC = (h, plateC) => -speedAt(h, plateC) / BETA;
 export const heatShare = (h, plateC) => 1 - frontC(h, plateC) / plateC;
 // molecules leaving the ice for each one that joins it
 export const leaveRatio = (tC) => Math.exp((6010 * tC) / 273.15 / (8.314 * (273.15 + tC)));
+// thickness (m) reached after t seconds: timeTo solved for h
+export function thicknessAt(t, plateC) {
+  const a = RHO_L / (2 * K_ICE);
+  const b = 1 / BETA;
+  return (2 * -plateC * t) / (b + Math.sqrt(b * b + 4 * a * -plateC * t));
+}
