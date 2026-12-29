@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { M_PER_UNIT, NODES, SLOTS, arrivalAt, bodyOf, conducts, distanceAt, driftSpeed, switchDistance, voltsAt } from './circuit.js';
+import { RATED_W } from './bulb-sim.js';
 
 const TUBE = 0.36;
 const SPACING = 0.5; // between neighbouring electrons
 const Y = new THREE.Vector3(0, 1, 0);
-const BULB_FULL = 0.37; // W, one bulb on one battery
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
 // Radii on the screen. A real electron is far smaller than this; at least it must look clearly smaller than an atom.
@@ -56,6 +56,20 @@ function sign(text) {
   s.scale.setScalar(0.9);
   return s;
 }
+
+// light around a bulb: bright in the middle, fading out without an edge
+function glow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 1], [0.15, 0.72], [0.35, 0.34], [0.6, 0.11], [0.8, 0.03], [1, 0]]) fade.addColorStop(at, `rgba(255,255,255,${a})`);
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+}
+const DIM = new THREE.Color(0xff7a2a);
+const BRIGHT = new THREE.Color(0xffe9a8);
 
 // a slot's own axes: local y runs from the a end to the b end, the middle is the origin
 function slotFrame(s) {
@@ -227,7 +241,7 @@ export function makeView(canvas) {
       }
       const wire = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 200, 0.035, 6), new THREE.MeshBasicMaterial(), true);
       const glass = own(new THREE.SphereGeometry(1.15, 28, 20), std({ color: 0xffffff, transparent: true, opacity: 0.13, roughness: 0.1, depthWrite: false }), true);
-      const halo = own(new THREE.SphereGeometry(1.13, 28, 20), new THREE.MeshBasicMaterial({ color: 0xffdf70, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), true);
+      const halo = glow();
       g.add(wire, glass, halo);
       glows.push({ slot: i, wire, halo });
     }
@@ -556,9 +570,12 @@ export function makeView(canvas) {
       });
     }
     for (const g of glows) {
-      const level = Math.min(1.3, Math.sqrt((front ? front.heat : sol.heat)[g.slot] / BULB_FULL));
-      g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.6 * level, 0.28 + 0.25 * level);
-      g.halo.material.opacity = 0.42 * level;
+      const level = Math.min(1.3, Math.sqrt((front ? front.heat : sol.heat)[g.slot] / RATED_W)); // the real light changes much more
+      g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.4 * level, 0.28 - 0.1 * level);
+      g.halo.visible = level > 0.02;
+      g.halo.scale.setScalar(2 + 5.5 * level);
+      g.halo.material.color.lerpColors(DIM, BRIGHT, Math.min(1, level));
+      g.halo.material.opacity = Math.min(0.9, 0.25 + 0.65 * level) * Math.min(1, level * 8);
     }
     if (!flight) controls.update();
     renderer.render(scene, camera);

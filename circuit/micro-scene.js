@@ -263,8 +263,8 @@ export function makeFilamentView(renderer) {
   scene.add(skin);
   const atoms = balls(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }), 200);
   const electrons = balls(std({ emissive: 0x1c5fae }), 60);
-  const visible = balls(new THREE.MeshBasicMaterial({ color: 0xffe680 }), 60, waveGeometry(5));
-  const infrared = balls(new THREE.MeshBasicMaterial({ color: 0xb0405a }), 60, waveGeometry(2));
+  const visible = balls(new THREE.MeshBasicMaterial({ color: 0xffe680 }), 90, waveGeometry(5));
+  const infrared = balls(new THREE.MeshBasicMaterial({ color: 0xb0405a }), 90, waveGeometry(2));
   const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
   const energy = balls(new THREE.MeshBasicMaterial({ color: COLOR.energy }), 40, cone);
   const all = [atoms, electrons, visible, infrared, pushes, energy];

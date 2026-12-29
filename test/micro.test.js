@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BatterySim } from '../circuit/battery-sim.js';
 import { CapSim, PLATE_X } from '../circuit/cap-sim.js';
-import { BulbSim, filamentKelvin } from '../circuit/bulb-sim.js';
+import { BulbSim, MELT_K, filamentKelvin } from '../circuit/bulb-sim.js';
+import { PRESETS, solve } from '../circuit/circuit.js';
 
 // repeatable random numbers
 function seeded(s = 1) {
@@ -53,11 +54,19 @@ test('electrons drift and heat the filament only while a current flows', () => {
 });
 
 test('a bulb with less power is cooler', () => {
-  assert.ok(Math.abs(filamentKelvin(0.371) - 2500) < 1);
-  assert.ok(filamentKelvin(0.1) < 1900 && filamentKelvin(0.1) > 1700);
+  assert.ok(Math.abs(filamentKelvin(1.8) - 2500) < 1);
+  assert.ok(filamentKelvin(0.371) < 1750 && filamentKelvin(0.371) > 1650);
   assert.ok(Math.abs(filamentKelvin(0) - 300) < 1);
 });
 
+test('a bulb for 3 V survives three batteries, and gets hotter with each', () => {
+  const kelvin = [1, 2, 3].map((cells) => {
+    const parts = PRESETS.one();
+    for (const p of parts) Object.assign(p, { closed: true, cells });
+    return filamentKelvin(solve(parts).heat[3]);
+  });
+  assert.ok(kelvin[0] < kelvin[1] && kelvin[1] < kelvin[2] && kelvin[2] < MELT_K, String(kelvin));
+});
 test('all the heat of the atoms comes from the field; the electrons only pass it on', () => {
   const sim = new BulbSim(seeded());
   run(sim, 20, 0.27, 0.371);

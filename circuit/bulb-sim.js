@@ -6,12 +6,12 @@ import { ElectronGas } from './electron-gas.js';
 export const FIL = { half: 6, radius: 2.1 };
 const PUSH = 5.5; // acceleration at the current of one bulb on one battery
 const REF_A = 0.27;
-const REF_W = 0.371;
+export const RATED_W = 1.8; // a bulb made for 3 V, at 3 V
 const REF_K = 2500; // assumed temperature of the filament at that power
 export const ROOM_K = 300;
 
 // radiated power grows with the 4th power of the temperature
-export const filamentKelvin = (watt) => (ROOM_K ** 4 + (REF_K ** 4 - ROOM_K ** 4) * (watt / REF_W)) ** 0.25;
+export const filamentKelvin = (watt) => (ROOM_K ** 4 + (REF_K ** 4 - ROOM_K ** 4) * (watt / RATED_W)) ** 0.25;
 export const MELT_K = 3695; // tungsten melts
 // filament assumed 0.03 mm thick, tungsten with 2 free electrons per atom
 export const filamentDrift = (amp) => Math.abs(amp) / (1.26e29 * E_CHARGE * Math.PI * 0.015e-3 ** 2); // m/s
@@ -39,7 +39,7 @@ export class BulbSim extends ElectronGas {
 
   // light leaves the surface; most of it is infrared, and more of it is visible when the metal is hotter
   shine(dt) {
-    this.rayDue += dt * 16 * Math.min(1.5, (this.kelvin / REF_K) ** 4);
+    this.rayDue += dt * 30 * Math.min(1.5, (this.kelvin / REF_K) ** 4);
     while (this.rayDue >= 1) {
       this.rayDue -= 1;
       const a = 2 * Math.PI * this.random();
