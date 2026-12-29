@@ -1,0 +1,190 @@
+// Prototype page for wall.js: rendering, camera and readouts.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { R_H, R_O } from '../water/physics.js';
+import { WallSim } from './wall.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = document.querySelector('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); // in nm
+scene.background = new THREE.Color(0x0a2444);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7c8a, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(2, 3, 2.5);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+const sphere = new THREE.SphereGeometry(1, 12, 8);
+const COLORS = { o: [0.66, 0.015, 0.015], h: [0.9, 0.9, 0.9], io: [0.08, 0.55, 1], ih: [0.75, 0.91, 1], flash: [1, 0.65, 0.07] };
+let sim, meshO, meshH, plate, water, view;
+
+const frame = () => ({ x: Math.max(2.2, sim.front / 10), y: sim.size[1] / 10, z: sim.size[2] / 10 });
+function fit() {
+  const { x, y } = frame();
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // the whole wall in view: its height, and its length seen at an angle
+  return { target: new THREE.Vector3(x * 0.5 + 0.3, y * 0.4, sim.size[2] / 20), dist: Math.max(y * 0.78 + x * 0.09, (x * 0.62 + 2.2) / camera.aspect) / half + 2 };
+}
+function setup() {
+  for (const m of [meshO, meshH, plate, water]) if (m) scene.remove(m);
+  meshO?.dispose();
+  meshH?.dispose();
+  sim = new WallSim($('size').value.split(',').map(Number));
+  window.__wall = sim;
+  const make = (n) => {
+    const m = new THREE.InstancedMesh(sphere, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
+    m.instanceMatrix.array.fill(0);
+    for (let k = 0; k < n; k++) m.instanceMatrix.array[16 * k + 15] = 1;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  };
+  meshO = make(sim.cap);
+  meshH = make(2 * sim.cap);
+  const { y, z } = frame();
+  plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, y + 1.6, z + 1.6), new THREE.MeshStandardMaterial({ color: 0x9db4c8, roughness: 0.35, metalness: 0.5 }));
+  plate.position.set(-0.55, y / 2, z / 2);
+  scene.add(plate);
+  water = new THREE.Mesh(new THREE.BoxGeometry(1, y + 0.8, z + 0.8), new THREE.MeshBasicMaterial({ color: 0x3d8fe0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+  scene.add(water);
+  resize();
+  view = fit();
+  controls.target.copy(view.target);
+  camera.position.set(0.5, 0.32, 0.8).normalize().multiplyScalar(view.dist).add(view.target);
+}
+// the camera draws back as the wall grows; turning and zooming by hand stay as they are
+function follow(dt) {
+  const goal = fit();
+  const k = 1 - Math.exp(-dt / 0.8);
+  const next = { target: view.target.clone().lerp(goal.target, k), dist: view.dist + k * (goal.dist - view.dist) };
+  const arm = camera.position.clone().sub(controls.target).multiplyScalar(next.dist / view.dist);
+  controls.target.add(next.target.clone().sub(view.target));
+  camera.position.copy(controls.target).add(arm);
+  view = next;
+}
+let drawn = 0;
+function draw(scale) {
+  const showAll = scale < 1; // small atoms leave gaps through which the inside can be seen
+  const mo = meshO.instanceMatrix.array;
+  const mh = meshH.instanceMatrix.array;
+  const co = meshO.instanceColor.array;
+  const ch = meshH.instanceColor.array;
+  const { pos, off, lib, arm, settle, age, isLiquid } = sim;
+  let k = 0;
+  for (let i = 0; i < sim.n; i++) {
+    const liquid = isLiquid[i];
+    if (!liquid && !showAll && sim.hidden(i)) continue;
+    if (liquid) sim.setArm(i);
+    const held = liquid ? 0 : settle[i];
+    const w = liquid ? 0 : held * held * (3 - 2 * held);
+    const glow = liquid ? 0 : Math.min(1, held * 4) * (1 - held);
+    const grown = Math.min(1, age[i]);
+    const a = 3 * i;
+    const x = pos[a] + w * off[a];
+    const y = pos[a + 1] + w * off[a + 1];
+    const z = pos[a + 2] + w * off[a + 2];
+    const put = (m, c, n, px, py, pz, r, from, to) => {
+      const b = 16 * n;
+      m[b] = m[b + 5] = m[b + 10] = r;
+      m[b + 12] = px / 10;
+      m[b + 13] = py / 10;
+      m[b + 14] = pz / 10;
+      for (let d = 0; d < 3; d++) {
+        const v = from[d] + held * (to[d] - from[d]);
+        c[3 * n + d] = v + glow * (COLORS.flash[d] - v);
+      }
+    };
+    put(mo, co, k, x, y, z, (R_O * scale * grown) / 10, COLORS.o, COLORS.io);
+    for (let q = 0; q < 2; q++) {
+      const h = 6 * i + 3 * q;
+      const lx = w * lib[a];
+      const ly = w * lib[a + 1];
+      const lz = w * lib[a + 2];
+      const [hx, hy, hz] = [arm[h], arm[h + 1], arm[h + 2]];
+      put(mh, ch, 2 * k + q, x + hx + ly * hz - lz * hy, y + hy + lz * hx - lx * hz, z + hz + lx * hy - ly * hx, (R_H * scale * grown) / 10, COLORS.h, COLORS.ih);
+    }
+    k++;
+  }
+  drawn = k;
+  for (const [m, n] of [[meshO, k], [meshH, 2 * k]]) {
+    m.count = n;
+    m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+  }
+  // the water that is there but not drawn as molecules
+  const x0 = sim.front / 10;
+  const x1 = Math.max(sim.size[0] / 10 + 2.5, x0 + 2);
+  water.scale.x = x1 - x0;
+  water.position.set((x0 + x1) / 2, sim.size[1] / 20, sim.size[2] / 20);
+}
+function resize() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+let paused = false;
+$('pause').onclick = () => {
+  paused = !paused;
+  $('pause').textContent = paused ? '再開' : '一時停止';
+};
+function restart() {
+  $('loading').style.display = '';
+  ready = false;
+  window.setTimeout(() => {
+    setup();
+    ready = true;
+    $('loading').style.display = 'none';
+  }, 50);
+}
+$('reset').onclick = $('size').onchange = restart;
+let ready = false;
+let last = performance.now();
+const acc = { t: 0, frames: 0, calc: 0, js: 0, asked: 0, ran: 0 };
+function animate(now) {
+  requestAnimationFrame(animate);
+  const raw = Math.max(0, (now - last) / 1000);
+  const dt = Math.min(0.1, raw);
+  last = now;
+  if (!ready) return;
+  const span = paused ? 0 : Math.min(dt, 1 / 20) * Number($('speed').value);
+  const t0 = performance.now();
+  // a slow computer runs slower instead of stuttering
+  let ran = 0;
+  while (ran < span - 1e-9 && performance.now() - t0 < 30) {
+    const piece = Math.min(0.1, span - ran);
+    sim.advance(piece);
+    ran += piece;
+  }
+  const t1 = performance.now();
+  sim.vibrate(ran, $('small').checked);
+  follow(dt);
+  draw($('small').checked ? 0.45 : 1);
+  controls.update();
+  renderer.render(scene, camera);
+  acc.js += performance.now() - t1;
+  acc.calc += t1 - t0;
+  acc.t += raw;
+  acc.frames++;
+  acc.asked += paused ? 0 : raw * Number($('speed').value);
+  acc.ran += ran;
+  $('thick').textContent = `${(Math.max(0, sim.front) / 10).toFixed(1)} nm`;
+  $('count').innerHTML = `凍った分子 ${sim.frozen.toLocaleString()} / ${sim.total.toLocaleString()} 個${sim.done ? '（完成）' : ''}<br />1 億倍で見ると ${Math.max(0, sim.front).toFixed(0)} cm`;
+  if (acc.t > 0.7) {
+    $('stats').innerHTML = `${Math.round(acc.frames / acc.t)} fps<br />力の計算 ${(acc.calc / acc.frames).toFixed(1)} ms<br />描画の準備 ${(acc.js / acc.frames).toFixed(1)} ms<br />再生 ${acc.asked ? Math.round((100 * acc.ran) / acc.asked) : 0} %<br />表示中 ${drawn.toLocaleString()} 個`;
+    for (const k in acc) acc[k] = 0;
+  }
+  const px = canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(controls.target));
+  $('nm').textContent = '1 nm';
+  $('bar').style.width = `${px}px`;
+}
+restart();
+requestAnimationFrame(animate);
