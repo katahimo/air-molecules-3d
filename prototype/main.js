@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { R_H, R_O } from '../water/physics.js';
-import { FAST, WallSim } from './wall.js';
+import { WallSim } from './wall.js';
 import { heatShare, leaveRatio, speedAt, timeTo } from './growth.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +21,7 @@ controls.enableDamping = true;
 
 const sphere = new THREE.SphereGeometry(1, 12, 8);
 const COLORS = { o: [0.66, 0.015, 0.015], h: [0.9, 0.9, 0.9], io: [0.08, 0.55, 1], ih: [0.75, 0.91, 1], flash: [1, 0.65, 0.07] };
+const PS_PER_SECOND = 2; // motion of the molecules: ps per second on the screen
 let sim, meshO, meshH, plate, water, view;
 
 const frame = () => ({ x: Math.max(2.2, sim.front / 10), y: sim.size[1] / 10, z: sim.size[2] / 10 });
@@ -36,6 +37,7 @@ function setup() {
   meshH?.dispose();
   sim = new WallSim($('size').value.split(',').map(Number), Number($('plateC').value));
   window.__wall = sim;
+  sim.fast = Number($('speed').value);
   const make = (n) => {
     const m = new THREE.InstancedMesh(sphere, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     m.instanceMatrix.array.fill(0);
@@ -146,7 +148,11 @@ function restart() {
     $('loading').style.display = 'none';
   }, 50);
 }
-$('reset').onclick = $('size').onchange = $('plateC').onchange = restart;
+$('reset').onclick = restart;
+$('speed').onchange = () => {
+  sim.fast = Number($('speed').value);
+};
+$('size').onchange = $('plateC').onchange = restart;
 let ready = false;
 let last = performance.now();
 const acc = { t: 0, frames: 0, calc: 0, js: 0, asked: 0, ran: 0 };
@@ -156,7 +162,7 @@ function animate(now) {
   const dt = Math.min(0.1, raw);
   last = now;
   if (!ready) return;
-  const span = paused ? 0 : Math.min(dt, 1 / 20) * Number($('speed').value);
+  const span = paused ? 0 : Math.min(dt, 1 / 20) * PS_PER_SECOND;
   const t0 = performance.now();
   // a slow computer runs slower instead of stuttering
   let ran = 0;
@@ -175,10 +181,10 @@ function animate(now) {
   acc.calc += t1 - t0;
   acc.t += raw;
   acc.frames++;
-  acc.asked += paused ? 0 : raw * Number($('speed').value);
+  acc.asked += paused ? 0 : raw * PS_PER_SECOND;
   acc.ran += ran;
   $('thick').textContent = `${(Math.max(0, sim.front) / 10).toFixed(1)} nm`;
-  $('count').innerHTML = `本物なら 約 ${duration(timeTo(Math.max(0, sim.front) * 1e-10, sim.plateC))}<br />凍った分子 ${sim.frozen.toLocaleString()} / ${sim.total.toLocaleString()} 個${sim.done ? '（完成）' : ''}<br />くっついた ${sim.joined.toLocaleString()} 回・離れた ${sim.left.toLocaleString()} 回`;
+  $('count').innerHTML = `経過時間 ${duration(sim.real)}<br />凍った分子 ${sim.frozen.toLocaleString()} / ${sim.total.toLocaleString()} 個${sim.done ? '（完成）' : ''}<br />くっついた ${sim.joined.toLocaleString()} 回・離れた ${sim.left.toLocaleString()} 回`;
   if (acc.t > 0.7) {
     $('stats').innerHTML = `${Math.round(acc.frames / acc.t)} fps<br />力の計算 ${(acc.calc / acc.frames).toFixed(1)} ms<br />描画の準備 ${(acc.js / acc.frames).toFixed(1)} ms<br />再生 ${acc.asked ? Math.round((100 * acc.ran) / acc.asked) : 0} %<br />表示中 ${drawn.toLocaleString()} 個`;
     for (const k in acc) acc[k] = 0;
@@ -189,6 +195,7 @@ function animate(now) {
 }
 const sig = (x) => Number(x.toPrecision(2)).toLocaleString('ja-JP');
 function duration(t) {
+  if (t <= 0) return '0 ナノ秒';
   const [k, unit] = [[31557600, '年'], [86400, '日'], [3600, '時間'], [60, '分'], [1, '秒'], [1e-3, 'ミリ秒'], [1e-6, 'マイクロ秒'], [0, 'ナノ秒']].find(([k]) => t >= k);
   return `${sig(t / (k || 1e-9))} ${unit}`;
 }
@@ -210,7 +217,7 @@ $('more').onclick = () => {
       <li>氷が薄いうちは熱がすぐ逃げる。分子が氷の並びに加わる速さが限界になり、厚さは時間に比例する。</li>
       <li>氷が厚くなると熱が逃げにくい。温度の傾き（温度差 ÷ 厚さ）が小さくなるため、2 倍の厚さにするには約 4 倍の時間がかかる。</li>
     </ul>
-    <p>この画面の凍る速さは、本物なら毎秒 ${sig(speedAt(Math.max(0, sim.front) * 1e-10, c) * 100)} cm。分子の動きと同じ時間で見せると遅すぎるため、凍る速さだけ ${FAST} 倍にしている。</p>
+    <p>この画面の凍る速さは、本物なら毎秒 ${sig(speedAt(Math.max(0, sim.front) * 1e-10, c) * 100)} cm。分子の動きと同じ時間で見せると遅すぎるため、氷の成長だけ ${sim.fast} 倍に早回ししている（再生速度 ×${sim.fast}）。分子の動きそのものは、本物の 5000 億分の 1 のスローモーション。</p>
     <h3>くっつく・離れる</h3>
     <p>理論では、${C} ℃ の氷で 100 個くっつく間に約 ${Math.round(100 * leaveRatio(c))} 個が離れる。差はわずかで、0 ℃ ではちょうどつり合う。画面では見やすいように、離れる回数を減らしてある（これまで 100 個につき ${sim.joined ? Math.round((100 * sim.left) / sim.joined) : 0} 個）。</p>
     <h3>省いたこと</h3>

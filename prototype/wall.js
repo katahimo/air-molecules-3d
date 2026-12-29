@@ -11,7 +11,6 @@ const STEPS = 12; // integration steps per piece
 const LIST_SKIN = 1.5; // Å
 const PUSH = 4; // Å/ps², holds the film of water against the ice
 const FILM = 0.42; // water molecules per Å² of the front
-export const FAST = 500; // the front advances this many times faster than it would, compared with the motion of the molecules
 const EXCHANGE = 0.03; // molecules joining the ice per Å² and ps; the ones leaving again make up the difference
 const BUMP = 6; // Å, unevenness of the front that is favoured
 const REACH = 18; // Å, sites this far from the mean front take part
@@ -89,6 +88,8 @@ export class WallSim {
     this.front = 0;
     this.moved = 0; // stragglers taken out of the ice
     this.growing = false;
+    this.fast = 500; // the front advances this many times faster than it would, compared with the motion of the molecules
+    this.real = 0; // s, time the growth so far takes in reality
     const sp = 3.15;
     const ny = Math.floor((sy + 1) / sp) + 1;
     const nz = Math.floor((sz + 1) / sp) + 1;
@@ -155,8 +156,9 @@ export class WallSim {
     this.time += span;
     this.front = (this.frozen / this.total) * size[0];
     if (this.growing) {
-      const join = EXCHANGE * (size[1] + 2.7) * (size[2] + 2.7) * span;
-      const net = (this.done ? 0 : speedAt(this.front * 1e-10, this.plateC) * 0.01 * FAST) * (this.total / size[0]) * span;
+      const net = (this.done ? 0 : speedAt(this.front * 1e-10, this.plateC) * 0.01 * this.fast) * (this.total / size[0]) * span;
+      const join = Math.max(EXCHANGE * (size[1] + 2.7) * (size[2] + 2.7) * span, 1.5 * net);
+      if (!this.done) this.real += span * this.fast * 1e-12;
       this.joinDue += join;
       this.leaveDue += Math.max(0, join - net);
       const open = [];
