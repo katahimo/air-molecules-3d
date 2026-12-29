@@ -80,7 +80,7 @@ http://localhost:8000/ を開く。
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `main.js` | 入口。操作とアニメーションのループ |
 
-`circuit/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+`circuit/` か `water/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html` と `water_states.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 

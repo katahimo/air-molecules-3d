@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { current, stamped } from '../tools/stamp.js';
+import { PAGES, current, stamped } from '../tools/stamp.js';
 
-test('the page asks for the present version of its scripts (else run: npm run stamp)', () => {
-  assert.ok(current() === stamped(), 'circuit.html is out of date: run npm run stamp');
+test('the pages ask for the present version of their files (else run: npm run stamp)', () => {
+  for (const page of Object.keys(PAGES)) {
+    assert.ok(current(page) === stamped(page), `${page} is out of date: run npm run stamp`);
+    assert.match(current(page), /<script type="module" src="\w+\/main\.js\?v=\w{8}">/);
+  }
 });
