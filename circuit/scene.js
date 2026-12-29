@@ -26,7 +26,7 @@ const mats = {
     depthWrite: false,
     uniforms: { reach: { value: 1e9 } },
     vertexShader: 'attribute float arrival; varying float late; void main() { late = arrival; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float reach; varying float late; void main() { if (late > reach) discard; gl_FragColor = vec4(1.0, 0.71, 0.18, 0.4); }',
+    fragmentShader: 'uniform float reach; varying float late; void main() { if (late > reach) discard; gl_FragColor = vec4(1.0, 0.71, 0.18, 0.28); }',
   }),
 };
 const unit = {
@@ -113,10 +113,12 @@ export function makeView(canvas) {
     scene.add(m);
     return m;
   };
-  const electrons = instanced(unit.sphere, std({ color: 0x4aa8ff, emissive: 0x1c5fae }), 120);
+  const electrons = instanced(unit.sphere, std({ emissive: 0x12304e }), 120);
+  const PLAIN = new THREE.Color(0x4aa8ff);
+  const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
   const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 400);
   const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
-  const energyArrows = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0xffc552 }), 3000);
+  const energyArrows = instanced(new THREE.ConeGeometry(0.085, 0.27, 10), new THREE.MeshBasicMaterial({ color: 0xffc552, transparent: true, opacity: 0.65, depthWrite: false }), 1500);
 
   const sleeves = instanced(new THREE.CylinderGeometry(0.47, 0.47, 0.7, 20, 1, true), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false }), 80);
   let poleGroup = new THREE.Group();
@@ -232,7 +234,7 @@ export function makeView(canvas) {
       buildPart(p, i);
       const s = SLOTS[i];
       for (let k = 0; k < s.len / SPACING; k++) {
-        carriers.push({ slot: i, x: k * SPACING, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
+        carriers.push({ slot: i, x: k * SPACING, marked: k === 2, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
       }
       for (let x = 0.5; x < s.len; x += 0.5) {
         if (inBody(p, s, x)) continue;
@@ -291,33 +293,44 @@ export function makeView(canvas) {
     if (sleeves.instanceColor) sleeves.instanceColor.needsUpdate = true;
   }
 
-  let arrowArrivals = [];
+  // small arrows drift along the lines to show the direction; nothing in the steady field itself moves
+  const ARROW_GAP = 1.5;
+  const ARROW_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1;
+  let tracks = []; // per line: points at equal distances (step), when the change arrives at each, own phase
   function setEnergy(lines, parts) {
     const dist = switchDistance(parts);
     const arrival = (p) => Math.min(1e6, arrivalAt(parts, dist, [p.x, p.y, p.z]));
-    const arrows = [];
     dispose(energyGroup);
     energyGroup = new THREE.Group();
     scene.add(energyGroup);
-    for (const { points } of lines) {
+    tracks = lines.map(({ points }, n) => {
       const pts = points.map((p) => new THREE.Vector3(...p));
       const curve = new THREE.CatmullRomCurve3(pts.filter((_, k) => k % 3 === 0 || k === pts.length - 1));
       const rings = Math.ceil(pts.length / 2);
-      const tube = new THREE.TubeGeometry(curve, rings, 0.025, 5);
-      const late = [];
-      for (let r = 0; r <= rings; r++) late.push(...new Array(6).fill(arrival(curve.getPointAt(r / rings))));
-      tube.setAttribute('arrival', new THREE.Float32BufferAttribute(late, 1));
+      const tube = new THREE.TubeGeometry(curve, rings, 0.02, 5);
+      const spots = curve.getSpacedPoints(rings);
+      const late = spots.map(arrival);
+      tube.setAttribute('arrival', new THREE.Float32BufferAttribute(late.flatMap((t) => new Array(6).fill(t)), 1));
       energyGroup.add(own(tube, mats.line));
-      for (let k = 6; k < pts.length - 1; k += 12) arrows.push({ at: pts[k], next: pts[k + 1], late: arrival(pts[k]) });
-    }
-    // in order of arrival, so that the first ones can be shown by count alone
-    arrows.sort((a, b) => a.late - b.late);
-    arrows.length = Math.min(arrows.length, energyArrows.instanceMatrix.count);
-    arrows.forEach(({ at, next }, n) => {
-      q.setFromUnitVectors(Y, d.subVectors(next, at).normalize());
-      energyArrows.setMatrixAt(n, m4.compose(at, q, size.set(1, 1, 1)));
+      // the golden ratio spreads the phases, so that the arrows of different lines never form a front
+      return { spots, late, length: curve.getLength(), phase: ((n * 0.618) % 1) * ARROW_GAP };
     });
-    arrowArrivals = arrows.map((a) => a.late);
+  }
+  function drawEnergy(time, reach) {
+    let n = 0;
+    for (const { spots, late, length, phase } of tracks) {
+      const last = spots.length - 1;
+      for (let s = (phase + time * ARROW_SPEED) % ARROW_GAP; s < length && n < energyArrows.instanceMatrix.count; s += ARROW_GAP) {
+        const f = (s / length) * last;
+        const k = Math.min(last - 1, Math.floor(f));
+        if (late[k] > reach) continue;
+        // grows out of the battery and melts into the bulb
+        const grown = Math.min(1, s / 0.7, (length - s) / 0.7);
+        q.setFromUnitVectors(Y, d.subVectors(spots[k + 1], spots[k]).normalize());
+        energyArrows.setMatrixAt(n++, m4.compose(v.lerpVectors(spots[k], spots[k + 1], f - k), q, size.setScalar(Math.max(0.01, grown))));
+      }
+    }
+    energyArrows.count = n;
     energyArrows.instanceMatrix.needsUpdate = true;
   }
 
@@ -391,8 +404,7 @@ export function makeView(canvas) {
     energyArrows.visible = energyGroup.visible = showEnergy;
     const reach = front ? front.reach : 1e9;
     mats.line.uniforms.reach.value = reach;
-    const waiting = arrowArrivals.findIndex((late) => late > reach);
-    energyArrows.count = waiting < 0 ? arrowArrivals.length : waiting;
+    if (showEnergy) drawEnergy(time, reach);
     pushes.visible = !!front;
     sleeves.visible = poleGroup.visible = poles !== null;
     if (poles !== null) {
@@ -410,16 +422,20 @@ export function makeView(canvas) {
     for (const c of carriers) {
       const s = SLOTS[c.slot];
       const f = c.phase;
-      const wobble = 0.06 * Math.sin(9 * time + f[0]) + 0.05 * Math.sin(14.3 * time + f[1]);
+      // the random motion is drawn small and calm, or it would hide the flow (the real one is far faster)
+      const wobble = 0.02 * Math.sin(3 * time + f[0]) + 0.015 * Math.sin(4.7 * time + f[1]);
       const x = ((c.x + offset[c.slot]) % s.len) + wobble;
       if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
-      const side = 0.12 * Math.sin(7.7 * time + f[2]) + 0.06 * Math.sin(12.1 * time + f[3]);
-      const y = 0.16 * Math.sin(8.3 * time + f[4]);
-      m4.makeScale(0.13, 0.13, 0.13).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
+      const side = 0.13 * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
+      const y = 0.13 * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
+      const r = c.marked ? 0.17 : 0.13;
+      electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
+      m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
       electrons.setMatrixAt(n++, m4);
     }
     electrons.count = n;
     electrons.instanceMatrix.needsUpdate = true;
+    if (electrons.instanceColor) electrons.instanceColor.needsUpdate = true;
 
     if (front) {
       let k = 0;
