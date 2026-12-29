@@ -6,7 +6,8 @@ import { frontC, thicknessAt } from './growth.js';
 import { makeMacro } from './macro.js';
 import { camera, controls, pixels, render as renderMolecules, resize as resizeMolecules, sim, view } from './molecules.js';
 import { app } from './state.js';
-import { FILL, HALF, NX, NY, freeze } from './tray.js';
+import { FILL, HALF, NX, NY } from './tray.js';
+import { trayJob } from './tray-job.js';
 import { HOME, homeView, limit, makeTray, stepAt } from './tray-view.js';
 
 const SPEED_UP = 1.3; // 1/s
@@ -16,12 +17,20 @@ const layers = { macro: document.getElementById('macro'), tray: document.getElem
 const macro = makeMacro(layers.macro);
 const tray = makeTray(layers.tray);
 let far = null; // see open()
-let slow = 0; // s of slow drawing in a row
+let pace = { s: 0, n: 0 }; // time and number of the latest pictures
 
 export function resize() {
   resizeMolecules();
-  macro.resize();
-  tray.resize();
+  macro.layer.resize();
+  tray.layer.resize();
+}
+// Call it for every picture of the molecules: what drawing back needs is made ready before someone asks for it.
+let warm = false;
+export function prepare() {
+  trayJob(app.steelC[app.view]).work(4);
+  if (warm) return;
+  warm = true;
+  macro.layer.warm().then(tray.layer.warm);
 }
 // direct: start in front of the tray, with water that has not begun to freeze
 export function open(direct) {
@@ -34,13 +43,12 @@ export function open(direct) {
     steelC,
     d0: view.dist * 1e-9, // m, distance of the camera at the start
     target: view.target.clone(),
-    job: freeze(steelC),
-    share: 0, // of the calculation of the tray
-    ice: null, // its result
+    job: trayJob(steelC),
+    ice: null, // result of the job, once the picture of the tray has it
     turned: direct, // the picture has been turned by hand: leave the direction alone
     arrived: direct,
   };
-  slow = 0;
+  pace = { s: 0, n: 0 };
   if (!direct) return;
   controls.target.copy(view.target);
   camera.position.copy(HOME).multiplyScalar(view.dist).add(view.target);
@@ -51,7 +59,7 @@ export function close() {
   layers.macro.style.opacity = layers.tray.style.opacity = 0;
 }
 export const isOpen = () => far !== null;
-export const quality = () => (far.arrived ? tray : macro).ratio;
+export const quality = () => (far.arrived ? tray : macro).layer.ratio;
 // f: 0..1 of the whole time
 export function seek(f) {
   if (far?.ice) far.t = Math.max(far.from, f * far.ice.total);
@@ -72,20 +80,25 @@ function thickness() {
   return ((i - 0.5 + (t - ice.when[row + i - 1]) / (ice.when[row + i] - ice.when[row + i - 1])) * HALF * 1e-3) / NX;
 }
 
+// A picture that takes longer than 1/28 s is drawn coarser, by as much as it is too slow. The first pictures after a change do not count.
+function adapt(raw, layer, factor) {
+  if (raw > 1 || app.paused) return;
+  pace.n++;
+  if (pace.n > 2) pace.s += raw;
+  if (pace.n < 6 || pace.s < 0.3) return;
+  const mean = pace.s / (pace.n - 2);
+  if (mean > 1 / 28) layer.coarser(Math.max(factor, Math.min(0.9, Math.sqrt(1 / 35 / mean))));
+  pace = { s: 0, n: 0 };
+}
+
 // raw: s since the last picture. Returns what the page writes next to the picture.
 export function frame(raw) {
-  const until = performance.now() + (far.arrived ? 30 : 7);
-  while (!far.ice && performance.now() < until) {
-    const r = far.job.next();
-    if (!r.done) {
-      far.share = r.value;
-      continue;
-    }
-    far.ice = r.value;
-    tray.load(r.value, far.steelC);
+  if (!far.ice) {
+    far.job.work(far.arrived ? 30 : 7);
+    if (far.job.ice) tray.load((far.ice = far.job.ice), far.steelC);
   }
   const { ice } = far;
-  if (far.arrived && !ice) return { waiting: far.share };
+  if (far.arrived && !ice) return { waiting: far.job.share };
 
   const dt = app.paused ? 0 : Math.min(raw, 0.25);
   const zooming = far.t < far.from;
@@ -93,7 +106,9 @@ export function frame(raw) {
   // exact growth of t while it is exponential
   if (zooming && rate < 1) far.t *= Math.exp(SPEED_UP * dt);
   else far.t += rate * dt;
-  far.t = Math.min(far.t, ice ? ice.total : 0.02); // wait for the tray if it is not calculated yet
+  const limitT = ice ? ice.total : 0.02; // wait for the tray if it is not calculated yet
+  const held = !ice && far.t >= limitT;
+  far.t = Math.min(far.t, limitT);
   const p = far.from ? Math.min(1, Math.log(far.t / far.t0) / Math.log(END / far.t0)) : 1;
   far.arrived = p === 1;
 
@@ -127,14 +142,10 @@ export function frame(raw) {
     camera.updateMatrixWorld();
   }
   const h = thickness();
+  // While two pictures lie on top of each other, only the one that is about to go gets coarser, and the molecules cannot.
+  if (fade > 0) adapt(raw, (near === 1 ? tray : macro).layer, fade < 1 ? 0.8 : 0.5);
   if (fade > 0 && near < 1) macro.render({ h, dist, target, camera, arm });
   if (near > 0) tray.render(far.t, target.clone().addScaledVector(arm, dist).multiplyScalar(1e3).add(SPOT), camera);
-  // two slow seconds in a row make the picture coarser
-  slow = raw > 0.045 && !app.paused ? slow + raw : 0;
-  if (slow > 2 && fade === 1) {
-    (near > 0 ? tray : macro).coarser();
-    slow = 0;
-  }
   const k = far.arrived ? stepAt(ice, far.t) : 0;
   return {
     t: far.t,
@@ -144,6 +155,7 @@ export function frame(raw) {
     steelC: far.steelC,
     frontC: frontC(h, far.steelC),
     arrived: far.arrived,
+    ...(held && { held: far.job.share }),
     px: pixels(dist * arm.length()),
     ...(far.arrived && { total: ice.total, done: far.t >= ice.total, frozen: 1 - ice.lefts[k], rise: ice.curve[k] }),
   };

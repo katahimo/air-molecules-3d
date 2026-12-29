@@ -79,6 +79,7 @@ function frameNear(raw) {
   sim.vibrate(ran, app.small);
   follow(dt);
   draw(ran);
+  zoom.prepare();
   controls.update();
   render();
   readout({ t: sim.real, h: Math.max(0, sim.front) * 1e-10, rate: app.fast * PS_PER_SECOND * 1e-12, px: pixels(camera.position.distanceTo(controls.target) * 1e-9) });
@@ -100,7 +101,7 @@ function readout(s) {
   show($('thick'), length(s.h));
   show($('time'), t.time(s.t, phase === 'tray'));
   const like = LIKE.find(([a, b]) => s.h >= a && s.h < b);
-  show($('like'), phase === 'way' && like ? t.like[like[2]] : '');
+  show($('like'), s.held !== undefined ? t.calculating(Math.round(100 * s.held)) : phase === 'way' && like ? t.like[like[2]] : '');
   show($('rate'), phase === 'tray' ? t.farSpeed(s.rate) : t.perSecond(s.rate));
   show($('count'), phase === 'near' ? t.nearCount(sim) : phase === 'way' ? t.wayCount(s) : t.trayCount(s));
   // scale bar

@@ -75,7 +75,9 @@ http://localhost:8000/ を開く。
 | `wall.js`・`steel.js` | 氷の壁の分子の計算、ステンレスの原子の並び |
 | `tray.js` | 製氷皿の熱の流れ、凍る時刻、盛り上がりの計算 |
 | `molecules.js`・`macro.js`・`tray-view.js` | 分子・中間の大きさ・製氷皿の描画 |
-| `zoom.js` | 3 つの絵をつなぐ「引いて見る」 |
+| `zoom.js` | 3 つの絵をつなぐ「引いて見る」、遅い端末での画質の調整 |
+| `layer.js` | `macro.js` と `tray-view.js` に共通の描画（シェーダーの事前準備、画質） |
+| `tray-job.js`・`tray-worker.js` | 製氷皿の計算を別スレッドで先に始め、結果を温度ごとに残す。別スレッドを使えない環境では描画の合間に計算する |
 | `texts.js`・`info.js`・`terms.js`・`figures.js` | 画面の文言、解説文、記号と言葉、図 |
 | `dialog.js`・`format.js`・`state.js`・`main.js`・`style.css` | 解説画面、数値の書式、画面の状態、入口、見た目 |
 
