@@ -7,7 +7,8 @@ import { makeView } from './scene.js';
 import { BatterySim } from './battery-sim.js';
 import { BulbSim, MELT_K, filamentDrift, filamentKelvin } from './bulb-sim.js';
 import { OhmSim } from './ohm-sim.js';
-import { makeBatteryView, makeFilamentView, makeOhmView } from './micro-scene.js';
+import { CapSim } from './cap-sim.js';
+import { makeBatteryView, makeCapView, makeFilamentView, makeOhmView } from './micro-scene.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
@@ -21,11 +22,11 @@ const app = {
   chosen: 3,
   speedUp: 1000,
   watched: 0, // s since the present flow began, for the distance covered
-  view: 'circuit', // or the inside of one part: 'cell', 'bulb', 'ohm' (the coil)
+  view: 'circuit', // or the inside of one part: 'cell', 'bulb', 'cap', 'ohm' (the coil)
   energy: { circuit: true, bulb: true }, // whether the energy flow is shown in each view
   set: { ...SETTINGS },
   changed: null, // the setting that was changed last
-  saved: null, // the board that the one with the coil has replaced
+  saved: null, // the board that was replaced to show a coil or a capacitor
   step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
   playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
@@ -37,8 +38,8 @@ const app = {
 let sol;
 let energyStale = true;
 const view = makeView(document.querySelector('#stage canvas'));
-const sims = { cell: new BatterySim(), bulb: new BulbSim(), ohm: new OhmSim(SETTINGS) };
-const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer), ohm: makeOhmView(view.renderer) };
+const sims = { cell: new BatterySim(), bulb: new BulbSim(), cap: new CapSim(), ohm: new OhmSim(SETTINGS) };
+const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer), cap: makeCapView(view.renderer), ohm: makeOhmView(view.renderer) };
 const STEP_S = 6; // time for one step
 const SLOW_STEPS = [1, 1, 0.4, 0.4, 1]; // speed of the particles in each step
 const t = () => texts[app.mode];
@@ -51,7 +52,7 @@ function setHtml(el, html) {
 const PART_OF = { ohm: 'coil' };
 // the explanation that goes with a kind of part, and the view that shows its inside
 const TOPIC_OF = { wire: 'current', cell: 'cell', bulb: 'bulb', coil: 'ohm', cap: 'cap', switch: 'signal' };
-const INSIDE = { cell: 'cell', bulb: 'bulb', coil: 'ohm' };
+const INSIDE = { cell: 'cell', bulb: 'bulb', coil: 'ohm', cap: 'cap' };
 // the part to look into: the chosen one, else one that carries a current, else any
 function slotOf(kind) {
   const want = PART_OF[kind] ?? kind;
@@ -80,6 +81,10 @@ function updateMicroHud() {
     warn = amp < 0;
     head = amp < 0 ? words.status.reverse : sim.empty ? words.status.empty : amp ? words.status.on : words.status.off;
     note = words.note(sim.zincLeft, sim.zinc.length, sim.electronsOut);
+  } else if (app.view === 'cap') {
+    const volts = Math.abs(app.parts[app.slot].volts);
+    head = words.status[volts || sol.current[app.slot] ? capState(app.parts, sol, app.slot) : 'empty'];
+    note = words.note(volts, sims.cap.stored);
   } else if (app.view === 'ohm') {
     const { time, flow } = sims.ohm;
     const amp = Math.abs(sol.current[app.slot]);
@@ -109,17 +114,20 @@ function show(name) {
   app.view = name;
   app.slot = name === 'circuit' ? null : slotOf(name);
   if (name === 'bulb') sims.bulb.settle(sol.heat[app.slot]);
+  if (name === 'cap') sims.cap.settle(Math.abs(app.parts[app.slot].volts));
   for (const [key, m] of Object.entries(micro)) m.activate(key === name);
   if (name === 'circuit') view.home();
   $('speedNote').hidden = false;
   applyTexts();
 }
-// the experiment needs a coil; the board without one is kept, so that it can be brought back
-function placeCoil() {
-  if (slotOf('ohm') !== null) return;
-  app.saved = app.parts;
-  app.parts = PRESETS.coil();
-  for (const p of app.parts) p.closed = true;
+// these views need a part that not every board has; the board without it is kept, so that it can be brought back
+const NEEDS = { ohm: 'coil', cap: 'cap' };
+function placePart(name) {
+  if (!NEEDS[name] || slotOf(name) !== null) return;
+  app.saved ??= app.parts;
+  app.parts = PRESETS[NEEDS[name]]();
+  // the capacitor is seen empty first
+  for (const p of app.parts) p.closed = name === 'ohm';
   if (app.view !== 'circuit') show('circuit');
   rebuild();
 }
@@ -127,7 +135,7 @@ function placeCoil() {
 function open(name) {
   if (name === (app.zoom?.to ?? app.view)) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    if (name === 'ohm') placeCoil();
+    placePart(name);
     show(name);
     return;
   }
@@ -139,7 +147,7 @@ function open(name) {
     legs.push({ slot: null, s: 0.9 });
     if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
   } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
-  if (name === 'ohm') placeCoil();
+  placePart(name);
   if (name !== 'circuit') legs.push({ slot: slotOf(name), s: 0.9 });
   app.front = app.arrived = null;
   app.zoom = { to: name, legs, f: 0 };
@@ -204,7 +212,7 @@ function updatePanel() {
   for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.zoom?.to ?? app.view);
   for (const b of document.querySelectorAll('#views button')) {
     b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
-    b.disabled = !['circuit', 'ohm'].includes(b.dataset.view) && slotOf(b.dataset.view) === null;
+    b.disabled = !['circuit', 'ohm', 'cap'].includes(b.dataset.view) && slotOf(b.dataset.view) === null;
   }
   const switches = app.parts.filter((p) => p.kind === 'switch');
   const allClosed = switches.length > 0 && switches.every((p) => p.closed);
@@ -228,7 +236,7 @@ function updatePanel() {
     b.setAttribute('aria-pressed', i === app.chosen);
   });
   for (const b of document.querySelectorAll('#settings [data-set] button')) b.classList.toggle('active', Number(b.dataset.value) === Number(app.set[b.parentElement.dataset.set]));
-  $('coilSet').hidden = slotOf('ohm') === null;
+  $('coilSet').hidden ||= slotOf('ohm') === null;
   $('undoBtn').hidden = !app.saved;
   $('setWhy').innerHTML = words.setWhy[app.changed] ?? words.micro.ohm.why[app.changed] ?? '';
   const p = app.parts[app.chosen];
@@ -446,6 +454,7 @@ function renderMicro(dt, time, showEnergy) {
   const amp = Math.abs(sol.current[app.slot] ?? 0);
   const batteries = app.view === 'ohm' ? coilVolts() / CELL_V : 0;
   if (app.view === 'ohm') sims.ohm.advance(dt, batteries);
+  else if (app.view === 'cap') sims.cap.advance(dt, Math.abs(app.parts[app.slot].volts));
   else if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
   else {
     if (app.playing > 0) {

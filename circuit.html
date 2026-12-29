@@ -23,7 +23,7 @@
           <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
         </div>
         <div id="views" class="seg">
-          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
+          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="cap" data-t="viewCap"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
         </div>
       </div>
       <p id="lead"><span data-t="lead"></span><button type="button" class="info" data-info="model" aria-label="解説"></button></p>
@@ -73,7 +73,7 @@
             <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
           </div>
         </fieldset>
-        <div id="settings" data-views="circuit ohm">
+        <div id="settings" data-views="circuit ohm cap">
           <p class="help" data-t="ohmHelp" data-views="ohm"></p>
           <fieldset>
             <legend><span data-t="cellsLbl"></span><button type="button" class="info" data-info="ohm" aria-label="解説"></button></legend>
@@ -87,7 +87,7 @@
               <button type="button" data-value="0" data-t="thin"></button><button type="button" data-value="1" data-t="thick"></button>
             </div>
           </fieldset>
-          <div id="coilSet">
+          <div id="coilSet" data-views="circuit ohm">
             <fieldset>
               <legend data-t="longLbl"></legend>
               <div class="seg" data-set="long">
@@ -110,7 +110,7 @@
           <p id="setWhy" class="help" data-views="circuit"></p>
           <button type="button" id="undoBtn" data-t="undo"></button>
         </div>
-        <fieldset data-views="circuit cell bulb">
+        <fieldset data-views="circuit cell bulb cap">
           <legend data-t="buildLbl"></legend>
           <div id="presets" class="row">
             <button type="button" data-preset="one"><span data-t="presetOne"></span></button><button type="button" data-preset="series"><span data-t="presetSeries"></span></button><button type="button" data-preset="parallel"><span data-t="presetParallel"></span></button><button type="button" data-preset="coil"><span data-t="presetCoil"></span></button><button type="button" data-preset="cap"><span data-t="presetCap"></span></button>

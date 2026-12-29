@@ -75,7 +75,7 @@ http://localhost:8000/ を開く。
 | `pictures.js` | 回路の見本ボタンの絵 |
 | `field.js` | エネルギーの流れ（S = E × H）の計算 |
 | `electron-gas.js` | 金属の中の自由電子の計算（豆電球と「電圧と抵抗」で共用） |
-| `battery-sim.js`・`bulb-sim.js`・`ohm-sim.js` | 電池の中・豆電球の中・「電圧と抵抗」の粒子の計算 |
+| `battery-sim.js`・`bulb-sim.js`・`cap-sim.js`・`ohm-sim.js` | 電池の中・豆電球の中・コンデンサーの中・「電圧と抵抗」の粒子の計算 |
 | `scene.js`・`micro-scene.js` | 回路全体・電池と豆電球の中の 3D 描画 |
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `main.js` | 入口。操作とアニメーションのループ |

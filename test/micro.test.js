@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BatterySim } from '../circuit/battery-sim.js';
+import { CapSim, PLATE_X } from '../circuit/cap-sim.js';
 import { BulbSim, filamentKelvin } from '../circuit/bulb-sim.js';
 
 // repeatable random numbers
@@ -63,4 +64,31 @@ test('all the heat of the atoms comes from the field; the electrons only pass it
   const held = sim.electrons.reduce((sum, e) => sum + sim.extra(e), 0);
   assert.ok(Math.abs(sim.work - sim.gained - held) < 1e-6 * sim.work, `${sim.work} = ${sim.gained} + ${held}`);
   assert.ok(Math.abs(held) < 0.05 * sim.work);
+});
+
+test('in the capacitor as many ions line up as electrons gather, and all let go again', () => {
+  const sim = new CapSim(seeded());
+  const held = (charge) => sim.ions.filter((p) => p.charge === charge && p.site !== null);
+  const check = (n) => {
+    assert.equal(sim.minus.length, n);
+    assert.equal(sim.plus.length, n);
+    assert.equal(sim.electrons().length, 0);
+    for (const charge of [1, -1]) {
+      assert.equal(held(charge).length, n);
+      // + ions stand at the − plate on the left, − ions at the + plate on the right
+      for (const p of held(charge)) assert.ok(-charge * p.pos[0] > PLATE_X - 1.3, `${charge} ${p.pos}`);
+    }
+  };
+  check(0);
+  run(sim, 6, 1.36);
+  check(11);
+  run(sim, 8, 4.5);
+  check(36);
+  run(sim, 8, 0);
+  check(0);
+  run(sim, 5, 0);
+  for (const p of sim.ions) assert.ok(Math.abs(p.pos[0]) < PLATE_X + 0.3 && Math.abs(p.pos[1]) < 3.4 && Math.abs(p.pos[2]) < 2.3, `${p.pos}`);
+  const again = new CapSim(seeded(5));
+  again.settle(1.36);
+  assert.equal(again.minus.length, 11);
 });

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LIQUID } from './battery-sim.js';
 import { FIL, ROOM_K } from './bulb-sim.js';
+import { CAP_LIQUID, PLATE_X, SITES } from './cap-sim.js';
 
 const COLOR = { electron: 0x4aa8ff, zinc: 0x9fb0ba, oxide: 0xe9eef0, manganese: 0x7d62a8, manganeseH: 0xb59a5a, O: 0xd42020, H: 0xf4f4f4, K: 0x9a6bff, push: 0x7dffb0, energy: 0xffc552 };
 const Y = new THREE.Vector3(0, 1, 0);
@@ -154,6 +155,67 @@ export function makeBatteryView(renderer) {
       }
       for (const { at: [x, y, z], f } of free) electrons.add(x + 0.25 * Math.sin(5 * time + f), y + 0.25 * Math.sin(6.3 * time + 2 * f), z + 0.3 * Math.sin(4.4 * time + 3 * f), 0.13);
       for (const [x, y, z] of sim.electrons()) moving.add(x, y, z, 0.2);
+      for (const b of all) b.end();
+      stage.draw();
+    },
+  };
+}
+
+// flat + and − signs that face the viewer
+function signGeometry(plus) {
+  const a = 0.5;
+  const b = 0.16;
+  const corners = plus ? [[-a, -b], [-b, -b], [-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b]] : [[-a, -b], [a, -b], [a, b], [-a, b]];
+  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
+export function makeCapView(renderer) {
+  const stage = makeStage(renderer, 18);
+  const { scene, balls } = stage;
+  wire(scene, -9, -5.4, 0.55);
+  wire(scene, 5.4, 9, 0.55);
+  const box = (x, width, height, depth, tint, opacity) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity, depthWrite: false }));
+    m.position.x = x;
+    scene.add(m);
+  };
+  box(0, 2 * PLATE_X, 2 * CAP_LIQUID.y + 0.9, 2 * CAP_LIQUID.z + 1, 0x5aa9d6, 0.09);
+  box(0, 0.06, 2 * CAP_LIQUID.y + 0.9, 2 * CAP_LIQUID.z + 1, 0xffffff, 0.16); // the thin sheet that keeps the plates apart
+
+  const flat = (tint, onTop) => new THREE.MeshBasicMaterial({ color: tint, side: THREE.DoubleSide, transparent: onTop, depthTest: !onTop });
+  const carbon = balls(std({ color: 0x59636b }), 400);
+  const positive = balls(std({ color: COLOR.K }), 60);
+  const negative = balls(std({ color: 0x3fb27f }), 60);
+  const plusSigns = balls(flat(0xffffff), 60, signGeometry(true));
+  const minusSigns = balls(flat(0xffffff), 60, signGeometry(false));
+  // what gathers on the faces is drawn over the carbon
+  const lacks = balls(flat(0xff7a6a, true), 60, signGeometry(true));
+  const electrons = balls(std({ color: COLOR.electron, emissive: 0x1c5fae, depthTest: false, transparent: true }), 140);
+  lacks.mesh.renderOrder = electrons.mesh.renderOrder = 5;
+  for (const side of [-1, 1]) {
+    for (let layer = 0; layer < 4; layer++) {
+      for (const [y, z] of SITES) carbon.add(side * (PLATE_X + 0.3 + 0.5 * layer), y + (layer % 2 ? 0.13 : -0.13), z, 0.27);
+    }
+  }
+  carbon.end();
+  const all = [positive, negative, plusSigns, minusSigns, lacks, electrons];
+
+  return {
+    ...stage,
+    labels: [
+      { key: 'minus', at: [-4.3, 3.3, 0] },
+      { key: 'liquid', at: [0, 3.6, 0] },
+      { key: 'plus', at: [4.3, 3.3, 0] },
+    ],
+    render({ sim }) {
+      for (const b of all) b.begin();
+      for (const { charge, pos: [x, y, z] } of sim.ions) {
+        (charge > 0 ? positive : negative).add(x, y, z, 0.25);
+        (charge > 0 ? plusSigns : minusSigns).add(x, y, z + 0.26, 0.3);
+      }
+      for (const k of sim.minus) electrons.add(-PLATE_X - 0.05, ...SITES[k], 0.17);
+      for (const k of sim.plus) lacks.add(PLATE_X + 0.05, ...SITES[k], 0.42);
+      for (const at of sim.electrons()) electrons.add(...at, 0.2);
       for (const b of all) b.end();
       stage.draw();
     },
