@@ -6,6 +6,8 @@ import { RATED_W } from './bulb-sim.js';
 
 const TUBE = 0.36;
 const SPACING = 0.5; // between neighbouring electrons
+const TOP_SPEED = 12; // units per s; anything faster would seem to stand still or run backwards on a screen
+const TAIL_S = 0.2; // the streak behind an electron is as long as its way in this time
 const Y = new THREE.Vector3(0, 1, 0);
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
@@ -126,6 +128,8 @@ export function makeView(canvas) {
   };
   const electrons = instanced(unit.sphere, new THREE.MeshBasicMaterial({ transparent: true }), 200);
   electrons.renderOrder = 2;
+  const tails = instanced(new THREE.ConeGeometry(0.06, 1, 8).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }), 200);
+  tails.renderOrder = 2;
   const PLAIN = new THREE.Color(0x4aa8ff);
   const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
   const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.5, depthWrite: false }), 700);
@@ -506,7 +510,7 @@ export function makeView(canvas) {
   // front: null in the steady state, or { reach, dist, heat } while the change spreads from the switch;
   // heat is that of the time before. poles: null, or how far the change has come, to show the sides not yet reached
   function render({ parts, sol, dt, time, speedUp, front, poles, showElectrons, showEnergy }) {
-    electrons.visible = ions.visible = showElectrons;
+    electrons.visible = tails.visible = ions.visible = showElectrons;
     energyArrows.visible = energyGroup.visible = showEnergy;
     const reach = front ? front.reach : 1e9;
     mats.line.uniforms.reach.value = reach;
@@ -521,12 +525,14 @@ export function makeView(canvas) {
       for (const mark of poleGroup.children) mark.visible = mark.userData.late > poles;
     }
 
+    // electrons run against the current, and in proportion to it
+    const speed = SLOTS.map((_, i) => (front ? 0 : -Math.sign(sol.current[i]) * Math.min(TOP_SPEED, (driftSpeed(sol.current[i], parts[i].thickWire) / M_PER_UNIT) * speedUp)));
     SLOTS.forEach((s, i) => {
-      // electrons run against the current
-      if (!front) offset[i] -= ((Math.sign(sol.current[i]) * driftSpeed(sol.current[i], parts[i].thickWire)) / M_PER_UNIT) * speedUp * dt;
+      offset[i] += speed[i] * dt;
       offset[i] = ((offset[i] % s.len) + s.len) % s.len;
     });
     let n = 0;
+    let nTail = 0;
     for (const c of carriers) {
       const s = SLOTS[c.slot];
       const f = c.phase;
@@ -540,7 +546,20 @@ export function makeView(canvas) {
       electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
       m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
       electrons.setMatrixAt(n++, m4);
+      // the streak ends where the electron came into this wire, out of a corner or a part
+      const way = Math.sign(speed[c.slot]);
+      const past = way > 0 ? x : s.len - x;
+      const partEnd = s.len / 2 + bodyOf(parts[c.slot]) / 2;
+      const since = inBody(parts[c.slot], s, s.len / 2) && past > partEnd ? past - partEnd : past;
+      const tail = Math.min(Math.abs(speed[c.slot]) * TAIL_S, since);
+      if (tail < 0.02) continue;
+      tails.setColorAt(nTail, c.marked ? MARKED : PLAIN);
+      v.setFromMatrixPosition(m4);
+      tails.setMatrixAt(nTail++, m4.compose(v, q.setFromUnitVectors(Y, d.set(-way * s.dir[0], 0, -way * s.dir[1])), size.set(1, tail, 1)));
     }
+    tails.count = nTail;
+    tails.instanceMatrix.needsUpdate = true;
+    if (tails.instanceColor) tails.instanceColor.needsUpdate = true;
     electrons.count = n;
     electrons.instanceMatrix.needsUpdate = true;
     if (electrons.instanceColor) electrons.instanceColor.needsUpdate = true;

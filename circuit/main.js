@@ -21,7 +21,7 @@ const app = {
   parts: PRESETS.one(),
   editing: false, // whether the free places and the parts to put there are shown
   chosen: 3,
-  speedUp: 1000,
+  speedUp: 3000,
   watched: 0, // s since the present flow began, for the distance covered
   view: 'circuit', // or the inside of one part: 'cell', 'bulb', 'cap', 'ohm' (the coil)
   energy: { circuit: true, bulb: true }, // whether the energy flow is shown in each view
@@ -105,8 +105,10 @@ function updateMeters() {
     let tag = place(METER_AT[s.key]);
     // no room beside the last part on a phone: then below it, so that the part stays in sight
     if (tag.pin === BESIDE.pin && tag.xy[0] + el.offsetWidth > width - 4) tag = place(BELOW);
+    // the words at the bottom would hide it
+    const y = Math.min(tag.xy[1], $('speedNote').offsetTop - 2 - (1 + tag.pin[1] / 100) * el.offsetHeight);
     const left = tag.xy[0] + (tag.pin[0] / 100) * el.offsetWidth;
-    el.style.transform = `translate(${Math.max(4, Math.min(width - 4 - el.offsetWidth, left))}px, ${tag.xy[1]}px) translate(0, ${tag.pin[1]}%)`;
+    el.style.transform = `translate(${Math.max(4, Math.min(width - 4 - el.offsetWidth, left))}px, ${y}px) translate(0, ${tag.pin[1]}%)`;
   });
 }
 
