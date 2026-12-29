@@ -1,0 +1,133 @@
+// Labels and short texts of the page: `detail` and `easy` versions with the same keys.
+import { fmt } from '../water/format.js';
+import { app } from './state.js';
+import { clock, degrees, duration } from './format.js';
+
+const infoIcon = (key) => `<button type="button" class="info" data-info="${key}" aria-label="解説"></button>`;
+const li = (items) => items.map((s) => `<li>${s}</li>`).join('');
+const COLORS = ['#d42020', '#4fc3ff', '#ffd34d', '#8d9299'];
+const keys = (...names) => `<span class="keys">${names.map((name, i) => `<span><i class="key" style="background:${COLORS[i]}"></i>${name}</span>`).join('')}</span>`;
+
+const TEXTS = {
+  detail: {
+    title: '氷の壁ができるまで：分子から製氷皿へ',
+    lead: {
+      zoom:
+        `冷たいステンレスに触れた水が、分子 1 個ずつ氷の並びに加わっていく。${infoIcon('growth')} 「引いて見る」を押すと、同じ場所を中心に約 300 万倍まで引き、` +
+        `ステンレスの製氷皿 1 マスが凍る様子につながる。計算方法${infoIcon('model')}`,
+      tray:
+        `ステンレスの製氷皿 1 マスを、中心で縦に切った断面。底と側面から凍り、増えた体積が中央を盛り上げる。${infoIcon('swell')} ` +
+        `凍る順番と時間は、熱の流れを立体で計算して求める。計算方法${infoIcon('model')}`,
+    },
+    viewZoom: '分子から引いて見る',
+    viewTray: '製氷皿だけ見る',
+    topicsTitle: 'くわしい説明',
+    close: '閉じる',
+    hint: 'ドラッグで回転・ホイールまたはピンチで拡大',
+    speedLbl: '再生速度',
+    nearSpeed: (ns) => `1 秒で ${ns} ナノ秒`,
+    farSpeed: (x) => (x === 1 ? '現実と同じ速さ' : `現実の ${x} 倍速`),
+    sizeLbl: '分子の数',
+    size: (n) => `約 ${n}`,
+    smallLbl: '原子を縮小表示',
+    pause: (p) => (p ? '再開' : '一時停止'),
+    reset: 'はじめから',
+    out: '引いて見る',
+    back: '分子に戻る',
+    steelLbl: 'ステンレスの温度',
+    seekLbl: '経過時間',
+    thickLbl: '氷の厚さ',
+    preparing: '準備中…',
+    calculating: (p) => `熱の流れを計算中 ${p} %`,
+    time: (t, long) => `経過時間 ${long && t >= 60 ? clock(t) : duration(t)}`,
+    perSecond: (s) => `画面の 1 秒 = ${duration(s)}`,
+    like: { lead: 'シャープペンの芯くらい', hair: '髪の毛の太さくらい', cell: '赤血球くらい', germ: '細菌くらい', virus: 'ウイルスくらい' },
+    nearCount: (s) =>
+      `氷になった分子 ${s.frozen.toLocaleString()} / ${s.total.toLocaleString()}<br />くっついた ${s.joined.toLocaleString()} 回・離れた ${s.left.toLocaleString()} 回<br />` +
+      keys('水', '氷', 'いま凍った', 'ステンレス'),
+    wayCount: (s) => `ステンレス ${degrees(s.steelC)}<br />氷の表面 ${degrees(s.frontC)}`,
+    trayCount: (s) =>
+      `凍った量 ${s.done ? 100 : Math.floor(100 * s.frozen)} %<br />中央の盛り上がり ${fmt(s.rise, 1)} mm<br />${s.done ? '全部凍った' : `全部凍るまで ${clock(s.total)}`}`,
+    text: {
+      near: li([
+        `分子は氷にくっついたり離れたりをくり返す。くっつく回数がわずかに多いため、差し引きで氷が育つ。${infoIcon('growth')}`,
+        `左の灰色はステンレスの原子。鉄にクロム（青灰）とニッケル（茶）が混ざる。${infoIcon('steel')}`,
+        `氷の成長は、分子の動きに対して <span data-fast></span> 倍に早回し。分子と同じ遅さで見せると、壁の完成まで約 14 時間かかる。${infoIcon('time')}`,
+      ]),
+      way: li([
+        `左がステンレス、右が氷と水。分子は小さすぎて見えなくなり、氷はなめらかな壁に見える。${infoIcon('scale')}`,
+        '数十 µm の場面でステンレスに見える模様は、金属の結晶の粒。',
+        `氷が約 1 µm より厚くなると、凍る速さを決めるのは「分子が並ぶ速さ」から「熱の逃げる速さ」に変わる。${infoIcon('heat')}`,
+      ]),
+      tray: li([
+        `ステンレスに触れた底と側面から凍り、白い線（氷と水の境目）が内側へ進む。氷が厚いほど熱が逃げにくく、進み方は遅くなる。${infoIcon('tray')}`,
+        `氷は水より体積が約 9 % 大きい。増えた分が、まだ凍っていない中央の水面を押し上げる。オレンジの点線がはじめの水面。${infoIcon('swell')}`,
+        `中心が白いのは、水に溶けていた空気が、最後に凍る部分に集まって泡になるため。${infoIcon('cloud')}`,
+      ]),
+    },
+    note: {
+      near: '氷の並ぶ位置は事前に決めてあり、どこから埋まるかは偶然で決まる。離れる回数は、見やすさのため実際より少ない。',
+      way: '厚さ・時間・温度は計算した値。氷の白い模様、金属の結晶の粒、光は絵。',
+      tray: '凍る順番・時間・盛り上がりの体積は計算した値。泡と光は絵。水は 0 ℃ から始まり、ステンレスの温度は変わらず、上の面から熱は逃げないとした。家庭の冷凍庫では、冷たい空気で冷やすため数時間かかる。',
+    },
+  },
+  easy: {
+    title: '氷の かべが できるまで',
+    lead: {
+      zoom:
+        `つめたい <ruby>金属<rt>きんぞく</rt></ruby>（ステンレス）に さわった 水の つぶが、1こずつ 氷に なって いくよ。${infoIcon('growth')} ` +
+        '「ひいて 見る」を おすと、カメラが どんどん はなれて、さいごは 氷を 作る お皿が 見える！',
+      tray: `ステンレスの お皿で 氷を 作る ようすを、たてに 切って 見て みよう。どこから こおるかな？ さいごに まん中は どうなるかな？${infoIcon('swell')}`,
+    },
+    viewZoom: 'つぶから 見る',
+    viewTray: 'お皿だけ 見る',
+    topicsTitle: 'もっと 知りたい',
+    close: 'とじる',
+    hint: 'ゆびや マウスで まわせるよ',
+    speedLbl: '<ruby>速<rt>はや</rt></ruby>さ',
+    nearSpeed: (ns) => ({ 0.2: 'とても ゆっくり', 0.5: 'ゆっくり', 1: 'ふつう', 2: 'はやい' })[ns],
+    farSpeed: (x) => (x === 1 ? '本物と 同じ' : `本物の ${x}倍`),
+    sizeLbl: 'つぶの 数',
+    size: (n) => `やく ${n}`,
+    smallLbl: 'つぶを 小さく',
+    pause: (p) => (p ? 'うごかす' : 'とめる'),
+    reset: 'はじめから',
+    out: 'ひいて 見る',
+    back: 'つぶに もどる',
+    steelLbl: 'ステンレスの 温度',
+    seekLbl: 'たった 時間',
+    thickLbl: '氷の あつさ',
+    preparing: 'じゅんび中…',
+    calculating: (p) => `計算中 ${p} %`,
+    time: (t, long) => `たった 時間 ${long && t >= 60 ? clock(t) : duration(t)}`,
+    perSecond: (s) => `画面の 1秒 ＝ ${duration(s)}`,
+    like: { lead: 'シャープペンの しんくらい', hair: 'かみの毛の 太さくらい', cell: '<ruby>赤血球<rt>せっけっきゅう</rt></ruby>くらい', germ: 'ばいきんくらい', virus: 'ウイルスくらい' },
+    nearCount: (s) => `氷に なった つぶ ${s.frozen.toLocaleString()}こ<br />${keys('水', '氷', 'いま こおった', 'ステンレス')}`,
+    wayCount: () => '左が ステンレス、右が 氷と 水',
+    trayCount: (s) =>
+      `こおった <ruby>量<rt>りょう</rt></ruby> ${s.done ? 100 : Math.floor(100 * s.frozen)} %<br />まん中の もり上がり ${fmt(s.rise, 1)} mm<br />${s.done ? 'ぜんぶ こおった！' : `ぜんぶ こおるまで ${clock(s.total)}`}`,
+    text: {
+      near: li([
+        '水の つぶは、氷に くっついたり、はなれたり して いる。くっつく ほうが 少し 多いから、氷が 大きく なる。',
+        `左の はい色の つぶは、ステンレスの つぶ（<ruby>原子<rt>げんし</rt></ruby>）。きちんと ならんで いるね。${infoIcon('steel')}`,
+        `本物は、つぶの 動きに くらべて 氷が 育つのは とても おそい。だから、氷が 育つ ところだけ <span data-fast></span>倍 はやくして いるよ。${infoIcon('time')}`,
+      ]),
+      way: li([
+        `カメラが どんどん はなれて いくよ。つぶは 小さすぎて 見えなく なる。${infoIcon('scale')}`,
+        'とちゅうで ステンレスに 見える もようは、金属の 小さな かたまりの さかい目。',
+        '左上の「氷の あつさ」が、どんどん ふえて いくのを 見て みよう。',
+      ]),
+      tray: li([
+        `つめたい ステンレスに さわって いる 下と 横から こおって いく。まん中は さいごに こおる。${infoIcon('tray')}`,
+        `水は 氷に なると、かさが ふえる。だから まん中が もり上がる！ オレンジの 点線が、はじめの 水の 高さ。${infoIcon('swell')}`,
+        `まん中が 白いのは、水に とけて いた 空気が 小さな あわに なって あつまるから。${infoIcon('cloud')}`,
+      ]),
+    },
+    note: {
+      near: '1ナノ秒は、10億分の 1秒。つぶが ならぶ 場所は 先に 決めて あるけれど、どこから うまるかは 決めて いない。',
+      way: '氷の あつさと 時間は 計算した もの。もようと 光は 絵。',
+      tray: 'こおる じゅん番と 時間は 計算した もの。あわと 光は 絵。家の れいとうこでは、つめたい 空気で ひやすので、もっと 長く（何時間も）かかる。',
+    },
+  },
+};
+export const tx = () => TEXTS[app.textMode];
