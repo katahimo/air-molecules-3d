@@ -3,8 +3,8 @@
 //   latent heat leaves through the ice:    RHO_L * v = K_ICE * (front - plate) / h
 // The water itself is taken to be at the temperature of the front, so it neither brings nor takes heat.
 const BETA = 0.0096; // m/(s·K): 9.6 cm/s at 10 K in molecular dynamics; used only down to -10 °C
-const RHO_L = 3.06e8; // J/m³ of ice
-const K_ICE = 2.2; // W/(m·K)
+export const RHO_L = 3.06e8; // J/m³ of ice
+export const K_ICE = 2.2; // W/(m·K)
 
 export const speedAt = (h, plateC) => -plateC / (1 / BETA + (RHO_L * h) / K_ICE); // m/s at thickness h (m)
 export const timeTo = (h, plateC) => (h / BETA + (RHO_L * h * h) / (2 * K_ICE)) / -plateC; // s
