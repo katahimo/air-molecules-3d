@@ -26,7 +26,6 @@ const app = {
   energy: { circuit: true, bulb: true }, // whether the energy flow is shown in each view
   set: { ...SETTINGS },
   changed: null, // the setting that was changed last
-  saved: null, // the board that was replaced to show a coil or a capacitor
   step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
   playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
@@ -120,22 +119,10 @@ function show(name) {
   $('speedNote').hidden = false;
   applyTexts();
 }
-// these views need a part that not every board has; the board without it is kept, so that it can be brought back
-const NEEDS = { ohm: 'coil', cap: 'cap' };
-function placePart(name) {
-  if (!NEEDS[name] || slotOf(name) !== null) return;
-  app.saved ??= app.parts;
-  app.parts = PRESETS[NEEDS[name]]();
-  // the capacitor is seen empty first
-  for (const p of app.parts) p.closed = name === 'ohm';
-  if (app.view !== 'circuit') show('circuit');
-  rebuild();
-}
 // flies there: out of the present part to the whole board, then into the next part
 function open(name) {
   if (name === (app.zoom?.to ?? app.view)) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    placePart(name);
     show(name);
     return;
   }
@@ -147,7 +134,6 @@ function open(name) {
     legs.push({ slot: null, s: 0.9 });
     if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
   } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
-  placePart(name);
   if (name !== 'circuit') legs.push({ slot: slotOf(name), s: 0.9 });
   app.front = app.arrived = null;
   app.zoom = { to: name, legs, f: 0 };
@@ -212,7 +198,8 @@ function updatePanel() {
   for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.zoom?.to ?? app.view);
   for (const b of document.querySelectorAll('#views button')) {
     b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
-    b.disabled = !['circuit', 'ohm', 'cap'].includes(b.dataset.view) && slotOf(b.dataset.view) === null;
+    // the inside of a part can be seen only while the circuit has that part
+    b.hidden = b.dataset.view !== 'circuit' && slotOf(b.dataset.view) === null;
   }
   const switches = app.parts.filter((p) => p.kind === 'switch');
   const allClosed = switches.length > 0 && switches.every((p) => p.closed);
@@ -237,7 +224,6 @@ function updatePanel() {
   });
   for (const b of document.querySelectorAll('#settings [data-set] button')) b.classList.toggle('active', Number(b.dataset.value) === Number(app.set[b.parentElement.dataset.set]));
   $('coilSet').hidden ||= slotOf('ohm') === null;
-  $('undoBtn').hidden = !app.saved;
   $('setWhy').innerHTML = words.setWhy[app.changed] ?? words.micro.ohm.why[app.changed] ?? '';
   const p = app.parts[app.chosen];
   for (const b of document.querySelectorAll('#palette button')) {
@@ -358,7 +344,6 @@ for (const b of document.querySelectorAll('#presets button')) {
   b.insertAdjacentHTML('afterbegin', picture(PRESETS[b.dataset.preset]()));
   b.addEventListener('click', () => {
     app.parts = PRESETS[b.dataset.preset]();
-    app.saved = null;
     rebuild();
   });
 }
@@ -410,11 +395,6 @@ for (const b of document.querySelectorAll('#settings [data-set] button')) {
     rebuild();
   });
 }
-$('undoBtn').addEventListener('click', () => {
-  app.parts = app.saved;
-  app.saved = null;
-  rebuild();
-});
 $('showEnergy').addEventListener('change', (e) => {
   app.energy[app.view] = e.target.checked;
 });

@@ -311,9 +311,6 @@ input[type="checkbox"] {
   height: 76px;
   max-width: 100%;
 }
-#undoBtn {
-  margin-top: 8px;
-}
 .help {
   margin: 4px 0;
   font-size: 13px;
