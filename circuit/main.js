@@ -20,7 +20,7 @@ const app = {
   speedUp: 1000,
   watched: 0, // s since the present flow began, for the distance covered
   view: 'circuit', // or the inside of one part: 'cell', 'bulb', 'ohm' (the coil)
-  energy: { circuit: false, bulb: true }, // whether the energy flow is shown in each view
+  energy: { circuit: true, bulb: true }, // whether the energy flow is shown in each view
   set: { ...SETTINGS },
   changed: null, // the setting that was changed last
   saved: null, // the board that the one with the coil has replaced
@@ -30,6 +30,7 @@ const app = {
   zoom: null, // { to, legs, f } while the camera flies to another view; a leg is { slot, s }, slot null = whole board
   // slow motion: { phase: 'before', left } with the switch still open, then { phase: 'spread', ns, end, dist, heat }
   front: null,
+  arrived: null, // { end, left }: the clock stays for a moment after the change has been everywhere
 };
 let sol;
 let energyStale = true;
@@ -98,7 +99,7 @@ function updateMicroHud() {
 // shows the circuit or the inside of a part at once
 function show(name) {
   app.zoom = null;
-  app.front = null;
+  app.front = app.arrived = null;
   app.step = app.playing = 0;
   $('showEnergy').checked = !!app.energy[name];
   app.view = name;
@@ -136,7 +137,7 @@ function open(name) {
   } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
   if (name === 'ohm') placeCoil();
   if (name !== 'circuit') legs.push({ slot: slotOf(name), s: 0.9 });
-  app.front = null;
+  app.front = app.arrived = null;
   app.zoom = { to: name, legs, f: 0 };
   view.startFlight(legs[0].slot);
   updatePanel();
@@ -167,7 +168,7 @@ function updateHud() {
     head = status.before;
     note = speedNote.before;
   } else if (app.front) {
-    head = status.front(app.front.ns);
+    head = status.front;
     note = $('showEnergy').checked ? speedNote.frontEnergy : speedNote.front;
   } else if (!top) {
     head = app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
@@ -176,6 +177,16 @@ function updateHud() {
   else if (melt) head = status.melt;
   setHtml($('status'), head);
   setHtml($('speedNote'), note);
+}
+
+function updateTimer() {
+  const { front, arrived } = app;
+  const { timer } = t();
+  $('timer').hidden = !front && !arrived;
+  if (front?.phase === 'before') setHtml($('timer'), timer.before(Math.ceil(front.left)));
+  else if (front && front.ns < front.end) setHtml($('timer'), timer.on(front.ns, front.ns < NS_PER_S, 1e9 / NS_PER_S));
+  else if (front || arrived) setHtml($('timer'), timer.end((front ?? arrived).end, 1e9 / NS_PER_S));
+  $('timer').classList.toggle('on', front?.phase !== 'before');
 }
 
 function updatePanel() {
@@ -229,7 +240,7 @@ function updatePanel() {
 // after any change of the parts
 function rebuild() {
   app.watched = 0;
-  app.front = null;
+  app.front = app.arrived = null;
   app.step = app.playing = 0;
   for (const p of app.parts) Object.assign(p, app.set);
   sol = solve(app.parts);
@@ -337,12 +348,15 @@ for (const b of document.querySelectorAll('#textMode button')) {
   });
 }
 $('switchBtn').addEventListener('click', () => setAllSwitches(app.parts.some((p) => p.kind === 'switch' && !p.closed)));
-const BEFORE_S = 7; // time to look at the circuit before the switch closes
+const BEFORE_S = 5; // countdown, to look at the circuit before the switch closes
+const AFTER_S = 4; // the clock stays that long after the end
 $('slowBtn').addEventListener('click', () => {
   if (app.zoom) show('circuit');
   setAllSwitches(false);
   view.setPoles(app.parts, sides(app.parts, sol), switchDistance(app.parts.map((p) => ({ ...p, closed: true }))));
   app.front = { phase: 'before', left: BEFORE_S };
+  // on a phone the button is below the 3D view
+  $('stage').scrollIntoView({ block: 'nearest' });
   updateHud();
 });
 function startSpread() {
@@ -414,18 +428,24 @@ function renderMicro(dt, time, showEnergy) {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
+  const real = Math.min(0.5, (now - last) / 1000); // the clock keeps time even where drawing is slow
   last = now;
   if (app.front?.phase === 'before') {
-    app.front.left -= dt;
+    app.front.left -= real;
     if (app.front.left <= 0) startSpread();
   } else if (app.front) {
-    app.front.ns += dt * NS_PER_S;
+    app.front.ns += real * NS_PER_S;
     if (app.front.ns > app.front.end + 0.3) {
+      app.arrived = { end: app.front.end, left: AFTER_S };
       app.front = null;
       updatePanel();
     }
     updateHud();
+  } else if (app.arrived) {
+    app.arrived.left -= real;
+    if (app.arrived.left <= 0) app.arrived = null;
   }
+  updateTimer();
   if (app.zoom) advanceZoom(dt);
   if (!app.front && app.view === 'circuit') {
     const seconds = Math.floor(app.watched);

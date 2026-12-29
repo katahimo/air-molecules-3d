@@ -38,6 +38,11 @@ const TEXTS = {
     switchOn: 'スイッチを 入れる',
     switchOff: 'スイッチを 切る',
     noSwitch: 'スイッチが ありません',
+    timer: {
+      before: (n) => `スイッチONまで<b>${n}<small> 〔秒|びょう〕</small></b>`,
+      on: (ns, justNow, slower) => `${justNow ? 'スイッチON！' : 'スイッチONから'}<b>${ns.toFixed(2)}<small> ナノ〔秒|びょう〕</small></b>やく ${Math.round(slower / 1e8)}〔億|おく〕倍 ゆっくり`,
+      end: (ns, slower) => `ぜんぶに とどいた！<b>${ns.toFixed(2)}<small> ナノ〔秒|びょう〕</small></b>やく ${Math.round(slower / 1e8)}〔億|おく〕倍 ゆっくり`,
+    },
     slow: '入れた しゅんかんを 超スローで 見る',
     showLbl: '見るもの',
     electronsLbl: '〔電子|でんし〕と 〔銅|どう〕の つぶ',
@@ -71,7 +76,7 @@ const TEXTS = {
       melt: '〔電池|でんち〕が 多すぎる！ 本物なら 〔豆電球|まめでんきゅう〕の フィラメントが とけて 切れる',
       noCell: '〔電池|でんち〕が ない。〔電子|でんし〕は いるけれど 流れない',
       short: 'ショート！ とても あつくなって あぶない。本物では ぜったいに しないこと',
-      front: (ns) => `超スロー：入れてから ${ns.toFixed(2)} ナノ〔秒|びょう〕。「動け」の 合図が スイッチから 両がわへ 広がる`,
+      front: '超スロー：「動け」の 合図が スイッチから 両がわへ 広がる',
       before: '入れる 前：〔電池|でんち〕の えいきょうは、もう スイッチの 手前まで とどいて つり合っている',
     },
     speedNote: {
@@ -213,6 +218,11 @@ const TEXTS = {
     switchOn: 'スイッチを入れる',
     switchOff: 'スイッチを切る',
     noSwitch: 'スイッチがない',
+    timer: {
+      before: (n) => `スイッチを閉じるまで<b>${n}<small> 秒</small></b>`,
+      on: (ns, justNow, slower) => `${justNow ? 'スイッチ ON' : '閉じてからの経過時間'}<b>${ns.toFixed(2)}<small> ns</small></b>約 ${Math.round(slower / 1e8)} 億分の 1 の速さ`,
+      end: (ns, slower) => `回路全体に到達<b>${ns.toFixed(2)}<small> ns</small></b>約 ${Math.round(slower / 1e8)} 億分の 1 の速さ`,
+    },
     slow: '入れた直後を超スローで見る',
     showLbl: '表示',
     electronsLbl: '電子と銅イオン',
@@ -246,7 +256,7 @@ const TEXTS = {
       melt: '電圧が高すぎる：実物ではフィラメントが融点（3422 ℃）を超えて切れる',
       noCell: '電池なし。自由電子はあるが、流れは生じない',
       short: 'ショート（短絡）：大電流で発熱し危険。実物では行わない',
-      front: (ns) => `超スロー：閉じてから ${ns.toFixed(2)} ns。電磁場の変化がスイッチから両側へ伝わる`,
+      front: '超スロー：電磁場の変化がスイッチから両側へ伝わる',
       before: '閉じる前：電池の電位はスイッチの両端まで届き、つり合っている',
     },
     speedNote: {
