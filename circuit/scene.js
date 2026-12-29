@@ -414,16 +414,22 @@ export function makeView(canvas) {
   // a tap, not a drag, picks a slot
   function onPick(callback) {
     let down = null;
+    const slotAt = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+      return ray.intersectObjects(picks)[0]?.object.userData.slot;
+    };
+    canvas.addEventListener('pointermove', (e) => {
+      canvas.style.cursor = !e.buttons && slotAt(e) !== undefined ? 'pointer' : '';
+    });
     canvas.addEventListener('pointerdown', (e) => {
       down = [e.clientX, e.clientY];
     });
     canvas.addEventListener('pointerup', (e) => {
       if (!controls.enabled || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-      const r = canvas.getBoundingClientRect();
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      const hit = ray.intersectObjects(picks)[0];
-      if (hit) callback(hit.object.userData.slot);
+      const slot = slotAt(e);
+      if (slot !== undefined) callback(slot);
     });
   }
 

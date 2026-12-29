@@ -46,6 +46,8 @@ function setHtml(el, html) {
 }
 
 const PART_OF = { ohm: 'coil' };
+// the view that shows the inside of a kind of part
+const INSIDE = { cell: 'cell', bulb: 'bulb', coil: 'ohm' };
 // the part to look into: the chosen one, else one that carries a current, else any
 function slotOf(kind) {
   const want = PART_OF[kind] ?? kind;
@@ -196,13 +198,11 @@ function updatePanel() {
   }
   for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.mode);
   for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === app.speedUp);
-  document.querySelectorAll('#map button').forEach((b, i) => {
+  document.querySelectorAll('#slots button').forEach((b, i) => {
     const { kind, cells } = app.parts[i];
     const name = words.part[kind] + (kind === 'cell' && cells > 1 ? `×${cells}` : '');
-    b.innerHTML = name;
-    b.setAttribute('aria-label', `${words.slot[SLOTS[i].key]}：${name}`.replace(/<rt>.*?<\/rt>|<[^>]+>/g, ''));
-    b.classList.toggle('active', i === app.chosen);
-    b.classList.toggle('none', kind === 'empty');
+    b.innerHTML = `${words.slot[SLOTS[i].key]}：${name}`;
+    b.setAttribute('aria-pressed', i === app.chosen);
   });
   for (const b of document.querySelectorAll('#settings [data-set] button')) b.classList.toggle('active', Number(b.dataset.value) === Number(app.set[b.parentElement.dataset.set]));
   $('coilSet').hidden = slotOf('ohm') === null;
@@ -213,12 +213,17 @@ function updatePanel() {
     b.innerHTML = words.part[b.dataset.part];
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
-  const amp = app.front?.phase === 'spread' ? 0 : Math.abs(sol.current[app.chosen]);
-  const action = { cell: words.flip, switch: words.toggle }[p.kind];
-  $('partInfo').innerHTML =
-    `<b>${words.slot[SLOTS[app.chosen].key]}：${words.part[p.kind]}</b>` +
-    (action ? `<button type="button">${action}</button>` : '') +
-    (p.kind === 'empty' ? '' : `<br />${p.kind === 'cell' ? words.cellInfo : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen])}`);
+  const amp = Math.abs(sol.current[app.chosen]);
+  const action = { cell: words.flip, switch: p.closed ? words.open : words.close }[p.kind];
+  const now =
+    p.kind === 'empty' || p.kind === 'cell' ? '' : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
+  setHtml(
+    $('partInfo'),
+    `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}</h2><div class="row">` +
+      (INSIDE[p.kind] ? `<button type="button" class="look" data-act="look">${words.look[p.kind]}</button>` : '') +
+      (action ? `<button type="button" data-act="change">${action}</button>` : '') +
+      `</div><p>${words.about[p.kind]}${now && `<br />${now}`}</p>`,
+  );
 }
 
 // after any change of the parts
@@ -270,14 +275,25 @@ function applyTexts() {
   updateHud();
 }
 
-// the plan of the board: places of the seven slots in a 5 × 3 grid
-const PLACE = [[1, 2], [1, 4], [2, 1], [2, 3], [2, 5], [3, 2], [3, 4]];
-PLACE.forEach(([row, col], i) => {
+// turns a battery round, or opens or closes a switch
+function change() {
+  const p = app.parts[app.chosen];
+  if (p.kind === 'cell') p.plus = p.plus === 'b' ? 'a' : 'b';
+  else p.closed = !p.closed;
+  rebuild();
+}
+// the first tap on a part explains it, another one looks inside or works the switch
+function pick(i) {
+  if (i !== app.chosen) return choose(i);
+  const { kind } = app.parts[i];
+  if (INSIDE[kind]) open(INSIDE[kind]);
+  else if (kind === 'switch') change();
+}
+SLOTS.forEach((_, i) => {
   const b = document.createElement('button');
   b.type = 'button';
-  b.style.gridArea = `${row} / ${col}`;
-  b.addEventListener('click', () => choose(i));
-  $('map').append(b);
+  b.addEventListener('click', () => pick(i));
+  $('slots').append(b);
 });
 for (const kind of PARTS) {
   const b = document.createElement('button');
@@ -291,12 +307,12 @@ for (const kind of PARTS) {
   $('palette').append(b);
 }
 $('partInfo').addEventListener('click', (e) => {
-  if (!e.target.closest('button')) return;
-  const p = app.parts[app.chosen];
-  if (p.kind === 'cell') p.plus = p.plus === 'b' ? 'a' : 'b';
-  else p.closed = !p.closed;
-  rebuild();
-  $('partInfo').querySelector('button').focus();
+  const act = e.target.closest('button')?.dataset.act;
+  if (act === 'look') open(INSIDE[app.parts[app.chosen].kind]);
+  else if (act) {
+    change();
+    $('partInfo').querySelector('[data-act=change]').focus();
+  }
 });
 for (const b of document.querySelectorAll('#presets button')) {
   b.addEventListener('click', () => {
@@ -363,7 +379,7 @@ for (const b of document.querySelectorAll('#stepBtns button')) b.addEventListene
 $('freshBtn').addEventListener('click', () => {
   sims.cell = new BatterySim();
 });
-view.onPick(choose);
+view.onPick(pick);
 addEventListener('resize', () => {
   view.resize();
   for (const m of Object.values(micro)) m.resize();
