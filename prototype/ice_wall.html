@@ -9,8 +9,8 @@
       body { margin: 0; font-family: system-ui, sans-serif; background: #0a1a33; color: #fff; }
       #stage { position: fixed; inset: 0; }
       canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-      #macro { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-      .far .near, #stage:not(.far) .away { display: none; }
+      #macro, #tray { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+      .far .near, #stage:not(.far) .away, #stage:not(.arrived) .there, .arrived .way { display: none; }
       #out { background: #d8842a; border-color: #ffd9a8; font-weight: 700; }
       .hud { position: absolute; pointer-events: none; text-shadow: 0 1px 4px #000c; line-height: 1.6; }
       #info { left: 16px; top: 12px; font-size: 14px; }
@@ -20,6 +20,7 @@
       #bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; pointer-events: none; }
       #note { position: static; margin-bottom: 8px; font-size: 12.5px; opacity: 0.85; }
       #ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px; }
+      #seek { width: 100%; margin: 0 0 8px; pointer-events: auto; accent-color: #6cc4f0; }
       #ctl > * { pointer-events: auto; }
       button, select { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #89a; background: #14305c; color: #fff; }
       @media (max-width: 600px) { #ctl { gap: 6px 8px; font-size: 13px; } #ctl button, #ctl select { padding: 4px 7px; } }
@@ -44,15 +45,17 @@
     <div id="stage">
       <canvas id="mol"></canvas>
       <canvas id="macro"></canvas>
+      <canvas id="tray"></canvas>
       <div id="info" class="hud"><span class="near">氷の壁の長さ</span><span class="away">氷の厚さ</span><div id="thick"></div><div id="count"></div></div>
       <div id="perf" class="hud"><div id="stats"></div><div id="nm"></div><div id="bar"></div></div>
       <div id="bottom">
-      <div id="note" class="hud"><span class="away">厚さ・時間・水面の上がり方は計算した値。泡、濁り、光は絵で、氷と水の境目は本物より見えやすくしてある（本物の澄んだ氷は、水の中でほとんど見えない）。</span><span class="near">赤と白 = 水、青 = 氷、黄色 = いま凍った分子。左の冷たい板から、くっついたり離れたりをくり返しながら氷が育つ。並ぶ位置は事前に決めていて、どこから埋まるかは偶然。凍る速さは熱の計算から求めた値。氷の成長は、分子の動きより <span id="fast">500</span> 倍早回し。</span></div>
+      <div id="note" class="hud"><span class="away"><span class="way">分子の画面から、製氷皿の壁の切り口に沿って引いていく。左がステンレス、その右が氷と水。厚さと時間は計算した値で、模様と光は絵。</span><span class="there">製氷皿の 1 マス（3 cm 角）を中心で縦に切り、4 分の 1 だけ残した姿。手前の 2 面が切り口で、オレンジの点線がはじめの水面。凍る順番・時間・盛り上がりは計算した値で、泡と光は絵。水は 0 ℃ から始まり、上の面から熱は逃げないとした。</span></span><span class="near">赤と白 = 水、青 = 氷、黄色 = いま凍った分子。左は冷たいステンレスの原子（灰 = 鉄、青灰 = クロム、茶 = ニッケル）。そこから、くっついたり離れたりをくり返しながら氷が育つ。並ぶ位置は事前に決めていて、どこから埋まるかは偶然。凍る速さは熱の計算から求めた値。氷の成長は、分子の動きより <span id="fast">500</span> 倍早回し。</span></div>
+      <input id="seek" class="there" type="range" min="0" max="1000" step="any" value="0" aria-label="経過時間" />
       <div id="ctl">
         <button id="out">引いて見る</button>
-        <label class="away">再生速度 <select id="farSpeed"><option value="1">現実と同じ速さ</option><option value="10">10 倍速</option><option value="60">60 倍速</option></select></label>
+        <label class="away">再生速度 <select id="farSpeed"><option value="1">現実と同じ速さ</option><option value="10">10 倍速</option><option value="30">30 倍速</option><option value="100">100 倍速</option></select></label>
         <label class="near">大きさ <select id="size"><option value="12,4,7">約 2,700 個</option><option value="22,5,11" selected>約 1 万個</option><option value="44,5,11">約 2 万個</option></select></label>
-        <label class="near">板の温度 <select id="plateC"><option value="-10">−10 ℃</option><option value="-5">−5 ℃</option><option value="-2">−2 ℃</option></select></label>
+        <label class="near">ステンレスの温度 <select id="plateC"><option value="-10">−10 ℃</option><option value="-5">−5 ℃</option><option value="-2">−2 ℃</option></select></label>
         <label class="near">再生速度 <select id="speed"><option value="100">1 秒で 0.2 ナノ秒</option><option value="250">1 秒で 0.5 ナノ秒</option><option value="500" selected>1 秒で 1 ナノ秒</option><option value="1000">1 秒で 2 ナノ秒</option></select></label>
         <label class="near"><input id="small" type="checkbox" /> 小さく表示</label>
         <button id="more" class="near">本物ならどれくらい？</button><button id="pause">一時停止</button><button id="reset">はじめから</button>

@@ -4,11 +4,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { R_H, R_O } from '../water/physics.js';
 import { WallSim } from './wall.js';
 import { frontC, heatShare, leaveRatio, speedAt, thicknessAt, timeTo } from './growth.js';
-import { TANK, makeMacro } from './macro.js';
+import { makeMacro } from './macro.js';
+import { makeSteel } from './steel.js';
+import { HALF, NX, NY, FILL, freeze } from './tray.js';
+import { HOME, homeView, limit, makeTray, stepAt } from './tray_view.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('mol');
 const macro = makeMacro($('macro'));
+const tray = makeTray($('tray'));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); // in nm
@@ -24,6 +28,7 @@ controls.enableDamping = true;
 const sphere = new THREE.SphereGeometry(1, 12, 8);
 const COLORS = { o: [0.66, 0.015, 0.015], h: [0.9, 0.9, 0.9], io: [0.08, 0.55, 1], ih: [0.75, 0.91, 1], flash: [1, 0.65, 0.07] };
 const PS_PER_SECOND = 2; // motion of the molecules: ps per second on the screen
+let steelTime = 0; // ps
 let sim, meshO, meshH, plate, water, view;
 
 const frame = () => ({ x: Math.max(2.2, sim.front / 10), y: sim.size[1] / 10, z: sim.size[2] / 10 });
@@ -37,6 +42,7 @@ function setup() {
   for (const m of [meshO, meshH, plate, water]) if (m) scene.remove(m);
   meshO?.dispose();
   meshH?.dispose();
+  plate?.dispose();
   sim = new WallSim($('size').value.split(',').map(Number), Number($('plateC').value));
   window.__wall = sim;
   setFast();
@@ -53,8 +59,7 @@ function setup() {
   meshO = make(sim.cap);
   meshH = make(2 * sim.cap);
   const { y, z } = frame();
-  plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, y + 1.6, z + 1.6), new THREE.MeshStandardMaterial({ color: 0x9db4c8, roughness: 0.35, metalness: 0.5 }));
-  plate.position.set(-0.55, y / 2, z / 2);
+  plate = makeSteel(y, z);
   scene.add(plate);
   water = new THREE.Mesh(new THREE.BoxGeometry(1, y + 0.8, z + 0.8), new THREE.MeshBasicMaterial({ color: 0x3d8fe0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
   scene.add(water);
@@ -134,21 +139,44 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   macro.resize();
+  tray.resize();
 }
 addEventListener('resize', resize);
 
 // Drawing back: time runs by a fixed factor per second until it reaches real time, and the thickness follows from it.
+// The molecules sit on the side wall of an ice tray, at the plane in which the tray is cut open. The camera ends in front of that tray.
 const SPEED_UP = 1.3; // 1/s
 const END = 1.2; // s of growth at which the camera has arrived
-let far = null; // { t: s of growth, t0, d0: distance (m) and view at the start, seen: s since the button was pressed }
+const SPOT = new THREE.Vector3(0, FILL / 2, HALF); // mm, place of the molecules in the tray
+let far = null; // { t: s of growth, t0, d0: distance (m) and view at the start, ice: the tray once it is calculated, job, turned: turned by hand }
 function setFar(on) {
   $('stage').classList.toggle('far', on);
+  $('stage').classList.remove('arrived');
   $('out').textContent = on ? '分子に戻る' : '引いて見る';
-  far = on ? { t: Math.max(sim.real, 1e-9), t0: Math.max(sim.real, 1e-9), d0: view.dist * 1e-9, target: view.target.clone(), seen: 0 } : null;
+  far = on ? { t: Math.max(sim.real, 1e-9), t0: Math.max(sim.real, 1e-9), d0: view.dist * 1e-9, target: view.target.clone(), ice: null, job: freeze(sim.plateC), turned: false } : null;
   slow = 0;
-  if (!on) $('macro').style.opacity = 0;
+  if (on) return;
+  limit(controls, false);
+  $('macro').style.opacity = $('tray').style.opacity = 0;
 }
+controls.addEventListener('start', () => {
+  if (far) far.turned = true;
+});
 $('out').onclick = () => setFar(!far);
+$('seek').oninput = () => {
+  if (far?.ice) far.t = Math.max(END, (Number($('seek').value) / 1000) * far.ice.total);
+};
+// ice on the side wall at half height (m); close to the wall the grid of the tray is too coarse
+function thickness(t) {
+  const thin = thicknessAt(t, sim.plateC);
+  if (thin < 1.2e-3 || !far.ice) return thin;
+  const row = NX * (NX - 1 + NX * (NY / 2));
+  const { when, total } = far.ice;
+  let i = 0;
+  while (i < NX && when[row + i] <= t) i++;
+  if (i === NX || t >= total) return HALF * 1e-3;
+  return ((i - 0.5 + (t - when[row + i - 1]) / (when[row + i] - when[row + i - 1])) * HALF * 1e-3) / NX;
+}
 const LIKE = [[3e-4, 8e-4, 'シャープペンの芯'], [5e-5, 1.5e-4, '髪の毛の太さ'], [5e-6, 1.2e-5, '赤血球'], [7e-7, 3e-6, '細菌'], [6e-8, 2e-7, 'ウイルス']];
 const length = (m, digits = 2) => {
   const [k, unit] = [[1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'µm'], [1e-9, 'nm']].find(([k]) => m >= k * 0.9999) ?? [1e-9, 'nm'];
@@ -156,45 +184,75 @@ const length = (m, digits = 2) => {
 };
 let slow = 0;
 function drawFar(raw) {
+  const until = performance.now() + 7;
+  while (!far.ice && performance.now() < until) {
+    const r = far.job.next();
+    if (!r.done) continue;
+    far.ice = r.value;
+    tray.load(r.value, sim.plateC);
+  }
   const real = Number($('farSpeed').value);
   const dt = paused ? 0 : Math.min(raw, 0.25);
-  far.seen += dt;
+  const { ice } = far;
   const rate = far.t < END ? Math.min(far.t * SPEED_UP, 1) : real;
   // exact growth of t while it is exponential
   if (rate === far.t * SPEED_UP) far.t *= Math.exp(SPEED_UP * dt);
   else far.t += rate * dt;
-  far.t = Math.min(far.t, timeTo(0.95 * TANK[0], sim.plateC)); // stop before the ice reaches the glass
-  const h = thicknessAt(far.t, sim.plateC);
+  far.t = Math.min(far.t, ice ? ice.total : 0.02); // wait for the tray if it is not calculated yet
   const p = Math.min(1, Math.log(far.t / far.t0) / Math.log(END / far.t0));
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const d1 = (Math.max(TANK[1] * 0.85, (TANK[0] * 0.66) / camera.aspect) / half) * 1.12;
+  const home = homeView(camera.aspect, camera.fov);
+  const d1 = home.dist * 1e-3;
   const dist = far.d0 * (d1 / far.d0) ** p;
-  const ease = THREE.MathUtils.smoothstep(p, 0, 0.35);
-  const end = new THREE.Vector3(TANK[0] * 0.46, -TANK[1] * 0.06, -TANK[2] / 2).multiplyScalar((dist / d1) * ease);
+  const end = home.target.sub(SPOT).multiplyScalar(1e-3 * (dist / d1) * THREE.MathUtils.smoothstep(p, 0, 0.35));
   const target = new THREE.Vector3(far.target.x, far.target.y - sim.size[1] / 20, far.target.z - sim.size[2] / 10).multiplyScalar(1e-9).add(end);
-  // turning and zooming by hand act on both pictures
-  const arm = camera.position.clone().sub(controls.target).divideScalar(view.dist);
-  const fade = THREE.MathUtils.smoothstep(dist / far.d0, 1.15, 5);
-  $('macro').style.opacity = fade;
-  if (fade < 1) {
-    const keep = [camera.position.clone(), controls.target.clone()];
-    camera.position.copy(end).multiplyScalar(1e9).add(keep[1]).addScaledVector(arm, dist * 1e9);
-    renderer.render(scene, camera);
-    camera.position.copy(keep[0]);
+  // turn to the view of the tray, unless someone turns the picture by hand
+  const arm = camera.position.clone().sub(controls.target);
+  if (!far.turned && p < 1) {
+    const k = 1 - Math.exp(-dt / 1.5);
+    const size = arm.length() + k * (view.dist - arm.length());
+    arm.normalize().lerp(HOME, k).setLength(size);
+    camera.position.copy(controls.target).add(arm);
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
   }
-  if (fade > 0) macro.render({ h, dist, target, camera, arm });
+  limit(controls, p > 0.4);
+  // turning and zooming by hand act on all pictures
+  arm.divideScalar(view.dist);
+  const fade = THREE.MathUtils.smoothstep(dist / far.d0, 1.15, 5);
+  const near = ice ? THREE.MathUtils.smoothstep(Math.log10(dist * 1e3), 0.3, 1) : 0;
+  $('macro').style.opacity = fade;
+  $('tray').style.opacity = near;
+  $('stage').classList.toggle('arrived', p === 1);
+  if (fade < 1) {
+    const keep = camera.position.clone();
+    camera.position.copy(end).multiplyScalar(1e9).add(controls.target).addScaledVector(arm, dist * 1e9);
+    renderer.render(scene, camera);
+    camera.position.copy(keep);
+    camera.updateMatrixWorld();
+  }
+  const h = thickness(far.t);
+  if (fade > 0 && near < 1) macro.render({ h, dist, target, camera, arm });
+  if (near > 0) tray.render(far.t, target.clone().addScaledVector(arm, dist).multiplyScalar(1e3).add(SPOT), camera);
   $('thick').textContent = length(h);
   const like = LIKE.find(([a, b]) => h >= a && h < b);
   const cold = frontC(h, sim.plateC);
-  $('count').innerHTML = `経過時間 ${duration(far.t)}<br />${like ? `${like[2]}くらい` : '&nbsp;'}<br />板 ${`${sim.plateC}`.replace('-', '−')} ℃、氷の面 ${cold > -0.05 ? 'ほぼ 0' : cold.toFixed(1).replace('-', '−')} ℃<br />${far.t < END ? `画面の 1 秒で ${duration(rate)}` : real === 1 ? '現実と同じ速さ' : `現実の ${real} 倍速`}`;
-  bar(canvas.clientHeight / (2 * half * dist * arm.length()));
+  const steel = `ステンレス ${`${sim.plateC}`.replace('-', '−')} ℃`;
+  const speed = far.t < END ? `画面の 1 秒で ${duration(rate)}` : real === 1 ? '現実と同じ速さ' : `現実の ${real} 倍速`;
+  if (p === 1) {
+    const k = stepAt(ice, far.t);
+    const done = far.t >= ice.total;
+    $('count').innerHTML = `経過時間 ${clock(far.t)}<br />凍った量 ${done ? 100 : Math.floor(100 * (1 - ice.lefts[k]))} %・盛り上がり ${ice.curve[k].toFixed(1)} mm<br />${steel}<br />${done ? '全部凍った' : `${speed}・全部凍るのは ${clock(ice.total)}後`}`;
+    $('seek').value = (1000 * far.t) / ice.total;
+  } else $('count').innerHTML = `経過時間 ${duration(far.t)}<br />${like ? `${like[2]}くらい` : '&nbsp;'}<br />${steel}、氷の面 ${cold > -0.05 ? 'ほぼ 0' : cold.toFixed(1).replace('-', '−')} ℃<br />${speed}`;
+  bar(canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist * arm.length()));
   // two slow seconds in a row make the picture coarser
   slow = raw > 0.045 && !paused ? slow + raw : 0;
   if (slow > 2 && fade === 1) {
-    macro.coarser();
+    (near > 0 ? tray : macro).coarser();
     slow = 0;
   }
 }
+const clock = (s) => (s < 60 ? `${Math.floor(s)} 秒` : `${Math.floor(s / 60)} 分 ${String(Math.floor(s % 60)).padStart(2, '0')} 秒`);
 // scale bar for a number of pixels per metre
 function bar(px) {
   const len = 10 ** Math.floor(Math.log10(130 / px));
@@ -236,7 +294,7 @@ function animate(now) {
   if (far) {
     controls.update();
     drawFar(raw);
-    $('stats').innerHTML = `${Math.round(1 / Math.max(raw, 0.001))} fps<br />画質 ${Math.round(100 * macro.ratio)} %`;
+    $('stats').innerHTML = `${Math.round(1 / Math.max(raw, 0.001))} fps<br />画質 ${Math.round(100 * (far.t < END ? macro : tray).ratio)} %`;
     return;
   }
   const span = paused ? 0 : Math.min(dt, 1 / 20) * PS_PER_SECOND;
@@ -252,6 +310,8 @@ function animate(now) {
   sim.vibrate(ran, $('small').checked);
   follow(dt);
   draw($('small').checked ? 0.45 : 1);
+  steelTime += ran;
+  plate.userData.move(steelTime);
   controls.update();
   renderer.render(scene, camera);
   acc.js += performance.now() - t1;
@@ -285,10 +345,10 @@ $('more').onclick = () => {
     })
     .join('');
   $('calcBody').innerHTML = `<h2>本物の氷の壁ができる時間</h2>
-    <p>板を ${C} ℃ に保ち、まわりが凍る直前の水だとした計算。</p>
+    <p>ステンレスを ${C} ℃ に保ち、まわりが凍る直前の水だとした計算。</p>
     <table><tr><th>氷の厚さ</th><th>かかる時間</th><th>速さを決めるもの</th></tr>${rows}</table>
     <h3>計算の考え方</h3>
-    <p>水は凍るとき熱を出す（1 g あたり 334 J）。この熱が氷を通って冷たい板へ逃げた分だけ、次の水が凍れる。</p>
+    <p>水は凍るとき熱を出す（1 g あたり 334 J）。この熱が氷を通って冷たいステンレスへ逃げた分だけ、次の水が凍れる。</p>
     <ul>
       <li>氷が薄いうちは熱がすぐ逃げる。分子が氷の並びに加わる速さが限界になり、厚さは時間に比例する。</li>
       <li>氷が厚くなると熱が逃げにくい。温度の傾き（温度差 ÷ 厚さ）が小さくなるため、2 倍の厚さにするには約 4 倍の時間がかかる。</li>
@@ -298,7 +358,7 @@ $('more').onclick = () => {
     <h3>くっつく・離れる</h3>
     <p>理論では、${C} ℃ の氷で 100 個くっつく間に約 ${Math.round(100 * leaveRatio(c))} 個が離れる。差はわずかで、0 ℃ ではちょうどつり合う。画面では見やすいように、離れる回数を減らしてある（これまで 100 個につき ${sim.joined ? Math.round((100 * sim.left) / sim.joined) : 0} 個）。</p>
     <h3>省いたこと</h3>
-    <p>画面に出しているのは氷の近くの水だけで、まわりは全部水。</p>
+    <p>画面に出しているのは氷の近くの水だけで、まわりは全部水。ステンレスの原子の並びと割合は本物に合わせたが、表面をおおう薄い酸化物の膜は省いた。</p>
     <p>計算に入れていないもの：水の流れ、まわりの水の温度差、結晶の向きによる速さの違い、枝分かれや泡。</p>
     <p>分子が並ぶ速さは、計算機実験の値（0 ℃ より 10 ℃ 低いとき毎秒 9.6 cm）を使い、温度の差に比例するとした。時間は目安。</p>`;
   $('calc').showModal();

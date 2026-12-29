@@ -10,6 +10,7 @@ const D = 0.75; // mm, grid
 export const NX = HALF / D;
 export const NY = FILL / D;
 const RHO_C = 917 * 2050; // J/(m3 K), ice
+export const early = (steelC) => (1e-6 * RHO_L) / (2 * K_ICE * -steelC); // s/mm2: near the steel, time = early * distance^2
 const SWELL = 1 - 917 / 1000; // share of a new piece of ice that pushes water out of its place
 
 // distance to the inner side of the steel, negative inside the cell
@@ -45,7 +46,9 @@ export function* freeze(steelC) {
     next.set([i ? at(i - 1, j, k) : -1, i < NX - 1 ? at(i + 1, j, k) : c, j ? at(i, j - 1, k) : -1, j < NY - 1 ? at(i, j + 1, k) : c, k ? at(i, j, k - 1) : -1, k < NX - 1 ? at(i, j, k + 1) : c], 6 * a);
   });
   const dx2 = (D * 1e-3) ** 2;
-  const dt = (0.1 * dx2 * RHO_C) / K_ICE;
+  // Warmer steel takes longer. Below 10 K of difference the heat capacity hardly matters, so a larger one allows longer steps.
+  const rhoC = RHO_C * Math.max(1, -10 / steelC);
+  const dt = (0.1 * dx2 * rhoC) / K_ICE;
   const g = (K_ICE * dt) / dx2;
   const top = own.findIndex((c) => c >= NX * NX * (NY - 1));
   const times = [0];
@@ -68,7 +71,7 @@ export function* freeze(steelC) {
       v += f;
       if (a >= top) ar += f;
     }
-    for (let a = 0; a < m; a++) T[own[a]] = Math.min(0, heat[own[a]] / RHO_C);
+    for (let a = 0; a < m; a++) T[own[a]] = Math.min(0, heat[own[a]] / rhoC);
     t += dt;
     // the water pushed out, also by the freezing of water that already stands above FILL
     if (ar > 0) rise += (SWELL * ((vol - v) * D + rise * (area - ar))) / ar;
