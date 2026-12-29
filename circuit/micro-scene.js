@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LIQUID } from './battery-sim.js';
-import { FIL, ROOM_K } from './bulb-sim.js';
+import { FIL, ROOM_K, extraEnergy } from './bulb-sim.js';
 
 const COLOR = { electron: 0x4aa8ff, zinc: 0x9fb0ba, oxide: 0xe9eef0, manganese: 0x7d62a8, manganeseH: 0xb59a5a, O: 0xd42020, H: 0xf4f4f4, K: 0x9a6bff, push: 0x7dffb0, energy: 0xffc552 };
 const Y = new THREE.Vector3(0, 1, 0);
@@ -174,6 +174,15 @@ function glow(kelvin, out) {
   return out.set(c0).lerp(new THREE.Color(c1), Math.min(1, Math.max(0, (kelvin - k0) / (k1 - k0))));
 }
 
+// How strongly each group of things is drawn: 0 = everything together, 1 to 4 = one step of the hand-over.
+const FOCUS = [
+  { energy: 1, pushes: 1, electrons: 1, atoms: 1, light: 1 },
+  { energy: 1, pushes: 0, electrons: 0.25, atoms: 0.2, light: 0 },
+  { energy: 0.15, pushes: 1, electrons: 1, atoms: 0.2, light: 0 },
+  { energy: 0, pushes: 0.15, electrons: 1, atoms: 1, light: 0 },
+  { energy: 0, pushes: 0, electrons: 0.2, atoms: 0.7, light: 1 },
+];
+
 export function makeFilamentView(renderer) {
   const stage = makeStage(renderer, 15.5);
   const { scene, balls } = stage;
@@ -181,19 +190,41 @@ export function makeFilamentView(renderer) {
   skin.rotation.z = Math.PI / 2;
   scene.add(skin);
   const atoms = balls(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }), 200);
-  const electrons = balls(std({ color: COLOR.electron, emissive: 0x1c5fae }), 60);
+  const electrons = balls(std({ emissive: 0x12406e }), 60);
   const visible = balls(new THREE.MeshBasicMaterial({ color: 0xffe680 }), 60, waveGeometry(5));
   const infrared = balls(new THREE.MeshBasicMaterial({ color: 0xb0405a }), 60, waveGeometry(2));
   const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
   const energy = balls(new THREE.MeshBasicMaterial({ color: COLOR.energy }), 40, cone);
   const all = [atoms, electrons, visible, infrared, pushes, energy];
+  const groups = { energy: [energy], pushes: [pushes], electrons: [electrons], atoms: [atoms], light: [visible, infrared] };
+  const strength = { ...FOCUS[0] };
+  function focus(step, dt) {
+    for (const [name, members] of Object.entries(groups)) {
+      const goal = FOCUS[step][name];
+      strength[name] += (goal - strength[name]) * (1 - Math.exp(-6 * dt));
+      if (Math.abs(goal - strength[name]) < 0.01) strength[name] = goal;
+      for (const { mesh } of members) {
+        const solid = strength[name] === 1;
+        if (mesh.material.transparent === solid) {
+          mesh.material.transparent = !solid;
+          mesh.material.depthWrite = solid;
+          mesh.material.needsUpdate = true;
+        }
+        mesh.material.opacity = strength[name];
+        mesh.visible = strength[name] > 0;
+      }
+    }
+  }
+  const CALM = new THREE.Color(0x2f86e0);
+  const CHARGED = new THREE.Color(0xe4fbff);
   const base = new THREE.Color();
   const WHITE = new THREE.Color(0xffffff);
 
   return {
     ...stage,
     labels: [{ key: 'filament', at: [0, -3.5, 0] }],
-    render({ sim, time, amp, showEnergy }) {
+    render({ sim, time, dt, amp, showEnergy, step }) {
+      focus(step, dt);
       for (const b of all) b.begin();
       glow(sim.kelvin, base);
       skin.material.color.copy(base);
@@ -205,10 +236,15 @@ export function makeFilamentView(renderer) {
         atoms.add(x + s * Math.sin(21 * time + a), y + s * Math.sin(24 * time + b), z + s * Math.sin(19 * time + c), 0.4);
         atoms.tint(color.copy(base).lerp(WHITE, 0.6 * hit));
       }
-      for (const { pos: [x, y, z] } of sim.electrons) electrons.add(x, y, z, 0.17);
+      for (const e of sim.electrons) {
+        // brighter and larger the more the field has given it since the last collision
+        const f = Math.min(1, Math.max(0, extraEnergy(e)) / 1.2);
+        electrons.add(...e.pos, 0.16 + 0.08 * f);
+        electrons.tint(color.copy(CALM).lerp(CHARGED, f));
+      }
       for (const r of sim.rays) (r.visible ? visible : infrared).arrow(r.from.map((x, a) => x + r.dir[a] * (0.7 + 3.4 * r.t)), r.dir, Math.min(1, r.t * 5));
       if (amp > 0) for (const x of [-4, 0, 4]) pushes.arrow([x, FIL.radius + 0.75, 0], [1, 0, 0]);
-      if (amp > 0 && showEnergy) {
+      if (amp > 0 && (showEnergy || step === 1)) {
         for (const x of [-5, -2, 2, 5]) {
           for (let k = 0; k < 6; k++) {
             const a = ((k + 0.5) * Math.PI) / 3;

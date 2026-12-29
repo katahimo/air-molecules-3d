@@ -139,6 +139,22 @@ main {
 #speedNote {
   bottom: 10px;
 }
+#steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+}
+#playBtn {
+  background: #1f5fae;
+  border-color: #1f5fae;
+  color: #fff;
+}
+#playBtn:disabled {
+  background: #ddd;
+  border-color: #ddd;
+  color: #666;
+}
 #legend {
   display: flex;
   flex-wrap: wrap;

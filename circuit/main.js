@@ -18,6 +18,9 @@ const app = {
   chosen: 3,
   speedUp: 1000,
   view: 'circuit', // or 'cell', 'bulb': the inside of one part
+  energy: { circuit: false, bulb: true }, // whether the energy flow is shown in each view
+  step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
+  playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
   zoom: null, // { to, slot, f } while the camera flies into a part
   front: null, // { ns, dist, end } while the slow motion runs
@@ -27,6 +30,8 @@ let energyStale = true;
 const view = makeView(document.querySelector('#stage canvas'));
 const sims = { cell: new BatterySim(), bulb: new BulbSim() };
 const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer) };
+const STEP_S = 6; // time for one step
+const SLOW_STEPS = [1, 1, 0.4, 0.4, 1]; // speed of the particles in each step
 const t = () => texts[app.mode];
 
 function setHtml(el, html) {
@@ -59,8 +64,8 @@ function updateMicroHud() {
   } else {
     const amp = Math.abs(sol.current[app.slot]);
     const celsius = Math.round((sims.bulb.kelvin - 273) / 100) * 100;
-    head = amp ? words.status.on(celsius) : celsius > 100 ? words.status.cooling(celsius) : words.status.off;
-    note = amp ? (typeof words.note.on === 'string' ? words.note.on : words.note.on(filamentDrift(amp) * 1000)) : celsius > 100 ? '' : words.note.off;
+    head = app.step ? words.steps[app.step] : amp ? words.status.on(celsius) : celsius > 100 ? words.status.cooling(celsius) : words.status.off;
+    note = app.step ? '' : amp ? (typeof words.note.on === 'string' ? words.note.on : words.note.on(filamentDrift(amp) * 1000)) : celsius > 100 ? '' : words.note.off;
   }
   $('status').classList.toggle('warn', warn);
   setHtml($('status'), head);
@@ -72,6 +77,8 @@ function updateMicroHud() {
 function show(name) {
   app.zoom = null;
   app.front = null;
+  app.step = app.playing = 0;
+  $('showEnergy').checked = !!app.energy[name];
   app.view = name;
   app.slot = name === 'circuit' ? null : slotOf(name);
   for (const [key, m] of Object.entries(micro)) m.activate(key === name);
@@ -122,6 +129,11 @@ function updatePanel() {
   $('switchBtn').innerHTML = !switches.length ? words.noSwitch : allClosed ? words.switchOff : words.switchOn;
   const closed = solve(app.parts.map((p) => ({ ...p, closed: true })));
   $('slowBtn').disabled = !switches.length || closed.current.every((amp) => !amp);
+  $('playBtn').disabled = app.view === 'bulb' && !closed.current[app.slot];
+  for (const b of document.querySelectorAll('#stepBtns button')) {
+    b.classList.toggle('active', Number(b.dataset.step) === app.step);
+    b.disabled = $('playBtn').disabled;
+  }
   for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.mode);
   for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === app.speedUp);
   document.querySelectorAll('#map button').forEach((b, i) => {
@@ -147,6 +159,7 @@ function updatePanel() {
 // after any change of the parts
 function rebuild() {
   app.front = null;
+  app.step = app.playing = 0;
   sol = solve(app.parts);
   energyStale = true;
   view.setCircuit(app.parts);
@@ -167,6 +180,15 @@ function choose(i) {
 function setAllSwitches(closed) {
   for (const p of app.parts) if (p.kind === 'switch') p.closed = closed;
   rebuild();
+}
+
+function setStep(step, seconds = 0) {
+  // the steps need a current
+  if (step && !sol.current[app.slot]) setAllSwitches(true);
+  app.step = step;
+  app.playing = seconds;
+  updatePanel();
+  updateHud();
 }
 
 function applyTexts() {
@@ -238,6 +260,11 @@ $('slowBtn').addEventListener('click', () => {
   updateHud();
 });
 for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => open(b.dataset.view));
+$('showEnergy').addEventListener('change', (e) => {
+  app.energy[app.view] = e.target.checked;
+});
+$('playBtn').addEventListener('click', () => setStep(1, STEP_S));
+for (const b of document.querySelectorAll('#stepBtns button')) b.addEventListener('click', () => setStep(Number(b.dataset.step)));
 $('freshBtn').addEventListener('click', () => {
   sims.cell = new BatterySim();
 });
@@ -255,9 +282,15 @@ view.home();
 function renderMicro(dt, time, showEnergy) {
   const amp = Math.abs(sol.current[app.slot]);
   if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
-  else sims.bulb.advance(dt, amp, sol.heat[app.slot]);
+  else {
+    if (app.playing > 0) {
+      app.playing -= dt;
+      if (app.playing <= 0) setStep((app.step + 1) % 5, app.step < 4 ? STEP_S : 0);
+    }
+    sims.bulb.advance(dt * SLOW_STEPS[app.step], amp, sol.heat[app.slot]);
+  }
   const now = micro[app.view];
-  now.render({ sim: sims[app.view], time, amp, showEnergy });
+  now.render({ sim: sims[app.view], time, dt, amp, showEnergy, step: app.step });
   [...$('labels').children].forEach((el, k) => {
     const [x, y] = now.project(now.labels[k].at);
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;

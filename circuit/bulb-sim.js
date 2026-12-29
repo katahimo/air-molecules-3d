@@ -18,11 +18,16 @@ export const filamentKelvin = (watt) => (ROOM_K ** 4 + (REF_K ** 4 - ROOM_K ** 4
 // filament assumed 0.03 mm thick, tungsten with 2 free electrons per atom
 export const filamentDrift = (amp) => Math.abs(amp) / (1.26e29 * E_CHARGE * Math.PI * 0.015e-3 ** 2); // m/s
 
+// what an electron has received from the field since its last collision (negative if it ran against the push)
+export const extraEnergy = (e) => (e.vel[0] ** 2 + e.vel[1] ** 2 + e.vel[2] ** 2) / V0 ** 2 - 1;
+
 export class BulbSim {
   constructor(random = Math.random) {
     this.random = random;
     this.kelvin = ROOM_K;
-    this.gained = 0; // energy handed from the electrons to the atoms, arbitrary unit
+    // energies in units of the kinetic energy of an electron right after a collision
+    this.work = 0; // given to the electrons by the field
+    this.gained = 0; // handed on from the electrons to the atoms
     this.travelled = 0; // sum of the electrons' steps along the filament
     this.atoms = [];
     for (let i = -4; i <= 4; i++) {
@@ -62,9 +67,13 @@ export class BulbSim {
 
   moveElectrons(dt, push) {
     for (const e of this.electrons) {
+      const dx = (e.vel[0] + (push * dt) / 2) * dt;
       e.vel[0] += push * dt;
-      for (let a = 0; a < 3; a++) e.pos[a] += e.vel[a] * dt;
-      this.travelled += e.vel[0] * dt;
+      e.pos[0] += dx;
+      e.pos[1] += e.vel[1] * dt;
+      e.pos[2] += e.vel[2] * dt;
+      this.travelled += dx;
+      this.work += (2 * push * dx) / V0 ** 2;
       if (e.pos[0] > FIL.half) e.pos[0] -= 2 * FIL.half;
       if (e.pos[0] < -FIL.half) e.pos[0] += 2 * FIL.half;
       const r = Math.hypot(e.pos[1], e.pos[2]);
@@ -76,12 +85,12 @@ export class BulbSim {
       }
       for (const atom of this.atoms) {
         if (atom === e.last) continue;
-        const [dx, dy, dz] = [e.pos[0] - atom.pos[0], e.pos[1] - atom.pos[1], e.pos[2] - atom.pos[2]];
-        if (dx * dx + dy * dy + dz * dz > HIT * HIT) continue;
+        const [ax, ay, az] = [e.pos[0] - atom.pos[0], e.pos[1] - atom.pos[1], e.pos[2] - atom.pos[2]];
+        if (ax * ax + ay * ay + az * az > HIT * HIT) continue;
         // whatever the field has added since the last collision goes to the atom
-        const extra = Math.max(0, (e.vel[0] ** 2 + e.vel[1] ** 2 + e.vel[2] ** 2) / V0 ** 2 - 1);
+        const extra = extraEnergy(e);
         this.gained += extra;
-        atom.hit = Math.min(1, atom.hit + extra * 0.6);
+        atom.hit = Math.min(1, Math.max(0, atom.hit + extra * 0.6));
         e.vel = this.anyDirection(V0);
         e.last = atom;
         break;
