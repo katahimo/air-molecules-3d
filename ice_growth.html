@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>氷の壁ができるまで</title>
+    <link rel="stylesheet" href="ice/style.css?v=a10f29ab" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+          "./ice/dialog.js": "./ice/dialog.js?v=d60e08a9",
+          "./ice/figures.js": "./ice/figures.js?v=90547c02",
+          "./ice/format.js": "./ice/format.js?v=b861ba99",
+          "./ice/growth.js": "./ice/growth.js?v=921fcb5d",
+          "./ice/info.js": "./ice/info.js?v=4c45a68a",
+          "./ice/macro.js": "./ice/macro.js?v=27a0bca4",
+          "./ice/main.js": "./ice/main.js?v=2cb10d32",
+          "./ice/molecules.js": "./ice/molecules.js?v=b8fdb569",
+          "./ice/state.js": "./ice/state.js?v=c64a2ddd",
+          "./ice/steel.js": "./ice/steel.js?v=fcb40996",
+          "./ice/terms.js": "./ice/terms.js?v=4e7db980",
+          "./ice/texts.js": "./ice/texts.js?v=8f73ab65",
+          "./ice/tray-view.js": "./ice/tray-view.js?v=1bdb28f6",
+          "./ice/tray.js": "./ice/tray.js?v=e356650e",
+          "./ice/wall.js": "./ice/wall.js?v=78d268f5",
+          "./ice/zoom.js": "./ice/zoom.js?v=ab99235d",
+          "./water/format.js": "./water/format.js?v=deea748d",
+          "./water/physics.js": "./water/physics.js?v=a765f6b0",
+          "./water/sim.js": "./water/sim.js?v=b65a2c90"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div id="titleRow">
+        <h1 data-t="title"></h1>
+        <div id="textMode">
+          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+        </div>
+        <div id="viewMode">
+          <button data-view="zoom" data-t="viewZoom"></button><button data-view="tray" data-t="viewTray"></button>
+        </div>
+      </div>
+      <p id="lead"></p>
+      <div id="controls">
+        <label><span><span data-t="speedLbl"></span><button type="button" class="info" data-info="time" aria-label="解説"></button></span><select id="speed"></select></label>
+        <label id="sizeCtl"><span data-t="sizeLbl"></span><select id="size"></select></label>
+        <label id="smallCtl"><input id="small" type="checkbox" /><span data-t="smallLbl"></span></label>
+        <button id="pause"></button>
+        <button id="reset" data-t="reset"></button>
+      </div>
+    </header>
+
+    <section id="ice">
+      <div class="stage">
+        <canvas id="mol"></canvas>
+        <canvas id="macro"></canvas>
+        <canvas id="tray"></canvas>
+        <div class="hud hudTL">
+          <div class="hudLbl"><span data-t="thickLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
+          <div id="thick" class="hudTemp"></div>
+          <div id="time"></div>
+          <div id="like"></div>
+        </div>
+        <div class="hud hudTR"><span id="rate"></span><button type="button" class="info" data-info="time" aria-label="解説"></button><div id="stats"></div></div>
+        <div class="hud hudBL"><span id="count"></span></div>
+        <div class="hud hudBR"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar" class="scaleBar"></div></div>
+        <div id="loading"></div>
+      </div>
+      <div class="heat">
+        <div class="heatRow">
+          <button type="button" id="out"></button>
+          <div id="tempRow"><span><span data-t="steelLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></span><div id="temps"></div></div>
+        </div>
+        <div id="seekRow"><label for="seek" data-t="seekLbl"></label><input id="seek" type="range" min="0" max="1" step="any" value="0" /></div>
+      </div>
+      <ul id="stageText" class="stageText"></ul>
+      <p id="stageNote" class="stageNote"></p>
+    </section>
+
+    <section id="topics">
+      <h2 data-t="topicsTitle"></h2>
+      <ul id="topicList"></ul>
+    </section>
+    <div id="hint" data-t="hint"></div>
+
+    <dialog id="infoDlg" aria-labelledby="infoTitle">
+      <div id="infoHead">
+        <select id="infoTopic" aria-label="話題"></select>
+        <button type="button" id="infoPrev">‹</button>
+        <button type="button" id="infoNext">›</button>
+        <button type="button" id="infoClose" data-t="close"></button>
+      </div>
+      <h3 id="infoTitle"></h3>
+      <div id="infoBody"></div>
+    </dialog>
+
+    <script type="module" src="ice/main.js?v=2cb10d32"></script>
+  </body>
+</html>
