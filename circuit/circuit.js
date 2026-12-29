@@ -143,3 +143,35 @@ export function arrivalAt(parts, d, [x, y, z]) {
   });
   return best;
 }
+
+// potential at x units from the a end of slot i; all of the change is in the body of the part
+export function voltsAt(parts, volts, i, x) {
+  const s = SLOTS[i];
+  const half = (BODY[parts[i].kind] ?? s.len) / 2;
+  const f = Math.min(1, Math.max(0, (x - s.len / 2 + half) / (2 * half)));
+  return volts[s.a] + (volts[s.b] - volts[s.a]) * f;
+}
+
+// Which side of the battery each joint hangs on: 1 = the + side, 0 = the − side, null = joined to no battery.
+export function sides(parts, sol) {
+  const linked = NODES.map(() => new Set());
+  SLOTS.forEach((s, i) => {
+    if (conducts(parts[i])) {
+      linked[s.a].add(s.b);
+      linked[s.b].add(s.a);
+    }
+  });
+  const side = NODES.map(() => null);
+  const seen = new Set();
+  NODES.forEach((_, start) => {
+    if (seen.has(start)) return;
+    const group = [start];
+    for (const n of group) for (const m of linked[n]) if (!group.includes(m)) group.push(m);
+    for (const n of group) seen.add(n);
+    const volts = group.map((n) => sol.volts[n]);
+    const low = Math.min(...volts);
+    const span = Math.max(...volts) - low;
+    if (span > 0.1) for (const n of group) side[n] = (sol.volts[n] - low) / span;
+  });
+  return side;
+}

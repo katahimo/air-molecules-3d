@@ -1,4 +1,4 @@
-import { M_PER_UNIT, PARTS, PRESETS, SLOTS, conducts, driftSpeed, electronsPerSecond, isShort, part, solve, switchDistance } from './circuit.js';
+import { M_PER_UNIT, PARTS, PRESETS, SLOTS, conducts, driftSpeed, electronsPerSecond, isShort, part, sides, solve, switchDistance } from './circuit.js';
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
 import { makeView } from './scene.js';
@@ -23,7 +23,8 @@ const app = {
   playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
   zoom: null, // { to, slot, f } while the camera flies into a part
-  front: null, // { ns, dist, end } while the slow motion runs
+  // slow motion: { phase: 'before', left } with the switch still open, then { phase: 'spread', ns, end, dist, heat }
+  front: null,
 };
 let sol;
 let energyStale = true;
@@ -105,7 +106,10 @@ function updateHud() {
   const mm = driftSpeed(top) * 1000;
   let head = status.on;
   let note = speedNote[app.speedUp === 1 ? 'real' : 'fast'](mm, duration(10 / mm));
-  if (app.front) {
+  if (app.front?.phase === 'before') {
+    head = status.before;
+    note = speedNote.before;
+  } else if (app.front) {
     head = status.front(app.front.ns);
     note = $('showEnergy').checked ? speedNote.frontEnergy : speedNote.front;
   } else if (!top) {
@@ -148,12 +152,12 @@ function updatePanel() {
     b.innerHTML = words.part[b.dataset.part];
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
-  const amp = app.front ? 0 : Math.abs(sol.current[app.chosen]);
+  const amp = app.front?.phase === 'spread' ? 0 : Math.abs(sol.current[app.chosen]);
   const action = { cell: words.flip, switch: words.toggle }[p.kind];
   $('partInfo').innerHTML =
     `<b>${words.slot[SLOTS[app.chosen].key]}：${words.part[p.kind]}</b>` +
     (action ? `<button type="button">${action}</button>` : '') +
-    (p.kind === 'empty' ? '' : `<br />${p.kind === 'cell' ? words.cellInfo : app.front ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen])}`);
+    (p.kind === 'empty' ? '' : `<br />${p.kind === 'cell' ? words.cellInfo : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen])}`);
 }
 
 // after any change of the parts
@@ -250,15 +254,23 @@ for (const b of document.querySelectorAll('#textMode button')) {
   });
 }
 $('switchBtn').addEventListener('click', () => setAllSwitches(app.parts.some((p) => p.kind === 'switch' && !p.closed)));
+const BEFORE_S = 7; // time to look at the circuit before the switch closes
 $('slowBtn').addEventListener('click', () => {
+  setAllSwitches(false);
+  view.setPoles(app.parts, sides(app.parts, sol), switchDistance(app.parts.map((p) => ({ ...p, closed: true }))));
+  app.front = { phase: 'before', left: BEFORE_S };
+  updateHud();
+});
+function startSpread() {
+  const { heat } = sol;
   setAllSwitches(true);
   const dist = switchDistance(app.parts);
   // the last point to be reached in any slot that will carry a current
   const far = SLOTS.map((s, i) => (conducts(app.parts[i]) && sol.current[i] ? (dist[s.a] + dist[s.b] + s.len) / 2 : 0));
-  app.front = { ns: 0, dist, end: Math.max(...far) / LIGHT };
+  app.front = { phase: 'spread', ns: 0, dist, heat, end: Math.max(...far) / LIGHT };
   updatePanel();
   updateHud();
-});
+}
 for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => open(b.dataset.view));
 $('showEnergy').addEventListener('change', (e) => {
   app.energy[app.view] = e.target.checked;
@@ -302,7 +314,10 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (app.front) {
+  if (app.front?.phase === 'before') {
+    app.front.left -= dt;
+    if (app.front.left <= 0) startSpread();
+  } else if (app.front) {
     app.front.ns += dt * NS_PER_S;
     if (app.front.ns > app.front.end + 0.3) {
       app.front = null;
@@ -331,7 +346,8 @@ function frame(now) {
     dt,
     time: now / 1000,
     speedUp: app.speedUp,
-    front: app.front && { reach: app.front.ns * LIGHT, dist: app.front.dist },
+    front: app.front?.phase === 'spread' ? { reach: app.front.ns * LIGHT, dist: app.front.dist, heat: app.front.heat } : null,
+    poles: !app.front ? null : app.front.phase === 'before' ? -1 : app.front.ns * LIGHT,
     showElectrons: $('showElectrons').checked,
     showEnergy,
   });

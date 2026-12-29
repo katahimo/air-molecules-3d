@@ -1,7 +1,7 @@
 // 3D view of the board. Reads the circuit and draws it; never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BODY, M_PER_UNIT, NODES, SLOTS, arrivalAt, conducts, distanceAt, driftSpeed, switchDistance } from './circuit.js';
+import { BODY, M_PER_UNIT, NODES, SLOTS, arrivalAt, conducts, distanceAt, driftSpeed, switchDistance, voltsAt } from './circuit.js';
 
 const TUBE = 0.36;
 const SPACING = 0.5; // between neighbouring electrons
@@ -118,9 +118,12 @@ export function makeView(canvas) {
   const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
   const energyArrows = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0xffc552 }), 3000);
 
+  const sleeves = instanced(new THREE.CylinderGeometry(0.47, 0.47, 0.7, 20, 1, true), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false }), 80);
+  let poleGroup = new THREE.Group();
+  let poleLate = [];
   let partGroup = new THREE.Group();
   let energyGroup = new THREE.Group();
-  scene.add(partGroup, energyGroup);
+  scene.add(partGroup, energyGroup, poleGroup);
   let glows = []; // { slot, wire, halo }
   let carriers = []; // one entry per electron
   const offset = SLOTS.map(() => 0);
@@ -248,6 +251,46 @@ export function makeView(canvas) {
     });
   }
 
+  // Colours the wires by the side of the battery they hang on. side: from sides(), dist: from switchDistance().
+  const PLUS = new THREE.Color(0xff5a4a);
+  const MINUS = new THREE.Color(0xa07bff);
+  const tint = new THREE.Color();
+  function setPoles(parts, side, dist) {
+    dispose(poleGroup);
+    poleGroup = new THREE.Group();
+    scene.add(poleGroup);
+    const pieces = [];
+    SLOTS.forEach((s, i) => {
+      if (parts[i].kind === 'empty') return;
+      const n = Math.round(s.len / 0.75);
+      for (let k = 0; k < n; k++) {
+        const x = ((k + 0.5) * s.len) / n;
+        const body = BODY[parts[i].kind];
+        if ((parts[i].kind === 'cell' || parts[i].kind === 'switch') && Math.abs(x - s.len / 2) < body / 2) continue;
+        // an open switch joins nothing, so each half belongs to its own end
+        const own = parts[i].kind === 'switch' ? side[x < s.len / 2 ? s.a : s.b] : side[s.a] === null ? null : voltsAt(parts, side, i, x);
+        if (own !== null) pieces.push({ s, x, own, sign: k % 2 === 1, late: distanceAt(parts, dist, i, x) });
+      }
+    });
+    // the farthest ones first: they are the last to be reached, so the rest can be hidden by count
+    pieces.sort((a, b) => b.late - a.late);
+    pieces.forEach(({ s, x, own, sign: marked, late }, n) => {
+      v.set(s.from[0] + s.dir[0] * x, 0, s.from[1] + s.dir[1] * x);
+      sleeves.setMatrixAt(n, m4.compose(v, q.setFromUnitVectors(Y, d.set(s.dir[0], 0, s.dir[1])), size.set(1, 1, 1)));
+      sleeves.setColorAt(n, tint.lerpColors(MINUS, PLUS, own));
+      if (!marked || (own > 0.25 && own < 0.75)) return;
+      const mark = sign(own > 0.5 ? '＋' : '−');
+      mark.position.copy(v).setY(0.95);
+      mark.scale.setScalar(0.75);
+      mark.material.color.copy(own > 0.5 ? PLUS : MINUS).lerp(new THREE.Color(0xffffff), 0.35);
+      mark.userData.late = late;
+      poleGroup.add(mark);
+    });
+    poleLate = pieces.map((p) => p.late);
+    sleeves.instanceMatrix.needsUpdate = true;
+    if (sleeves.instanceColor) sleeves.instanceColor.needsUpdate = true;
+  }
+
   let arrowArrivals = [];
   function setEnergy(lines, parts) {
     const dist = switchDistance(parts);
@@ -330,8 +373,9 @@ export function makeView(canvas) {
     });
   }
 
-  // front: null in the steady state, or { reach, dist } while the change spreads from the switch
-  function render({ parts, sol, dt, time, speedUp, front, showElectrons, showEnergy }) {
+  // front: null in the steady state, or { reach, dist, heat } while the change spreads from the switch;
+  // heat is that of the time before. poles: null, or how far the change has come, to show the sides not yet reached
+  function render({ parts, sol, dt, time, speedUp, front, poles, showElectrons, showEnergy }) {
     electrons.visible = ions.visible = showElectrons;
     energyArrows.visible = energyGroup.visible = showEnergy;
     const reach = front ? front.reach : 1e9;
@@ -339,6 +383,12 @@ export function makeView(canvas) {
     const waiting = arrowArrivals.findIndex((late) => late > reach);
     energyArrows.count = waiting < 0 ? arrowArrivals.length : waiting;
     pushes.visible = !!front;
+    sleeves.visible = poleGroup.visible = poles !== null;
+    if (poles !== null) {
+      const reached = poleLate.findIndex((late) => late <= poles);
+      sleeves.count = reached < 0 ? poleLate.length : reached;
+      for (const mark of poleGroup.children) mark.visible = mark.userData.late > poles;
+    }
 
     SLOTS.forEach((s, i) => {
       // electrons run against the current
@@ -378,7 +428,7 @@ export function makeView(canvas) {
     }
 
     for (const g of glows) {
-      const level = front ? 0 : Math.min(1.3, Math.sqrt(sol.heat[g.slot] / BULB_FULL));
+      const level = Math.min(1.3, Math.sqrt((front ? front.heat : sol.heat)[g.slot] / BULB_FULL));
       g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.6 * level, 0.28 + 0.25 * level);
       g.halo.material.opacity = 0.42 * level;
     }
@@ -386,5 +436,5 @@ export function makeView(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { renderer, zoom, setCircuit, setEnergy, setChosen, resize, home, onPick, render };
+  return { renderer, zoom, setCircuit, setEnergy, setPoles, setChosen, resize, home, onPick, render };
 }

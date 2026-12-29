@@ -1,19 +1,10 @@
 // Energy flow around the circuit, calculated rather than drawn by hand: the Poynting vector S = E × H.
 // E comes from the charge that has to sit on the surface of the parts to give them their potentials,
 // H from the current (Biot-Savart). Lengths are units of the 3D view, S is in W per unit².
-import { BODY, SLOTS, conducts, solveLinear } from './circuit.js';
+import { BODY, SLOTS, conducts, solveLinear, voltsAt } from './circuit.js';
 
 const STEP = 0.4; // length of one charged piece
 const SOFT = 0.25; // radius of a charged piece
-
-// potential at x units from the a end of slot i
-function voltsAt(p, s, volts, x) {
-  const va = volts[s.a];
-  const vb = volts[s.b];
-  const half = (BODY[p.kind] ?? s.len) / 2;
-  const f = Math.min(1, Math.max(0, (x - s.len / 2 + half) / (2 * half)));
-  return va + (vb - va) * f;
-}
 
 export function makeField(parts, sol) {
   const q = []; // x, z, potential
@@ -24,7 +15,7 @@ export function makeField(parts, sol) {
     for (let k = 0; k < n; k++) {
       const x = ((k + 0.5) * s.len) / n;
       if (!conducts(p) && Math.abs(x - s.len / 2) < BODY.switch / 2) continue; // the gap of an open switch
-      q.push([s.from[0] + s.dir[0] * x, s.from[1] + s.dir[1] * x, voltsAt(p, s, sol.volts, x)]);
+      q.push([s.from[0] + s.dir[0] * x, s.from[1] + s.dir[1] * x, voltsAt(parts, sol.volts, i, x)]);
     }
   });
   // one more unknown shifts all potentials so that the whole circuit stays neutral

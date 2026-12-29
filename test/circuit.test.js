@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, solve, switchDistance } from '../circuit/circuit.js';
+import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, sides, solve, switchDistance } from '../circuit/circuit.js';
 import { energyLines, makeField } from '../circuit/field.js';
 
 const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
@@ -90,4 +90,17 @@ test('after closing the switch, energy starts near the switch and never outruns 
     });
     assert.ok(Math.min(...times) < 3 && Math.max(...times) > 7, name);
   }
+});
+
+test('before the switch closes, its two ends hang on opposite sides of the battery', () => {
+  for (const make of Object.values(PRESETS)) {
+    const parts = make();
+    const side = sides(parts, solve(parts));
+    assert.deepEqual([side[SLOTS[0].a], side[SLOTS[0].b]].map(Math.round).sort(), [0, 1]);
+    // no current, so both ends of every bulb are on the same side
+    SLOTS.forEach((s, i) => parts[i].kind === 'bulb' && near(side[s.a], side[s.b], 1e-9));
+  }
+  const loose = PRESETS.one();
+  loose[2] = part('wire');
+  assert.ok(sides(loose, solve(loose)).every((v) => v === null));
 });
