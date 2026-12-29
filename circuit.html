@@ -32,7 +32,10 @@
         <div id="stage">
           <canvas></canvas>
           <div id="labels" aria-hidden="true"></div>
-          <div id="status" class="hud" role="status"></div>
+          <div id="top">
+            <div id="status" class="hud" role="status"></div>
+            <div id="timer" role="timer" hidden></div>
+          </div>
           <div id="speedNote" class="hud"></div>
           <div id="slots" data-views="circuit"></div>
         </div>
@@ -59,7 +62,7 @@
         <fieldset data-views="circuit bulb">
           <legend data-t="showLbl"></legend>
           <label data-views="circuit"><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
-          <label><input type="checkbox" id="showEnergy" /><span data-t="energyLbl"></span></label>
+          <label><input type="checkbox" id="showEnergy" checked /><span data-t="energyLbl"></span></label>
         </fieldset>
         <fieldset data-views="circuit">
           <legend data-t="speedLbl"></legend>
