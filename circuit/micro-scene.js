@@ -168,7 +168,8 @@ function waveGeometry(waves) {
 // rough colour of glowing metal
 const GLOW = [[300, 0x7f8a92], [900, 0x8a3a2c], [1500, 0xe0561e], [2000, 0xff9a30], [2500, 0xffd98a], [3200, 0xfff3d8]];
 function glow(kelvin, out) {
-  const i = Math.max(1, GLOW.findIndex(([k]) => k >= kelvin));
+  const last = GLOW.at(-1)[0];
+  const i = Math.max(1, GLOW.findIndex(([k]) => k >= Math.min(kelvin, last)));
   const [k0, c0] = GLOW[i - 1];
   const [k1, c1] = GLOW[i];
   return out.set(c0).lerp(new THREE.Color(c1), Math.min(1, Math.max(0, (kelvin - k0) / (k1 - k0))));
@@ -188,7 +189,7 @@ const FOCUS = [
 ];
 
 const ENERGY_ARROWS = 37;
-const ENERGY_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.3;
+const ENERGY_SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1;
 
 export function makeFilamentView(renderer) {
   const stage = makeStage(renderer, 15.5);
@@ -303,14 +304,15 @@ export function makeOhmView(renderer) {
   return {
     ...stage,
     labels,
-    render({ sim, time }) {
+    // batteries: the voltage over the wire, in units of one battery
+    render({ sim, time, batteries }) {
       const { half, radius, set } = sim;
       for (const b of all) b.begin();
       labels[0].at[0] = -half;
       labels[1].at[0] = half;
       skin.scale.set(radius + 0.15, 2 * half, radius + 0.15);
-      ramp.visible = set.cells > 0;
-      ramp.scale.set(half, Math.max(0.01, 0.85 * set.cells), 1);
+      ramp.visible = batteries > 0;
+      ramp.scale.set(half, Math.max(0.01, 0.85 * Math.min(3.2, batteries)), 1);
       floor.scale.x = 2 * half;
       const base = set.hot ? HOT : COPPER;
       const shake = set.hot ? 0.13 : 0.05;
@@ -324,14 +326,14 @@ export function makeOhmView(renderer) {
         electrons.add(...e.pos, 0.15 + 0.05 * f);
         electrons.tint(color.copy(CALM).lerp(CHARGED, f));
       }
-      if (set.cells) {
+      if (batteries > 0) {
         // the push at one place: voltage divided by length
-        const push = (set.cells * LONGEST) / (2 * half);
+        const push = (Math.min(4, batteries) * LONGEST) / (2 * half);
         for (const x of [-0.6, 0, 0.6]) pushes.arrow([x * half, -radius - 0.7, 0.6], [1, 0, 0], 0.65 + 0.3 * push);
         // charge on the surface: a few electrons too many at the - end, too few at the + end, evenly graded between
         for (let x = -half + 0.5; x < half; x += 1) {
           const level = -x / half;
-          const r = 0.17 * Math.abs(level) * Math.sqrt(set.cells) + 0.03;
+          const r = 0.17 * Math.abs(level) * Math.sqrt(Math.min(4, batteries)) + 0.03;
           for (const a of [0.35, 1.2, 1.95, 2.8]) {
             const y = (radius + 0.3) * Math.sin(a);
             const z = (radius + 0.3) * Math.cos(a);

@@ -7,6 +7,7 @@ export const WIRE_AREA = 1e-6; // m², a 1 mm² copper wire
 export const CELL_V = 1.5;
 export const CELL_R = 0.5; // Ω inside one battery
 export const BULB_R = 5; // Ω, taken as constant
+export const COIL_R = 20; // Ω, about 2.3 m of copper wire 0.05 mm thick, wound up, at room temperature
 const WIRE_R = 0.002; // Ω, about 10 cm of the wire
 export const M_PER_UNIT = 0.02; // 1 unit of the 3D view stands for 2 cm
 
@@ -29,22 +30,39 @@ export const SLOTS = [
   const len = Math.hypot(bx - ax, bz - az);
   return { ...s, len, from: [ax, az], dir: [(bx - ax) / len, (bz - az) / len] };
 });
-export const PARTS = ['empty', 'wire', 'cell', 'bulb', 'switch'];
+export const PARTS = ['empty', 'wire', 'cell', 'bulb', 'coil', 'switch'];
 // length of the middle of a slot that the part itself takes up
-export const BODY = { cell: 2.4, bulb: 1.4, switch: 1.6 };
+const BODY = { bulb: 1.4, switch: 1.6 };
+export function bodyOf(p) {
+  if (p.kind === 'cell') return [2.4, 3.6, 4.6][p.cells - 1];
+  if (p.kind === 'coil') return p.long ? 4.2 : 2.4;
+  return BODY[p.kind] ?? 0;
+}
+
+// What can be set for the whole board: batteries in a row at every battery slot, connecting wires with twice
+// the cross-section, and the thin coil: twice the length, cross-section or absolute temperature.
+export const SETTINGS = { cells: 1, thickWire: false, long: false, thick: false, hot: false };
+// relative to the short, thin, cold coil; the resistance of a pure metal is roughly proportional to the temperature
+export const resistanceOf = ({ long, thick, hot }) => ((long ? 2 : 1) * (hot ? 2 : 1)) / (thick ? 2 : 1);
 
 // plus: the end of the slot that the + side of a battery points to
-export const part = (kind) => ({ kind, plus: 'b', closed: false });
+export const part = (kind) => ({ kind, plus: 'b', closed: false, ...SETTINGS });
 const board = (...kinds) => kinds.map(part);
 export const PRESETS = {
   one: () => board('switch', 'empty', 'cell', 'bulb', 'empty', 'wire', 'empty'),
   series: () => board('switch', 'bulb', 'cell', 'empty', 'bulb', 'wire', 'wire'),
+  coil: () => board('switch', 'empty', 'cell', 'coil', 'empty', 'wire', 'empty'),
   parallel: () => board('switch', 'wire', 'cell', 'bulb', 'bulb', 'wire', 'wire'),
 };
 
 export const conducts = (p) => p.kind !== 'empty' && !(p.kind === 'switch' && !p.closed);
-const resistance = (p) => ({ cell: CELL_R, bulb: BULB_R })[p.kind] ?? WIRE_R;
-const emf = (p) => (p.kind !== 'cell' ? 0 : p.plus === 'b' ? CELL_V : -CELL_V); // rise from a to b
+export function resistance(p) {
+  if (p.kind === 'cell') return p.cells * CELL_R;
+  if (p.kind === 'bulb') return BULB_R;
+  if (p.kind === 'coil') return COIL_R * resistanceOf(p);
+  return p.thickWire ? WIRE_R / 2 : WIRE_R;
+}
+const emf = (p) => (p.kind !== 'cell' ? 0 : (p.plus === 'b' ? 1 : -1) * p.cells * CELL_V); // rise from a to b
 
 function solveLinear(m, rhs) {
   const n = rhs.length;
@@ -103,9 +121,10 @@ export function solve(parts) {
   return { volts, current, heat: current.map((amp, i) => amp * amp * resistance(parts[i])) };
 }
 
-export const driftSpeed = (amp) => Math.abs(amp) / (N_CU * E_CHARGE * WIRE_AREA); // m/s
+// m/s in the connecting wires; the same current needs only half the speed in a wire with twice the cross-section
+export const driftSpeed = (amp, thickWire = false) => Math.abs(amp) / (N_CU * E_CHARGE * WIRE_AREA * (thickWire ? 2 : 1));
 export const electronsPerSecond = (amp) => Math.abs(amp) / E_CHARGE;
-export const SHORT_A = 1.5; // more than this through a battery is a short circuit here
+export const SHORT_A = 2.2; // more than this through a battery is a short circuit here
 export const isShort = (parts, sol) => parts.some((p, i) => p.kind === 'cell' && Math.abs(sol.current[i]) > SHORT_A);
 
 // Distance along the parts from the nearest closed switch to every joint, in units of the 3D view.
@@ -147,7 +166,7 @@ export function arrivalAt(parts, d, [x, y, z]) {
 // potential at x units from the a end of slot i; all of the change is in the body of the part
 export function voltsAt(parts, volts, i, x) {
   const s = SLOTS[i];
-  const half = (BODY[parts[i].kind] ?? s.len) / 2;
+  const half = (bodyOf(parts[i]) || s.len) / 2;
   const f = Math.min(1, Math.max(0, (x - s.len / 2 + half) / (2 * half)));
   return volts[s.a] + (volts[s.b] - volts[s.a]) * f;
 }
