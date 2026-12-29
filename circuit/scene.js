@@ -261,9 +261,23 @@ export function makeView(canvas) {
   }
   function home() {
     resize();
+    controls.enabled = true;
     controls.target.set(0, 0, 0.2);
     camera.position.set(0, 0.86, 0.62).normalize().multiplyScalar(Math.max(16, 23.5 / camera.aspect));
     controls.update();
+  }
+
+  // flies from the present position into a slot; f runs from 0 to 1
+  let flight = null;
+  function zoom(i, f) {
+    controls.enabled = false;
+    flight ??= { from: camera.position.clone(), look: controls.target.clone() };
+    const e = f * f * (3 - 2 * f);
+    const to = slotFrame(SLOTS[i]).position;
+    v.copy(flight.look).lerp(to, Math.min(1, 1.6 * e));
+    camera.position.copy(flight.from).lerp(to.clone().addScaledVector(d.subVectors(flight.from, to).normalize(), 0.9), e);
+    camera.lookAt(v);
+    if (f >= 1) flight = null;
   }
 
   // a tap, not a drag, picks a slot
@@ -273,7 +287,7 @@ export function makeView(canvas) {
       down = [e.clientX, e.clientY];
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+      if (!controls.enabled || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       const r = canvas.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
@@ -330,9 +344,9 @@ export function makeView(canvas) {
       g.wire.material.color.setRGB(0.35 + 0.65 * level, 0.3 + 0.6 * level, 0.28 + 0.25 * level);
       g.halo.material.opacity = 0.42 * level;
     }
-    controls.update();
+    if (!flight) controls.update();
     renderer.render(scene, camera);
   }
 
-  return { setCircuit, setEnergy, setChosen, resize, home, onPick, render };
+  return { renderer, zoom, setCircuit, setEnergy, setChosen, resize, home, onPick, render };
 }

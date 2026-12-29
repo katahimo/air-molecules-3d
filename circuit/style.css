@@ -61,12 +61,42 @@ button.active {
 .seg {
   display: inline-flex;
 }
+[hidden] {
+  display: none !important;
+}
+#views {
+  display: flex;
+  margin-bottom: 8px;
+}
+#views button {
+  flex: 1;
+}
+.seg button + button {
+  border-left: none;
+}
+.seg button:not(:first-child, :last-child) {
+  border-radius: 0;
+}
+#labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #10222cb0;
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#labels b {
+  color: #ffd98a;
+}
 .seg button:first-child {
   border-radius: 4px 0 0 4px;
 }
 .seg button:last-child {
   border-radius: 0 4px 4px 0;
-  border-left: none;
 }
 main {
   display: grid;
@@ -121,11 +151,13 @@ main {
   width: 12px;
   height: 12px;
   margin-right: 5px;
+  border: 1px solid #0005;
   border-radius: 50%;
 }
 #legend i.arrow {
   height: 5px;
   width: 18px;
+  border: none;
   border-radius: 0;
   vertical-align: 3px;
 }
@@ -147,7 +179,8 @@ main {
   border-color: #ddd;
   color: #666;
 }
-#slowBtn {
+#slowBtn,
+#freshBtn {
   flex: 1 1 100%;
 }
 fieldset {
@@ -227,6 +260,10 @@ input[type="checkbox"] {
   main {
     grid-template-columns: minmax(0, 1fr);
     padding: 6px 10px;
+  }
+  #labels span {
+    padding: 0 4px;
+    font-size: 11px;
   }
   #stage {
     height: 52vh;

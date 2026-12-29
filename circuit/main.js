@@ -2,6 +2,9 @@ import { M_PER_UNIT, PARTS, PRESETS, SLOTS, conducts, driftSpeed, electronsPerSe
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
 import { makeView } from './scene.js';
+import { BatterySim } from './battery-sim.js';
+import { BulbSim, filamentDrift } from './bulb-sim.js';
+import { makeBatteryView, makeFilamentView } from './micro-scene.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
@@ -14,14 +17,80 @@ const app = {
   parts: PRESETS.one(),
   chosen: 3,
   speedUp: 1000,
+  view: 'circuit', // or 'cell', 'bulb': the inside of one part
+  slot: null, // the part whose inside is shown
+  zoom: null, // { to, slot, f } while the camera flies into a part
   front: null, // { ns, dist, end } while the slow motion runs
 };
 let sol;
 let energyStale = true;
 const view = makeView(document.querySelector('#stage canvas'));
+const sims = { cell: new BatterySim(), bulb: new BulbSim() };
+const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer) };
 const t = () => texts[app.mode];
 
+function setHtml(el, html) {
+  // the status is a live region: rewrite it only when the words change
+  if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
+}
+
+// the part to look into: the chosen one, else one that carries a current, else any
+function slotOf(kind) {
+  const all = SLOTS.map((_, i) => i).filter((i) => app.parts[i].kind === kind);
+  return all.find((i) => i === app.chosen) ?? all.find((i) => sol.current[i]) ?? all[0] ?? null;
+}
+// current through the shown battery, positive while it discharges
+function cellAmp() {
+  const amp = sol.current[app.slot];
+  return app.parts[app.slot].plus === 'b' ? amp : -amp;
+}
+
+function updateMicroHud() {
+  const words = t().micro[app.view];
+  let warn = false;
+  let head;
+  let note;
+  if (app.view === 'cell') {
+    const sim = sims.cell;
+    const amp = cellAmp();
+    warn = amp < 0;
+    head = amp < 0 ? words.status.reverse : sim.empty ? words.status.empty : amp ? words.status.on : words.status.off;
+    note = words.note(sim.zincLeft, sim.zinc.length, sim.electronsOut);
+  } else {
+    const amp = Math.abs(sol.current[app.slot]);
+    const celsius = Math.round((sims.bulb.kelvin - 273) / 100) * 100;
+    head = amp ? words.status.on(celsius) : celsius > 100 ? words.status.cooling(celsius) : words.status.off;
+    note = amp ? (typeof words.note.on === 'string' ? words.note.on : words.note.on(filamentDrift(amp) * 1000)) : celsius > 100 ? '' : words.note.off;
+  }
+  $('status').classList.toggle('warn', warn);
+  setHtml($('status'), head);
+  setHtml($('speedNote'), note);
+  $('speedNote').hidden = !note;
+}
+
+// shows the circuit or the inside of a part at once
+function show(name) {
+  app.zoom = null;
+  app.front = null;
+  app.view = name;
+  app.slot = name === 'circuit' ? null : slotOf(name);
+  for (const [key, m] of Object.entries(micro)) m.activate(key === name);
+  if (name === 'circuit') view.home();
+  $('speedNote').hidden = false;
+  applyTexts();
+}
+function open(name) {
+  const slot = name === 'circuit' ? null : slotOf(name);
+  if (app.view !== 'circuit' || slot === null || matchMedia('(prefers-reduced-motion: reduce)').matches) show(name);
+  else {
+    app.front = null;
+    app.zoom = { to: name, slot, f: 0 };
+    updatePanel();
+  }
+}
+
 function updateHud() {
+  if (app.view !== 'circuit') return updateMicroHud();
   const { status, speedNote } = t();
   const top = Math.max(...sol.current.map(Math.abs));
   const short = isShort(app.parts, sol);
@@ -36,13 +105,17 @@ function updateHud() {
     head = app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
     note = speedNote.off;
   } else if (short) head = status.short;
-  // a live region is only rewritten when the words change
-  if ($('status').dataset.html !== head) $('status').innerHTML = $('status').dataset.html = head;
-  if ($('speedNote').dataset.html !== note) $('speedNote').innerHTML = $('speedNote').dataset.html = note;
+  setHtml($('status'), head);
+  setHtml($('speedNote'), note);
 }
 
 function updatePanel() {
   const words = t();
+  for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.view);
+  for (const b of document.querySelectorAll('#views button')) {
+    b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
+    b.disabled = b.dataset.view !== 'circuit' && slotOf(b.dataset.view) === null;
+  }
   const switches = app.parts.filter((p) => p.kind === 'switch');
   const allClosed = switches.length > 0 && switches.every((p) => p.closed);
   $('switchBtn').disabled = !switches.length;
@@ -77,12 +150,18 @@ function rebuild() {
   sol = solve(app.parts);
   energyStale = true;
   view.setCircuit(app.parts);
+  if (app.zoom) return show('circuit');
+  if (app.view !== 'circuit') {
+    app.slot = slotOf(app.view);
+    if (app.slot === null) return show('circuit');
+  }
   updatePanel();
   updateHud();
 }
 function choose(i) {
   app.chosen = i;
   view.setChosen(i);
+  if (app.view === app.parts[i].kind) app.slot = i;
   updatePanel();
 }
 function setAllSwitches(closed) {
@@ -92,6 +171,10 @@ function setAllSwitches(closed) {
 
 function applyTexts() {
   for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t()[el.dataset.t];
+  const words = app.view === 'circuit' ? t() : t().micro[app.view];
+  $('legend').innerHTML = words.legend;
+  $('notesBody').innerHTML = words.notes;
+  $('labels').innerHTML = (micro[app.view]?.labels ?? []).map(({ key }) => `<span>${words.labels[key]}</span>`).join('');
   updatePanel();
   updateHud();
 }
@@ -154,13 +237,33 @@ $('slowBtn').addEventListener('click', () => {
   updatePanel();
   updateHud();
 });
+for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => open(b.dataset.view));
+$('freshBtn').addEventListener('click', () => {
+  sims.cell = new BatterySim();
+});
 view.onPick(choose);
-addEventListener('resize', view.resize);
+addEventListener('resize', () => {
+  view.resize();
+  for (const m of Object.values(micro)) m.resize();
+});
 
 rebuild();
 view.setChosen(app.chosen);
 applyTexts();
 view.home();
+
+function renderMicro(dt, time, showEnergy) {
+  const amp = Math.abs(sol.current[app.slot]);
+  if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
+  else sims.bulb.advance(dt, amp, sol.heat[app.slot]);
+  const now = micro[app.view];
+  now.render({ sim: sims[app.view], time, amp, showEnergy });
+  [...$('labels').children].forEach((el, k) => {
+    const [x, y] = now.project(now.labels[k].at);
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+  });
+  updateHud();
+}
 
 let last = performance.now();
 function frame(now) {
@@ -174,7 +277,17 @@ function frame(now) {
     }
     updateHud();
   }
+  if (app.zoom) {
+    app.zoom.f = Math.min(1, app.zoom.f + dt / 0.9);
+    view.zoom(app.zoom.slot, app.zoom.f);
+    if (app.zoom.f === 1) show(app.zoom.to);
+  }
   const showEnergy = $('showEnergy').checked;
+  if (app.view !== 'circuit') {
+    renderMicro(dt, now / 1000, showEnergy);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (showEnergy && energyStale) {
     view.setEnergy(energyLines(app.parts, sol));
     energyStale = false;

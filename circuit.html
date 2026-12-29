@@ -26,25 +26,30 @@
 
     <main>
       <section id="view">
+        <div id="views" class="seg">
+          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button>
+        </div>
         <div id="stage">
           <canvas></canvas>
+          <div id="labels" aria-hidden="true"></div>
           <div id="status" class="hud" role="status"></div>
           <div id="speedNote" class="hud"></div>
         </div>
-        <div id="legend" data-t="legend"></div>
+        <div id="legend"></div>
       </section>
 
       <section id="panel">
         <div class="row">
           <button type="button" id="switchBtn"></button>
-          <button type="button" id="slowBtn" data-t="slow"></button>
+          <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button>
+          <button type="button" id="freshBtn" data-t="fresh" data-views="cell"></button>
         </div>
-        <fieldset>
+        <fieldset data-views="circuit bulb">
           <legend data-t="showLbl"></legend>
-          <label><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
+          <label data-views="circuit"><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
           <label><input type="checkbox" id="showEnergy" /><span data-t="energyLbl"></span></label>
         </fieldset>
-        <fieldset>
+        <fieldset data-views="circuit">
           <legend data-t="speedLbl"></legend>
           <div id="speed" class="seg">
             <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
@@ -65,7 +70,7 @@
 
     <section id="notes">
       <h2 data-t="notesTitle"></h2>
-      <div data-t="notes"></div>
+      <div id="notesBody"></div>
     </section>
 
     <script type="module" src="circuit/main.js"></script>

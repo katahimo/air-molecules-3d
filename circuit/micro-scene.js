@@ -1,0 +1,223 @@
+// 3D views of the inside of the battery and of the filament. They read the simulations and never change them.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { LIQUID } from './battery-sim.js';
+import { FIL, ROOM_K } from './bulb-sim.js';
+
+const COLOR = { electron: 0x4aa8ff, zinc: 0x9fb0ba, oxide: 0xe9eef0, manganese: 0x7d62a8, manganeseH: 0xb59a5a, O: 0xd42020, H: 0xf4f4f4, K: 0x9a6bff, push: 0x7dffb0, energy: 0xffc552 };
+const Y = new THREE.Vector3(0, 1, 0);
+const sphere = new THREE.SphereGeometry(1, 18, 12);
+const cone = new THREE.ConeGeometry(0.2, 0.7, 12);
+const m4 = new THREE.Matrix4();
+const q = new THREE.Quaternion();
+const v = new THREE.Vector3();
+const d = new THREE.Vector3();
+const size = new THREE.Vector3();
+const color = new THREE.Color();
+const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.45, ...o });
+
+function makeStage(renderer, width) {
+  const canvas = renderer.domElement;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x10222c);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x506070, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(4, 8, 10);
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.enabled = false;
+  controls.minDistance = 5;
+  controls.maxDistance = 45;
+
+  // a set of equal balls that is refilled every frame
+  function balls(material, max, geometry = sphere) {
+    const mesh = new THREE.InstancedMesh(geometry, material, max);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    scene.add(mesh);
+    return {
+      mesh,
+      begin: () => (mesh.count = 0),
+      add(x, y, z, r) {
+        mesh.setMatrixAt(mesh.count++, m4.makeScale(r, r, r).setPosition(x, y, z));
+      },
+      arrow(at, dir, scale = 1) {
+        mesh.setMatrixAt(mesh.count++, m4.compose(v.set(...at), q.setFromUnitVectors(Y, d.set(...dir)), size.setScalar(scale)));
+      },
+      tint(c) {
+        mesh.setColorAt(mesh.count - 1, c);
+      },
+      end() {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      },
+    };
+  }
+  function resize() {
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  return {
+    scene,
+    balls,
+    resize,
+    // on: this view is the one on the screen
+    activate(on) {
+      controls.enabled = on;
+      if (!on) return;
+      resize();
+      controls.target.set(0, 0, 0);
+      camera.position.set(0.1, 0.32, 1).normalize().multiplyScalar(width / (0.72 * Math.min(1.6, camera.aspect)));
+      controls.update();
+    },
+    // where a point of the scene lies on the canvas, in px
+    project(at) {
+      v.set(...at).project(camera);
+      return [((v.x + 1) / 2) * canvas.clientWidth, ((1 - v.y) / 2) * canvas.clientHeight];
+    },
+    draw() {
+      controls.update();
+      renderer.render(scene, camera);
+    },
+  };
+}
+
+function wire(scene, x0, x1, radius) {
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, x1 - x0, 24, 1, true), std({ color: 0xe0a070, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
+  tube.rotation.z = Math.PI / 2;
+  tube.position.x = (x0 + x1) / 2;
+  scene.add(tube);
+}
+
+export function makeBatteryView(renderer) {
+  const stage = makeStage(renderer, 18);
+  const { scene, balls } = stage;
+  wire(scene, -9, -6.6, 0.55);
+  wire(scene, 6.8, 9, 0.55);
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2 * LIQUID.z + 1.4, 2 * LIQUID.y + 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  sheet.rotation.y = Math.PI / 2;
+  sheet.position.x = -0.4;
+  scene.add(sheet);
+  const bath = new THREE.Mesh(new THREE.BoxGeometry(LIQUID.x1 - LIQUID.x0 + 0.6, 2 * LIQUID.y + 1, 2 * LIQUID.z + 1.2), new THREE.MeshBasicMaterial({ color: 0x5aa9d6, transparent: true, opacity: 0.09, depthWrite: false }));
+  bath.position.x = (LIQUID.x0 + LIQUID.x1) / 2;
+  scene.add(bath);
+
+  const metal = balls(std({ metalness: 0.2 }), 120);
+  const oxygen = balls(std({ color: COLOR.O }), 220);
+  const hydrogen = balls(std({ color: COLOR.H }), 160);
+  const potassium = balls(std({ color: COLOR.K }), 40);
+  const waterO = balls(std({ color: 0xd88a8a, transparent: true, opacity: 0.3, depthWrite: false }), 120);
+  const waterH = balls(std({ color: COLOR.H, transparent: true, opacity: 0.3, depthWrite: false }), 240);
+  const electrons = balls(std({ color: COLOR.electron, emissive: 0x1c5fae }), 120);
+  // electrons on their way are drawn over the atoms, or they would vanish inside the solid
+  const moving = balls(std({ color: COLOR.electron, emissive: 0x1c5fae, depthTest: false, transparent: true }), 80);
+  moving.mesh.renderOrder = 5;
+  const all = [metal, oxygen, hydrogen, potassium, waterO, waterH, electrons, moving];
+  const free = Array.from({ length: 16 }, () => ({ at: [-6.4 + 2.5 * Math.random(), 4 * Math.random() - 2, 1.6 * Math.random() - 0.8], f: Math.random() * 6 }));
+
+  return {
+    ...stage,
+    labels: [
+      { key: 'minus', at: [-5.1, 3.1, 0] },
+      { key: 'liquid', at: [-0.4, 3.5, 0] },
+      { key: 'plus', at: [4.9, 3.1, 0] },
+    ],
+    render({ sim, time }) {
+      for (const b of all) b.begin();
+      for (const { pos: [x, y, z], oxide } of sim.zinc) {
+        metal.add(x, y, z, 0.4);
+        metal.tint(color.set(oxide ? COLOR.oxide : COLOR.zinc));
+        if (oxide) oxygen.add(x + 0.34, y + 0.3, z + 0.2, 0.26);
+      }
+      for (const { pos: [x, y, z], hydrogen: h } of sim.manganese) {
+        metal.add(x, y, z, 0.36);
+        metal.tint(color.set(h ? COLOR.manganeseH : COLOR.manganese));
+        oxygen.add(x + 0.3, y + 0.32, z, 0.24);
+        oxygen.add(x - 0.3, y - 0.32, z, 0.24);
+        if (h) hydrogen.add(x + 0.3, y + 0.56, z + 0.16, 0.17);
+      }
+      for (const { kind, pos: [x, y, z], turn } of sim.liquid) {
+        const c = Math.cos(turn);
+        const s = Math.sin(turn);
+        if (kind === 'K') potassium.add(x, y, z, 0.27);
+        else if (kind === 'OH') {
+          oxygen.add(x, y, z, 0.27);
+          hydrogen.add(x + 0.25 * c, y + 0.25 * s, z + 0.08, 0.17);
+        } else {
+          waterO.add(x, y, z, 0.24);
+          waterH.add(x + 0.22 * c, y + 0.22 * s, z, 0.14);
+          // the second H sits 104.5° further round
+          waterH.add(x + 0.22 * Math.cos(turn + 1.824), y + 0.22 * Math.sin(turn + 1.824), z, 0.14);
+        }
+      }
+      for (const { at: [x, y, z], f } of free) electrons.add(x + 0.25 * Math.sin(5 * time + f), y + 0.25 * Math.sin(6.3 * time + 2 * f), z + 0.3 * Math.sin(4.4 * time + 3 * f), 0.13);
+      for (const [x, y, z] of sim.electrons()) moving.add(x, y, z, 0.2);
+      for (const b of all) b.end();
+      stage.draw();
+    },
+  };
+}
+
+// a wave train of the given length along y
+function waveGeometry(waves) {
+  const points = Array.from({ length: 41 }, (_, k) => new THREE.Vector3(0.16 * Math.sin((k / 40) * waves * 2 * Math.PI) * Math.sin((k / 40) * Math.PI), (k / 40 - 0.5) * 1.5, 0));
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 60, 0.035, 5);
+}
+// rough colour of glowing metal
+const GLOW = [[300, 0x7f8a92], [900, 0x8a3a2c], [1500, 0xe0561e], [2000, 0xff9a30], [2500, 0xffd98a], [3200, 0xfff3d8]];
+function glow(kelvin, out) {
+  const i = Math.max(1, GLOW.findIndex(([k]) => k >= kelvin));
+  const [k0, c0] = GLOW[i - 1];
+  const [k1, c1] = GLOW[i];
+  return out.set(c0).lerp(new THREE.Color(c1), Math.min(1, Math.max(0, (kelvin - k0) / (k1 - k0))));
+}
+
+export function makeFilamentView(renderer) {
+  const stage = makeStage(renderer, 15.5);
+  const { scene, balls } = stage;
+  const skin = new THREE.Mesh(new THREE.CylinderGeometry(FIL.radius + 0.35, FIL.radius + 0.35, 2 * FIL.half, 40, 1, true), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+  skin.rotation.z = Math.PI / 2;
+  scene.add(skin);
+  const atoms = balls(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0 }), 200);
+  const electrons = balls(std({ color: COLOR.electron, emissive: 0x1c5fae }), 60);
+  const visible = balls(new THREE.MeshBasicMaterial({ color: 0xffe680 }), 60, waveGeometry(5));
+  const infrared = balls(new THREE.MeshBasicMaterial({ color: 0xb0405a }), 60, waveGeometry(2));
+  const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
+  const energy = balls(new THREE.MeshBasicMaterial({ color: COLOR.energy }), 40, cone);
+  const all = [atoms, electrons, visible, infrared, pushes, energy];
+  const base = new THREE.Color();
+  const WHITE = new THREE.Color(0xffffff);
+
+  return {
+    ...stage,
+    labels: [{ key: 'filament', at: [0, -3.5, 0] }],
+    render({ sim, time, amp, showEnergy }) {
+      for (const b of all) b.begin();
+      glow(sim.kelvin, base);
+      skin.material.color.copy(base);
+      skin.material.opacity = 0.05 + 0.13 * Math.min(1, (sim.kelvin - ROOM_K) / 2200);
+      // the shaking grows with the square root of the temperature
+      const shake = 0.13 * Math.sqrt(sim.kelvin / 2500);
+      for (const { pos: [x, y, z], hit, phase: [a, b, c] } of sim.atoms) {
+        const s = shake * (1 + 0.8 * hit);
+        atoms.add(x + s * Math.sin(21 * time + a), y + s * Math.sin(24 * time + b), z + s * Math.sin(19 * time + c), 0.4);
+        atoms.tint(color.copy(base).lerp(WHITE, 0.6 * hit));
+      }
+      for (const { pos: [x, y, z] } of sim.electrons) electrons.add(x, y, z, 0.17);
+      for (const r of sim.rays) (r.visible ? visible : infrared).arrow(r.from.map((x, a) => x + r.dir[a] * (0.7 + 3.4 * r.t)), r.dir, Math.min(1, r.t * 5));
+      if (amp > 0) for (const x of [-4, 0, 4]) pushes.arrow([x, FIL.radius + 0.75, 0], [1, 0, 0]);
+      if (amp > 0 && showEnergy) {
+        for (const x of [-5, -2, 2, 5]) {
+          for (let k = 0; k < 6; k++) {
+            const a = ((k + 0.5) * Math.PI) / 3;
+            energy.arrow([x, (FIL.radius + 1.6) * Math.cos(a), (FIL.radius + 1.6) * Math.sin(a)], [0, -Math.cos(a), -Math.sin(a)]);
+          }
+        }
+      }
+      for (const b of all) b.end();
+      stage.draw();
+    },
+  };
+}
