@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint water circuit test",
-    "test": "node --test"
+    "lint": "eslint water circuit test tools",
+    "test": "node --test",
+    "stamp": "node tools/stamp.js"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
