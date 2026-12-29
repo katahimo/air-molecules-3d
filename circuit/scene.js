@@ -113,7 +113,9 @@ export function makeView(canvas) {
     scene.add(m);
     return m;
   };
-  const electrons = instanced(unit.sphere, std({ color: 0x4aa8ff, emissive: 0x1c5fae }), 120);
+  const electrons = instanced(unit.sphere, std({ emissive: 0x12304e }), 120);
+  const PLAIN = new THREE.Color(0x4aa8ff);
+  const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
   const ions = instanced(unit.sphere, std({ color: 0xd98a4e, transparent: true, opacity: 0.55 }), 400);
   const pushes = instanced(unit.cone, new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), 120);
   const energyArrows = instanced(new THREE.ConeGeometry(0.085, 0.27, 10), new THREE.MeshBasicMaterial({ color: 0xffc552, transparent: true, opacity: 0.65, depthWrite: false }), 1500);
@@ -232,7 +234,7 @@ export function makeView(canvas) {
       buildPart(p, i);
       const s = SLOTS[i];
       for (let k = 0; k < s.len / SPACING; k++) {
-        carriers.push({ slot: i, x: k * SPACING, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
+        carriers.push({ slot: i, x: k * SPACING, marked: k === 2, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
       }
       for (let x = 0.5; x < s.len; x += 0.5) {
         if (inBody(p, s, x)) continue;
@@ -420,16 +422,20 @@ export function makeView(canvas) {
     for (const c of carriers) {
       const s = SLOTS[c.slot];
       const f = c.phase;
-      const wobble = 0.06 * Math.sin(9 * time + f[0]) + 0.05 * Math.sin(14.3 * time + f[1]);
+      // the random motion is drawn small and calm, or it would hide the flow (the real one is far faster)
+      const wobble = 0.02 * Math.sin(3 * time + f[0]) + 0.015 * Math.sin(4.7 * time + f[1]);
       const x = ((c.x + offset[c.slot]) % s.len) + wobble;
       if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
-      const side = 0.12 * Math.sin(7.7 * time + f[2]) + 0.06 * Math.sin(12.1 * time + f[3]);
-      const y = 0.16 * Math.sin(8.3 * time + f[4]);
-      m4.makeScale(0.13, 0.13, 0.13).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
+      const side = 0.13 * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
+      const y = 0.13 * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
+      const r = c.marked ? 0.17 : 0.13;
+      electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
+      m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
       electrons.setMatrixAt(n++, m4);
     }
     electrons.count = n;
     electrons.instanceMatrix.needsUpdate = true;
+    if (electrons.instanceColor) electrons.instanceColor.needsUpdate = true;
 
     if (front) {
       let k = 0;

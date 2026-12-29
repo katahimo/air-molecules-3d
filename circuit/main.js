@@ -18,6 +18,7 @@ const app = {
   parts: PRESETS.one(),
   chosen: 3,
   speedUp: 1000,
+  watched: 0, // s since the present flow began, for the distance covered
   view: 'circuit', // or 'cell', 'bulb': the inside of one part, or 'ohm': an experiment of its own on a piece of wire
   energy: { circuit: false, bulb: true }, // whether the energy flow is shown in each view
   ohmChanged: null, // what was changed last in the experiment
@@ -141,7 +142,7 @@ function updateHud() {
   $('status').classList.toggle('warn', short);
   const mm = driftSpeed(top) * 1000;
   let head = status.on;
-  let note = speedNote[app.speedUp === 1 ? 'real' : 'fast'](mm, duration(10 / mm));
+  let note = speedNote[app.speedUp === 1 ? 'real' : 'fast'](mm, duration(10 / mm), Math.floor(app.watched));
   if (app.front?.phase === 'before') {
     head = status.before;
     note = speedNote.before;
@@ -199,6 +200,7 @@ function updatePanel() {
 
 // after any change of the parts
 function rebuild() {
+  app.watched = 0;
   app.front = null;
   app.step = app.playing = 0;
   sol = solve(app.parts);
@@ -280,6 +282,7 @@ for (const b of document.querySelectorAll('#presets button')) {
 for (const b of document.querySelectorAll('#speed button')) {
   b.addEventListener('click', () => {
     app.speedUp = Number(b.dataset.speed);
+    app.watched = 0;
     updatePanel();
     updateHud();
   });
@@ -376,6 +379,11 @@ function frame(now) {
     updateHud();
   }
   if (app.zoom) advanceZoom(dt);
+  if (!app.front && app.view === 'circuit') {
+    const seconds = Math.floor(app.watched);
+    app.watched += dt;
+    if (Math.floor(app.watched) !== seconds) updateHud();
+  }
   const showEnergy = $('showEnergy').checked;
   if (app.view !== 'circuit') {
     renderMicro(dt, now / 1000, showEnergy);
