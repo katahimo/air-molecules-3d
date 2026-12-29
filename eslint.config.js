@@ -1,4 +1,4 @@
-const browser = ['document', 'window', 'location', 'localStorage', 'devicePixelRatio', 'performance', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'URLSearchParams'];
+const browser = ['document', 'window', 'location', 'localStorage', 'devicePixelRatio', 'performance', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'URLSearchParams', 'matchMedia'];
 
 export default [
   {

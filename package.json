@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint water test",
+    "lint": "eslint water circuit test",
     "test": "node --test"
   },
   "devDependencies": {

@@ -1,0 +1,402 @@
+import { M_PER_UNIT, PARTS, PRESETS, SLOTS, conducts, driftSpeed, electronsPerSecond, isShort, part, sides, solve, switchDistance } from './circuit.js';
+import { energyLines } from './field.js';
+import { duration, texts } from './texts.js';
+import { makeView } from './scene.js';
+import { BatterySim } from './battery-sim.js';
+import { BulbSim, filamentDrift } from './bulb-sim.js';
+import { OhmSim, START, resistanceOf } from './ohm-sim.js';
+import { makeBatteryView, makeFilamentView, makeOhmView } from './micro-scene.js';
+
+const $ = (id) => document.getElementById(id);
+const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
+const LIGHT = 299792458 / M_PER_UNIT / 1e9; // units per ns
+const NS_PER_S = 0.15; // slow motion: ns shown in one second
+
+const asked = new URLSearchParams(location.search).get('mode') ?? localStorage.getItem(TEXT_MODE_KEY);
+const app = {
+  mode: asked === 'detail' ? 'detail' : 'easy',
+  parts: PRESETS.one(),
+  chosen: 3,
+  speedUp: 1000,
+  view: 'circuit', // or 'cell', 'bulb': the inside of one part, or 'ohm': an experiment of its own on a piece of wire
+  energy: { circuit: false, bulb: true }, // whether the energy flow is shown in each view
+  ohmChanged: null, // what was changed last in the experiment
+  step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
+  playing: 0, // s left of that step while the steps run by themselves
+  slot: null, // the part whose inside is shown
+  zoom: null, // { to, legs, f } while the camera flies to another view; a leg is { slot, s }, slot null = whole board
+  // slow motion: { phase: 'before', left } with the switch still open, then { phase: 'spread', ns, end, dist, heat }
+  front: null,
+};
+let sol;
+let energyStale = true;
+const view = makeView(document.querySelector('#stage canvas'));
+const sims = { cell: new BatterySim(), bulb: new BulbSim(), ohm: new OhmSim(START) };
+const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer), ohm: makeOhmView(view.renderer) };
+const STEP_S = 6; // time for one step
+const SLOW_STEPS = [1, 1, 0.4, 0.4, 1]; // speed of the particles in each step
+const t = () => texts[app.mode];
+
+function setHtml(el, html) {
+  // the status is a live region: rewrite it only when the words change
+  if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
+}
+
+// the experiment belongs to no part of the circuit, but the camera flies there through a wire
+const PART_OF = { ohm: 'wire' };
+// the part to look into: the chosen one, else one that carries a current, else any
+function slotOf(kind) {
+  const want = PART_OF[kind] ?? kind;
+  const all = SLOTS.map((_, i) => i).filter((i) => app.parts[i].kind === want);
+  return all.find((i) => i === app.chosen) ?? all.find((i) => sol.current[i]) ?? all[0] ?? null;
+}
+// current through the shown battery, positive while it discharges
+function cellAmp() {
+  const amp = sol.current[app.slot];
+  return app.parts[app.slot].plus === 'b' ? amp : -amp;
+}
+
+function updateMicroHud() {
+  const words = t().micro[app.view];
+  let warn = false;
+  let head;
+  let note;
+  if (app.view === 'cell') {
+    const sim = sims.cell;
+    const amp = cellAmp();
+    warn = amp < 0;
+    head = amp < 0 ? words.status.reverse : sim.empty ? words.status.empty : amp ? words.status.on : words.status.off;
+    note = words.note(sim.zincLeft, sim.zinc.length, sim.electronsOut);
+  } else if (app.view === 'ohm') {
+    const { set, time, flow } = sims.ohm;
+    const seconds = Math.floor(time);
+    head = set.cells ? words.status.on(set.cells, resistanceOf(set), set.cells / resistanceOf(set)) : words.status.off;
+    note = words.why[set.cells ? app.ohmChanged ?? 'start' : 'off'];
+    if (set.cells && seconds >= 3) note += `<br />${words.count(seconds, Math.max(0, Math.round(flow * seconds)))}`;
+  } else {
+    const amp = Math.abs(sol.current[app.slot]);
+    const celsius = Math.round((sims.bulb.kelvin - 273) / 100) * 100;
+    head = app.step ? words.steps[app.step] : amp ? words.status.on(celsius) : celsius > 100 ? words.status.cooling(celsius) : words.status.off;
+    note = app.step ? '' : amp ? (typeof words.note.on === 'string' ? words.note.on : words.note.on(filamentDrift(amp) * 1000)) : celsius > 100 ? '' : words.note.off;
+  }
+  $('status').classList.toggle('warn', warn);
+  setHtml($('status'), head);
+  setHtml($('speedNote'), note);
+  $('speedNote').hidden = !note;
+}
+
+// shows the circuit or the inside of a part at once
+function show(name) {
+  app.zoom = null;
+  app.front = null;
+  app.step = app.playing = 0;
+  $('showEnergy').checked = !!app.energy[name];
+  app.view = name;
+  app.slot = name === 'circuit' ? null : slotOf(name);
+  if (name === 'bulb') sims.bulb.settle(sol.heat[app.slot]);
+  for (const [key, m] of Object.entries(micro)) m.activate(key === name);
+  if (name === 'circuit') view.home();
+  $('speedNote').hidden = false;
+  applyTexts();
+}
+// flies there: out of the present part to the whole board, then into the next part
+function open(name) {
+  if (name === (app.zoom?.to ?? app.view)) return;
+  // a board without any wire has no place to fly to
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || (name !== 'circuit' && slotOf(name) === null)) {
+    show(name);
+    return;
+  }
+  const legs = [];
+  const from = app.slot;
+  if (app.view !== 'circuit') {
+    show('circuit');
+    if (from !== null) view.jumpTo(from);
+    legs.push({ slot: null, s: 0.9 });
+    if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
+  } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
+  if (name !== 'circuit') legs.push({ slot: slotOf(name), s: 0.9 });
+  app.front = null;
+  app.zoom = { to: name, legs, f: 0 };
+  view.startFlight(legs[0].slot);
+  updatePanel();
+  updateHud();
+}
+function advanceZoom(dt) {
+  const { zoom } = app;
+  zoom.f = Math.min(1, zoom.f + dt / zoom.legs[0].s);
+  view.fly(zoom.f);
+  if (zoom.f < 1) return;
+  zoom.legs.shift();
+  zoom.f = 0;
+  if (zoom.legs.length) view.startFlight(zoom.legs[0].slot);
+  else show(zoom.to);
+}
+
+function updateHud() {
+  if (app.view !== 'circuit') return updateMicroHud();
+  const { status, speedNote } = t();
+  const top = Math.max(...sol.current.map(Math.abs));
+  const short = isShort(app.parts, sol);
+  $('status').classList.toggle('warn', short);
+  const mm = driftSpeed(top) * 1000;
+  let head = status.on;
+  let note = speedNote[app.speedUp === 1 ? 'real' : 'fast'](mm, duration(10 / mm));
+  if (app.front?.phase === 'before') {
+    head = status.before;
+    note = speedNote.before;
+  } else if (app.front) {
+    head = status.front(app.front.ns);
+    note = $('showEnergy').checked ? speedNote.frontEnergy : speedNote.front;
+  } else if (!top) {
+    head = app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
+    note = speedNote.off;
+  } else if (short) head = status.short;
+  setHtml($('status'), head);
+  setHtml($('speedNote'), note);
+}
+
+function updatePanel() {
+  const words = t();
+  for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.zoom?.to ?? app.view);
+  for (const b of document.querySelectorAll('#views button')) {
+    b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
+    b.disabled = !['circuit', 'ohm'].includes(b.dataset.view) && slotOf(b.dataset.view) === null;
+  }
+  const switches = app.parts.filter((p) => p.kind === 'switch');
+  const allClosed = switches.length > 0 && switches.every((p) => p.closed);
+  $('switchBtn').disabled = !switches.length;
+  $('switchBtn').innerHTML = !switches.length ? words.noSwitch : allClosed ? words.switchOff : words.switchOn;
+  const closed = solve(app.parts.map((p) => ({ ...p, closed: true })));
+  $('slowBtn').disabled = !switches.length || closed.current.every((amp) => !amp);
+  $('playBtn').disabled = app.view === 'bulb' && !closed.current[app.slot];
+  for (const b of document.querySelectorAll('#stepBtns button')) {
+    b.classList.toggle('active', Number(b.dataset.step) === app.step);
+    b.disabled = $('playBtn').disabled;
+  }
+  for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.mode);
+  for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === app.speedUp);
+  document.querySelectorAll('#map button').forEach((b, i) => {
+    const { kind } = app.parts[i];
+    b.innerHTML = `${words.part[kind]}`;
+    b.setAttribute('aria-label', `${words.slot[SLOTS[i].key]}：${words.part[kind]}`.replace(/<rt>.*?<\/rt>|<[^>]+>/g, ''));
+    b.classList.toggle('active', i === app.chosen);
+    b.classList.toggle('none', kind === 'empty');
+  });
+  for (const b of document.querySelectorAll('#ohm button')) b.classList.toggle('active', Number(b.dataset.value) === Number(sims.ohm.set[b.parentElement.dataset.set]));
+  const p = app.parts[app.chosen];
+  for (const b of document.querySelectorAll('#palette button')) {
+    b.innerHTML = words.part[b.dataset.part];
+    b.classList.toggle('active', b.dataset.part === p.kind);
+  }
+  const amp = app.front?.phase === 'spread' ? 0 : Math.abs(sol.current[app.chosen]);
+  const action = { cell: words.flip, switch: words.toggle }[p.kind];
+  $('partInfo').innerHTML =
+    `<b>${words.slot[SLOTS[app.chosen].key]}：${words.part[p.kind]}</b>` +
+    (action ? `<button type="button">${action}</button>` : '') +
+    (p.kind === 'empty' ? '' : `<br />${p.kind === 'cell' ? words.cellInfo : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen])}`);
+}
+
+// after any change of the parts
+function rebuild() {
+  app.front = null;
+  app.step = app.playing = 0;
+  sol = solve(app.parts);
+  energyStale = true;
+  view.setCircuit(app.parts);
+  if (app.zoom) return show('circuit');
+  if (app.view !== 'circuit') {
+    app.slot = slotOf(app.view);
+    if (app.slot === null) return show('circuit');
+  }
+  updatePanel();
+  updateHud();
+}
+function choose(i) {
+  app.chosen = i;
+  view.setChosen(i);
+  if (app.view === app.parts[i].kind) app.slot = i;
+  updatePanel();
+}
+function setAllSwitches(closed) {
+  for (const p of app.parts) if (p.kind === 'switch') p.closed = closed;
+  rebuild();
+}
+
+function setStep(step, seconds = 0) {
+  if (app.view !== 'bulb') return; // still on the way there
+  // the steps need a current
+  if (step && !sol.current[app.slot]) setAllSwitches(true);
+  app.step = step;
+  app.playing = seconds;
+  updatePanel();
+  updateHud();
+}
+
+function applyTexts() {
+  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t()[el.dataset.t];
+  const words = app.view === 'circuit' ? t() : t().micro[app.view];
+  $('legend').innerHTML = words.legend;
+  $('notesBody').innerHTML = words.notes;
+  $('labels').innerHTML = (micro[app.view]?.labels ?? []).map(({ key }) => `<span>${words.labels[key]}</span>`).join('');
+  updatePanel();
+  updateHud();
+}
+
+// the plan of the board: places of the seven slots in a 5 × 3 grid
+const PLACE = [[1, 2], [1, 4], [2, 1], [2, 3], [2, 5], [3, 2], [3, 4]];
+PLACE.forEach(([row, col], i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.style.gridArea = `${row} / ${col}`;
+  b.addEventListener('click', () => choose(i));
+  $('map').append(b);
+});
+for (const kind of PARTS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.part = kind;
+  b.addEventListener('click', () => {
+    if (app.parts[app.chosen].kind === kind) return;
+    app.parts[app.chosen] = part(kind);
+    rebuild();
+  });
+  $('palette').append(b);
+}
+$('partInfo').addEventListener('click', (e) => {
+  if (!e.target.closest('button')) return;
+  const p = app.parts[app.chosen];
+  if (p.kind === 'cell') p.plus = p.plus === 'b' ? 'a' : 'b';
+  else p.closed = !p.closed;
+  rebuild();
+  $('partInfo').querySelector('button').focus();
+});
+for (const b of document.querySelectorAll('#presets button')) {
+  b.addEventListener('click', () => {
+    app.parts = PRESETS[b.dataset.preset]();
+    rebuild();
+  });
+}
+for (const b of document.querySelectorAll('#speed button')) {
+  b.addEventListener('click', () => {
+    app.speedUp = Number(b.dataset.speed);
+    updatePanel();
+    updateHud();
+  });
+}
+for (const b of document.querySelectorAll('#textMode button')) {
+  b.addEventListener('click', () => {
+    app.mode = b.dataset.mode;
+    localStorage.setItem(TEXT_MODE_KEY, app.mode);
+    applyTexts();
+  });
+}
+$('switchBtn').addEventListener('click', () => setAllSwitches(app.parts.some((p) => p.kind === 'switch' && !p.closed)));
+const BEFORE_S = 7; // time to look at the circuit before the switch closes
+$('slowBtn').addEventListener('click', () => {
+  if (app.zoom) show('circuit');
+  setAllSwitches(false);
+  view.setPoles(app.parts, sides(app.parts, sol), switchDistance(app.parts.map((p) => ({ ...p, closed: true }))));
+  app.front = { phase: 'before', left: BEFORE_S };
+  updateHud();
+});
+function startSpread() {
+  const { heat } = sol;
+  setAllSwitches(true);
+  const dist = switchDistance(app.parts);
+  // the last point to be reached in any slot that will carry a current
+  const far = SLOTS.map((s, i) => (conducts(app.parts[i]) && sol.current[i] ? (dist[s.a] + dist[s.b] + s.len) / 2 : 0));
+  app.front = { phase: 'spread', ns: 0, dist, heat, end: Math.max(...far) / LIGHT };
+  updatePanel();
+  updateHud();
+}
+for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => open(b.dataset.view));
+for (const b of document.querySelectorAll('#ohm button')) {
+  b.addEventListener('click', () => {
+    const key = b.parentElement.dataset.set;
+    const value = key === 'cells' ? Number(b.dataset.value) : b.dataset.value === '1';
+    if (sims.ohm.set[key] === value) return;
+    sims.ohm = new OhmSim({ ...sims.ohm.set, [key]: value });
+    app.ohmChanged = key;
+    updatePanel();
+  });
+}
+$('showEnergy').addEventListener('change', (e) => {
+  app.energy[app.view] = e.target.checked;
+});
+$('playBtn').addEventListener('click', () => setStep(1, STEP_S));
+for (const b of document.querySelectorAll('#stepBtns button')) b.addEventListener('click', () => setStep(Number(b.dataset.step)));
+$('freshBtn').addEventListener('click', () => {
+  sims.cell = new BatterySim();
+});
+view.onPick(choose);
+addEventListener('resize', () => {
+  view.resize();
+  for (const m of Object.values(micro)) m.resize();
+});
+
+rebuild();
+view.setChosen(app.chosen);
+applyTexts();
+view.home();
+
+function renderMicro(dt, time, showEnergy) {
+  const amp = Math.abs(sol.current[app.slot] ?? 0);
+  if (app.view === 'ohm') sims.ohm.advance(dt);
+  else if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
+  else {
+    if (app.playing > 0) {
+      app.playing -= dt;
+      if (app.playing <= 0) setStep((app.step + 1) % 5, app.step < 4 ? STEP_S : 0);
+    }
+    sims.bulb.advance(dt * SLOW_STEPS[app.step], amp, sol.heat[app.slot]);
+  }
+  const now = micro[app.view];
+  now.render({ sim: sims[app.view], time, dt, amp, showEnergy, step: app.step });
+  [...$('labels').children].forEach((el, k) => {
+    const [x, y] = now.project(now.labels[k].at);
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+  });
+  updateHud();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (app.front?.phase === 'before') {
+    app.front.left -= dt;
+    if (app.front.left <= 0) startSpread();
+  } else if (app.front) {
+    app.front.ns += dt * NS_PER_S;
+    if (app.front.ns > app.front.end + 0.3) {
+      app.front = null;
+      updatePanel();
+    }
+    updateHud();
+  }
+  if (app.zoom) advanceZoom(dt);
+  const showEnergy = $('showEnergy').checked;
+  if (app.view !== 'circuit') {
+    renderMicro(dt, now / 1000, showEnergy);
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (showEnergy && energyStale) {
+    view.setEnergy(energyLines(app.parts, sol), app.parts);
+    energyStale = false;
+  }
+  view.render({
+    parts: app.parts,
+    sol,
+    dt,
+    time: now / 1000,
+    speedUp: app.speedUp,
+    front: app.front?.phase === 'spread' ? { reach: app.front.ns * LIGHT, dist: app.front.dist, heat: app.front.heat } : null,
+    poles: !app.front ? null : app.front.phase === 'before' ? -1 : app.front.ns * LIGHT,
+    showElectrons: $('showElectrons').checked,
+    showEnergy,
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

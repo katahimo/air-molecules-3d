@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>電子が見える回路</title>
+    <link rel="stylesheet" href="circuit/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 data-t="title"></h1>
+      <span class="trial" data-t="trial"></span>
+      <div id="textMode" class="seg">
+        <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
+      </div>
+      <p id="lead" data-t="lead"></p>
+    </header>
+
+    <main>
+      <section id="view">
+        <div id="views" class="seg">
+          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
+        </div>
+        <div id="stage">
+          <canvas></canvas>
+          <div id="labels" aria-hidden="true"></div>
+          <div id="status" class="hud" role="status"></div>
+          <div id="speedNote" class="hud"></div>
+        </div>
+        <div id="steps" data-views="bulb">
+          <button type="button" id="playBtn" data-t="play"></button>
+          <div id="stepBtns" class="row">
+            <button type="button" data-step="1" data-t="step1"></button><button type="button" data-step="2" data-t="step2"></button><button type="button" data-step="3" data-t="step3"></button><button type="button" data-step="4" data-t="step4"></button><button type="button" data-step="0" data-t="step0"></button>
+          </div>
+        </div>
+        <div id="legend"></div>
+      </section>
+
+      <section id="panel">
+        <div class="row">
+          <button type="button" id="switchBtn" data-views="circuit cell bulb"></button>
+          <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button>
+          <button type="button" id="freshBtn" data-t="fresh" data-views="cell"></button>
+        </div>
+        <fieldset data-views="circuit bulb">
+          <legend data-t="showLbl"></legend>
+          <label data-views="circuit"><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
+          <label><input type="checkbox" id="showEnergy" /><span data-t="energyLbl"></span></label>
+        </fieldset>
+        <fieldset data-views="circuit">
+          <legend data-t="speedLbl"></legend>
+          <div id="speed" class="seg">
+            <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
+          </div>
+        </fieldset>
+        <div id="ohm" data-views="ohm">
+          <p class="help" data-t="ohmHelp"></p>
+          <fieldset>
+            <legend data-t="cellsLbl"></legend>
+            <div class="seg" data-set="cells">
+              <button type="button" data-value="0" data-t="cells0"></button><button type="button" data-value="1" data-t="cells1"></button><button type="button" data-value="2" data-t="cells2"></button><button type="button" data-value="3" data-t="cells3"></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-t="longLbl"></legend>
+            <div class="seg" data-set="long">
+              <button type="button" data-value="0" data-t="short"></button><button type="button" data-value="1" data-t="long"></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-t="thickLbl"></legend>
+            <div class="seg" data-set="thick">
+              <button type="button" data-value="0" data-t="thin"></button><button type="button" data-value="1" data-t="thick"></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-t="hotLbl"></legend>
+            <div class="seg" data-set="hot">
+              <button type="button" data-value="0" data-t="cold"></button><button type="button" data-value="1" data-t="hot"></button>
+            </div>
+          </fieldset>
+        </div>
+        <fieldset data-views="circuit cell bulb">
+          <legend data-t="buildLbl"></legend>
+          <div id="presets" class="row">
+            <button type="button" data-preset="one" data-t="presetOne"></button><button type="button" data-preset="series" data-t="presetSeries"></button><button type="button" data-preset="parallel" data-t="presetParallel"></button>
+          </div>
+          <p class="help" data-t="buildHelp"></p>
+          <div id="map"></div>
+          <div id="palette" class="row"></div>
+          <div id="partInfo"></div>
+        </fieldset>
+      </section>
+    </main>
+
+    <section id="notes">
+      <h2 data-t="notesTitle"></h2>
+      <div id="notesBody"></div>
+    </section>
+
+    <script type="module" src="circuit/main.js"></script>
+  </body>
+</html>
