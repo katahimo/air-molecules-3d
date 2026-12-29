@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LIQUID } from './battery-sim.js';
-import { FIL, ROOM_K, extraEnergy } from './bulb-sim.js';
+import { FIL, ROOM_K } from './bulb-sim.js';
 
 const COLOR = { electron: 0x4aa8ff, zinc: 0x9fb0ba, oxide: 0xe9eef0, manganese: 0x7d62a8, manganeseH: 0xb59a5a, O: 0xd42020, H: 0xf4f4f4, K: 0x9a6bff, push: 0x7dffb0, energy: 0xffc552 };
 const Y = new THREE.Vector3(0, 1, 0);
@@ -16,7 +16,7 @@ const size = new THREE.Vector3();
 const color = new THREE.Color();
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.45, ...o });
 
-function makeStage(renderer, width) {
+function makeStage(renderer, width, lookY = 0) {
   const canvas = renderer.domElement;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x10222c);
@@ -68,8 +68,8 @@ function makeStage(renderer, width) {
       controls.enabled = on;
       if (!on) return;
       resize();
-      controls.target.set(0, 0, 0);
-      camera.position.set(0.1, 0.32, 1).normalize().multiplyScalar(width / (0.72 * Math.min(1.6, camera.aspect)));
+      controls.target.set(0, lookY, 0);
+      camera.position.set(0.1, 0.32, 1).normalize().multiplyScalar(width / (0.72 * Math.min(1.6, camera.aspect))).add(controls.target);
       controls.update();
     },
     // where a point of the scene lies on the canvas, in px
@@ -174,6 +174,10 @@ function glow(kelvin, out) {
   return out.set(c0).lerp(new THREE.Color(c1), Math.min(1, Math.max(0, (kelvin - k0) / (k1 - k0))));
 }
 
+// an electron gets brighter the more the field has given it since the last collision
+const CALM = new THREE.Color(0x2f86e0);
+const CHARGED = new THREE.Color(0xe4fbff);
+
 // How strongly each group of things is drawn: 0 = everything together, 1 to 4 = one step of the hand-over.
 const FOCUS = [
   { energy: 1, pushes: 1, electrons: 1, atoms: 1, light: 1 },
@@ -215,8 +219,7 @@ export function makeFilamentView(renderer) {
       }
     }
   }
-  const CALM = new THREE.Color(0x2f86e0);
-  const CHARGED = new THREE.Color(0xe4fbff);
+
   const base = new THREE.Color();
   const WHITE = new THREE.Color(0xffffff);
 
@@ -238,7 +241,7 @@ export function makeFilamentView(renderer) {
       }
       for (const e of sim.electrons) {
         // brighter and larger the more the field has given it since the last collision
-        const f = Math.min(1, Math.max(0, extraEnergy(e)) / 1.2);
+        const f = Math.min(1, Math.max(0, sim.extra(e)) / 1.2);
         electrons.add(...e.pos, 0.16 + 0.08 * f);
         electrons.tint(color.copy(CALM).lerp(CHARGED, f));
       }
@@ -249,6 +252,89 @@ export function makeFilamentView(renderer) {
           for (let k = 0; k < 6; k++) {
             const a = ((k + 0.5) * Math.PI) / 3;
             energy.arrow([x, (FIL.radius + 1.6) * Math.cos(a), (FIL.radius + 1.6) * Math.sin(a)], [0, -Math.cos(a), -Math.sin(a)]);
+          }
+        }
+      }
+      for (const b of all) b.end();
+      stage.draw();
+    },
+  };
+}
+
+const LONGEST = 6; // half the length of the long wire
+const RAMP_Y = 3.1;
+export function makeOhmView(renderer) {
+  const stage = makeStage(renderer, 16.5, 1);
+  const { scene, balls } = stage;
+  const skin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), std({ color: 0xe0a070, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  skin.rotation.z = Math.PI / 2;
+  scene.add(skin);
+  // the electric height, as electrons feel it: a slope from the - end down to the + end
+  const shape = new THREE.Shape([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(-1, 1)]);
+  const ramp = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: COLOR.push, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+  ramp.position.y = RAMP_Y;
+  scene.add(ramp);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: COLOR.push }));
+  floor.position.y = RAMP_Y;
+  scene.add(floor);
+
+  const atoms = balls(std({}), 420);
+  const electrons = balls(std({ emissive: 0x12406e }), 100);
+  const pushes = balls(new THREE.MeshBasicMaterial({ color: COLOR.push }), 8, cone);
+  const bar = new THREE.BoxGeometry(1, 0.24, 0.24);
+  const minus = balls(new THREE.MeshBasicMaterial({ color: 0xb79bff }), 60, bar);
+  const plus = balls(new THREE.MeshBasicMaterial({ color: 0xff7a6a }), 60, bar);
+  const plusUp = balls(new THREE.MeshBasicMaterial({ color: 0xff7a6a }), 60, new THREE.BoxGeometry(0.24, 1, 0.24));
+  const all = [atoms, electrons, pushes, minus, plus, plusUp];
+  const COPPER = new THREE.Color(0xc98350);
+  const HOT = new THREE.Color(0xe0603a);
+  const WHITE = new THREE.Color(0xffffff);
+  const labels = [
+    { key: 'minus', at: [0, -3, 0] },
+    { key: 'plus', at: [0, -3, 0] },
+    { key: 'height', at: [0, RAMP_Y - 0.45, 0] },
+  ];
+
+  return {
+    ...stage,
+    labels,
+    render({ sim, time }) {
+      const { half, radius, set } = sim;
+      for (const b of all) b.begin();
+      labels[0].at[0] = -half;
+      labels[1].at[0] = half;
+      skin.scale.set(radius + 0.15, 2 * half, radius + 0.15);
+      ramp.visible = set.cells > 0;
+      ramp.scale.set(half, Math.max(0.01, 0.85 * set.cells), 1);
+      floor.scale.x = 2 * half;
+      const base = set.hot ? HOT : COPPER;
+      const shake = set.hot ? 0.13 : 0.05;
+      for (const { pos: [x, y, z], hit, phase: [a, b, c] } of sim.atoms) {
+        const s = shake * (1 + 0.8 * hit);
+        atoms.add(x + s * Math.sin(21 * time + a), y + s * Math.sin(24 * time + b), z + s * Math.sin(19 * time + c), 0.24);
+        atoms.tint(color.copy(base).lerp(WHITE, 0.5 * hit));
+      }
+      for (const e of sim.electrons) {
+        const f = Math.min(1, Math.max(0, sim.extra(e)) / 1.2);
+        electrons.add(...e.pos, 0.15 + 0.05 * f);
+        electrons.tint(color.copy(CALM).lerp(CHARGED, f));
+      }
+      if (set.cells) {
+        // the push at one place: voltage divided by length
+        const push = (set.cells * LONGEST) / (2 * half);
+        for (const x of [-0.6, 0, 0.6]) pushes.arrow([x * half, -radius - 0.7, 0.6], [1, 0, 0], 0.65 + 0.3 * push);
+        // charge on the surface: a few electrons too many at the - end, too few at the + end, evenly graded between
+        for (let x = -half + 0.5; x < half; x += 1) {
+          const level = -x / half;
+          const r = 0.17 * Math.abs(level) * Math.sqrt(set.cells) + 0.03;
+          for (const a of [0.35, 1.2, 1.95, 2.8]) {
+            const y = (radius + 0.3) * Math.sin(a);
+            const z = (radius + 0.3) * Math.cos(a);
+            if (level > 0) minus.add(x, y, z, 2 * r);
+            else {
+              plus.add(x, y, z, 2 * r);
+              plusUp.add(x, y, z, 2 * r);
+            }
           }
         }
       }

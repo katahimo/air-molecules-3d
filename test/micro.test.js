@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BatterySim } from '../circuit/battery-sim.js';
-import { BulbSim, extraEnergy, filamentKelvin } from '../circuit/bulb-sim.js';
+import { BulbSim, filamentKelvin } from '../circuit/bulb-sim.js';
 
 // repeatable random numbers
 function seeded(s = 1) {
@@ -60,7 +60,7 @@ test('a bulb with less power is cooler', () => {
 test('all the heat of the atoms comes from the field; the electrons only pass it on', () => {
   const sim = new BulbSim(seeded());
   run(sim, 20, 0.27, 0.371);
-  const held = sim.electrons.reduce((sum, e) => sum + extraEnergy(e), 0);
+  const held = sim.electrons.reduce((sum, e) => sum + sim.extra(e), 0);
   assert.ok(Math.abs(sim.work - sim.gained - held) < 1e-6 * sim.work, `${sim.work} = ${sim.gained} + ${held}`);
   assert.ok(Math.abs(held) < 0.05 * sim.work);
 });

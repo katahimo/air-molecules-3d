@@ -284,6 +284,10 @@ input[type="checkbox"] {
     padding: 0 4px;
     font-size: 11px;
   }
+  #views button {
+    padding: 3px 4px;
+    font-size: 13px;
+  }
   #stage {
     height: 52vh;
     min-height: 320px;

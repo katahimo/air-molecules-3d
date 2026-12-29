@@ -4,7 +4,8 @@ import { duration, texts } from './texts.js';
 import { makeView } from './scene.js';
 import { BatterySim } from './battery-sim.js';
 import { BulbSim, filamentDrift } from './bulb-sim.js';
-import { makeBatteryView, makeFilamentView } from './micro-scene.js';
+import { OhmSim, START, resistanceOf } from './ohm-sim.js';
+import { makeBatteryView, makeFilamentView, makeOhmView } from './micro-scene.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
@@ -17,8 +18,9 @@ const app = {
   parts: PRESETS.one(),
   chosen: 3,
   speedUp: 1000,
-  view: 'circuit', // or 'cell', 'bulb': the inside of one part
+  view: 'circuit', // or 'cell', 'bulb': the inside of one part, or 'ohm': an experiment of its own on a piece of wire
   energy: { circuit: false, bulb: true }, // whether the energy flow is shown in each view
+  ohmChanged: null, // what was changed last in the experiment
   step: 0, // the step of the hand-over in the bulb that is picked out, 0 for all
   playing: 0, // s left of that step while the steps run by themselves
   slot: null, // the part whose inside is shown
@@ -29,8 +31,8 @@ const app = {
 let sol;
 let energyStale = true;
 const view = makeView(document.querySelector('#stage canvas'));
-const sims = { cell: new BatterySim(), bulb: new BulbSim() };
-const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer) };
+const sims = { cell: new BatterySim(), bulb: new BulbSim(), ohm: new OhmSim(START) };
+const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(view.renderer), ohm: makeOhmView(view.renderer) };
 const STEP_S = 6; // time for one step
 const SLOW_STEPS = [1, 1, 0.4, 0.4, 1]; // speed of the particles in each step
 const t = () => texts[app.mode];
@@ -40,9 +42,12 @@ function setHtml(el, html) {
   if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
 }
 
+// the experiment belongs to no part of the circuit, but the camera flies there through a wire
+const PART_OF = { ohm: 'wire' };
 // the part to look into: the chosen one, else one that carries a current, else any
 function slotOf(kind) {
-  const all = SLOTS.map((_, i) => i).filter((i) => app.parts[i].kind === kind);
+  const want = PART_OF[kind] ?? kind;
+  const all = SLOTS.map((_, i) => i).filter((i) => app.parts[i].kind === want);
   return all.find((i) => i === app.chosen) ?? all.find((i) => sol.current[i]) ?? all[0] ?? null;
 }
 // current through the shown battery, positive while it discharges
@@ -62,6 +67,12 @@ function updateMicroHud() {
     warn = amp < 0;
     head = amp < 0 ? words.status.reverse : sim.empty ? words.status.empty : amp ? words.status.on : words.status.off;
     note = words.note(sim.zincLeft, sim.zinc.length, sim.electronsOut);
+  } else if (app.view === 'ohm') {
+    const { set, time, flow } = sims.ohm;
+    const seconds = Math.floor(time);
+    head = set.cells ? words.status.on(set.cells, resistanceOf(set), set.cells / resistanceOf(set)) : words.status.off;
+    note = words.why[set.cells ? app.ohmChanged ?? 'start' : 'off'];
+    if (set.cells && seconds >= 3) note += `<br />${words.count(seconds, Math.max(0, Math.round(flow * seconds)))}`;
   } else {
     const amp = Math.abs(sol.current[app.slot]);
     const celsius = Math.round((sims.bulb.kelvin - 273) / 100) * 100;
@@ -91,7 +102,8 @@ function show(name) {
 // flies there: out of the present part to the whole board, then into the next part
 function open(name) {
   if (name === (app.zoom?.to ?? app.view)) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // a board without any wire has no place to fly to
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || (name !== 'circuit' && slotOf(name) === null)) {
     show(name);
     return;
   }
@@ -99,7 +111,7 @@ function open(name) {
   const from = app.slot;
   if (app.view !== 'circuit') {
     show('circuit');
-    view.jumpTo(from);
+    if (from !== null) view.jumpTo(from);
     legs.push({ slot: null, s: 0.9 });
     if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
   } else if (name === 'circuit') legs.push({ slot: null, s: 0.9 });
@@ -149,7 +161,7 @@ function updatePanel() {
   for (const el of document.querySelectorAll('[data-views]')) el.hidden = !el.dataset.views.split(' ').includes(app.zoom?.to ?? app.view);
   for (const b of document.querySelectorAll('#views button')) {
     b.classList.toggle('active', b.dataset.view === (app.zoom?.to ?? app.view));
-    b.disabled = b.dataset.view !== 'circuit' && slotOf(b.dataset.view) === null;
+    b.disabled = !['circuit', 'ohm'].includes(b.dataset.view) && slotOf(b.dataset.view) === null;
   }
   const switches = app.parts.filter((p) => p.kind === 'switch');
   const allClosed = switches.length > 0 && switches.every((p) => p.closed);
@@ -171,6 +183,7 @@ function updatePanel() {
     b.classList.toggle('active', i === app.chosen);
     b.classList.toggle('none', kind === 'empty');
   });
+  for (const b of document.querySelectorAll('#ohm button')) b.classList.toggle('active', Number(b.dataset.value) === Number(sims.ohm.set[b.parentElement.dataset.set]));
   const p = app.parts[app.chosen];
   for (const b of document.querySelectorAll('#palette button')) {
     b.innerHTML = words.part[b.dataset.part];
@@ -298,6 +311,16 @@ function startSpread() {
   updateHud();
 }
 for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => open(b.dataset.view));
+for (const b of document.querySelectorAll('#ohm button')) {
+  b.addEventListener('click', () => {
+    const key = b.parentElement.dataset.set;
+    const value = key === 'cells' ? Number(b.dataset.value) : b.dataset.value === '1';
+    if (sims.ohm.set[key] === value) return;
+    sims.ohm = new OhmSim({ ...sims.ohm.set, [key]: value });
+    app.ohmChanged = key;
+    updatePanel();
+  });
+}
 $('showEnergy').addEventListener('change', (e) => {
   app.energy[app.view] = e.target.checked;
 });
@@ -318,8 +341,9 @@ applyTexts();
 view.home();
 
 function renderMicro(dt, time, showEnergy) {
-  const amp = Math.abs(sol.current[app.slot]);
-  if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
+  const amp = Math.abs(sol.current[app.slot] ?? 0);
+  if (app.view === 'ohm') sims.ohm.advance(dt);
+  else if (app.view === 'cell') sims.cell.advance(dt, Math.max(0, cellAmp()));
   else {
     if (app.playing > 0) {
       app.playing -= dt;
