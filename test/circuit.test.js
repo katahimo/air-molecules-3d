@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, driftSpeed, isShort, part, solve } from '../circuit/circuit.js';
+import { BULB_R, CELL_R, CELL_V, NODES, PRESETS, SLOTS, arrivalAt, driftSpeed, isShort, part, solve, switchDistance } from '../circuit/circuit.js';
 import { energyLines, makeField } from '../circuit/field.js';
 
 const near = (a, b, rel) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${a} should be ${b}`);
@@ -75,5 +75,19 @@ test('every energy line leads from a battery to a bulb', () => {
     const lines = energyLines(parts, solve(parts));
     const lost = lines.filter((l) => !l.reached).length;
     assert.ok(lines.length > 0 && lost === 0, `${name}: ${lost} of ${lines.length} lines are lost`);
+  }
+});
+
+test('after closing the switch, energy starts near the switch and never outruns light', () => {
+  for (const name of Object.keys(PRESETS)) {
+    const parts = closed(name);
+    const dist = switchDistance(parts);
+    const times = energyLines(parts, solve(parts)).flatMap((l) => l.points).map((p) => {
+      const late = arrivalAt(parts, dist, p);
+      // the switch of every preset is in the middle of slot 0, at (-3, 0, -3)
+      assert.ok(late >= Math.hypot(p[0] + 3, p[1], p[2] + 3) - 1e-9);
+      return late;
+    });
+    assert.ok(Math.min(...times) < 3 && Math.max(...times) > 7, name);
   }
 });

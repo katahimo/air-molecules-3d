@@ -1,7 +1,7 @@
 // 3D view of the board. Reads the circuit and draws it; never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BODY, M_PER_UNIT, NODES, SLOTS, conducts, distanceAt, driftSpeed } from './circuit.js';
+import { BODY, M_PER_UNIT, NODES, SLOTS, arrivalAt, conducts, distanceAt, driftSpeed, switchDistance } from './circuit.js';
 
 const TUBE = 0.36;
 const SPACING = 0.5; // between neighbouring electrons
@@ -11,7 +11,8 @@ const BULB_FULL = 0.37; // W, one bulb on one battery
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
 const mats = {
   tube: std({ color: 0xe0a070, transparent: true, opacity: 0.22, depthWrite: false }),
-  joint: std({ color: 0xb8703a, metalness: 0.4 }),
+  terminal: std({ color: 0x66747d }),
+  screw: std({ color: 0xd9dfe2, metalness: 0.4 }),
   cell: std({ color: 0x3c4650 }),
   cellTop: std({ color: 0xc98f2b, metalness: 0.3 }),
   metal: std({ color: 0xb9c2c8, metalness: 0.5 }),
@@ -19,11 +20,20 @@ const mats = {
   slot: new THREE.LineBasicMaterial({ color: 0x4b6877 }),
   pick: new THREE.MeshBasicMaterial({ visible: false }),
   chosen: new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.16, depthWrite: false }),
-  line: new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.3, depthWrite: false }),
+  // a line shows only where the change from the switch has already arrived
+  line: new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { reach: { value: 1e9 } },
+    vertexShader: 'attribute float arrival; varying float late; void main() { late = arrival; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float reach; varying float late; void main() { if (late > reach) discard; gl_FragColor = vec4(1.0, 0.71, 0.18, 0.4); }',
+  }),
 };
 const unit = {
   tube: new THREE.CylinderGeometry(TUBE, TUBE, 1, 20, 1, true),
   sphere: new THREE.SphereGeometry(1, 16, 12),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  screw: new THREE.CylinderGeometry(0.24, 0.24, 0.1, 20),
   cone: new THREE.ConeGeometry(0.11, 0.34, 10),
 };
 
@@ -80,11 +90,20 @@ export function makeView(canvas) {
   scene.add(chosen);
 
   const jointMeshes = NODES.map(([x, z]) => {
-    const m = new THREE.Mesh(unit.sphere, mats.joint);
-    m.position.set(x, 0, z);
-    m.scale.setScalar(0.46);
-    scene.add(m);
-    return m;
+    // a screw terminal: square, so that nobody takes it for an atom
+    const g = new THREE.Group();
+    const block = new THREE.Mesh(unit.box, mats.terminal);
+    block.scale.set(1, 0.84, 1);
+    const screw = new THREE.Mesh(unit.screw, mats.screw);
+    screw.position.y = 0.46;
+    const groove = new THREE.Mesh(unit.box, mats.terminal);
+    groove.scale.set(0.4, 0.03, 0.07);
+    groove.position.y = 0.52;
+    groove.rotation.y = 0.6;
+    g.add(block, screw, groove);
+    g.position.set(x, 0, z);
+    scene.add(g);
+    return g;
   });
 
   const instanced = (geo, mat, n) => {
@@ -161,12 +180,15 @@ export function makeView(canvas) {
       g.add(can, top, nib, plus, minus);
     }
     if (p.kind === 'switch') {
-      for (const y of [-0.8, 0.8]) {
-        const post = new THREE.Mesh(unit.sphere, mats.metal);
-        post.scale.setScalar(0.42);
-        post.position.y = y;
-        g.add(post);
-      }
+      // blocks lie square to the board, so they are placed outside the slot's own axes
+      const block = (along, length, height, width, y, mat) => {
+        const b = new THREE.Mesh(unit.box, mat);
+        b.scale.set(s.dir[0] ? length : width, height, s.dir[0] ? width : length);
+        b.position.set(g.position.x + s.dir[0] * along, y, g.position.z + s.dir[1] * along);
+        partGroup.add(b);
+      };
+      block(0, 2.7, 0.16, 1.2, -0.5, mats.base);
+      for (const along of [-0.8, 0.8]) block(along, 0.4, 0.84, 0.84, 0, mats.metal);
       if (p.closed) tube(-0.8, 0.8);
       else {
         // the lever stands up in world space, so it is placed outside the slot's own axes
@@ -226,21 +248,33 @@ export function makeView(canvas) {
     });
   }
 
-  function setEnergy(lines) {
+  let arrowArrivals = [];
+  function setEnergy(lines, parts) {
+    const dist = switchDistance(parts);
+    const arrival = (p) => Math.min(1e6, arrivalAt(parts, dist, [p.x, p.y, p.z]));
+    const arrows = [];
     dispose(energyGroup);
     energyGroup = new THREE.Group();
     scene.add(energyGroup);
-    let n = 0;
     for (const { points } of lines) {
       const pts = points.map((p) => new THREE.Vector3(...p));
       const curve = new THREE.CatmullRomCurve3(pts.filter((_, k) => k % 3 === 0 || k === pts.length - 1));
-      energyGroup.add(own(new THREE.TubeGeometry(curve, Math.ceil(pts.length / 2), 0.022, 5), mats.line));
-      for (let k = 6; k < pts.length - 1 && n < energyArrows.instanceMatrix.count; k += 12) {
-        q.setFromUnitVectors(Y, d.subVectors(pts[k + 1], pts[k]).normalize());
-        energyArrows.setMatrixAt(n++, m4.compose(pts[k], q, size.set(1, 1, 1)));
-      }
+      const rings = Math.ceil(pts.length / 2);
+      const tube = new THREE.TubeGeometry(curve, rings, 0.025, 5);
+      const late = [];
+      for (let r = 0; r <= rings; r++) late.push(...new Array(6).fill(arrival(curve.getPointAt(r / rings))));
+      tube.setAttribute('arrival', new THREE.Float32BufferAttribute(late, 1));
+      energyGroup.add(own(tube, mats.line));
+      for (let k = 6; k < pts.length - 1; k += 12) arrows.push({ at: pts[k], next: pts[k + 1], late: arrival(pts[k]) });
     }
-    energyArrows.count = n;
+    // in order of arrival, so that the first ones can be shown by count alone
+    arrows.sort((a, b) => a.late - b.late);
+    arrows.length = Math.min(arrows.length, energyArrows.instanceMatrix.count);
+    arrows.forEach(({ at, next }, n) => {
+      q.setFromUnitVectors(Y, d.subVectors(next, at).normalize());
+      energyArrows.setMatrixAt(n, m4.compose(at, q, size.set(1, 1, 1)));
+    });
+    arrowArrivals = arrows.map((a) => a.late);
     energyArrows.instanceMatrix.needsUpdate = true;
   }
 
@@ -299,7 +333,11 @@ export function makeView(canvas) {
   // front: null in the steady state, or { reach, dist } while the change spreads from the switch
   function render({ parts, sol, dt, time, speedUp, front, showElectrons, showEnergy }) {
     electrons.visible = ions.visible = showElectrons;
-    energyArrows.visible = energyGroup.visible = showEnergy && !front;
+    energyArrows.visible = energyGroup.visible = showEnergy;
+    const reach = front ? front.reach : 1e9;
+    mats.line.uniforms.reach.value = reach;
+    const waiting = arrowArrivals.findIndex((late) => late > reach);
+    energyArrows.count = waiting < 0 ? arrowArrivals.length : waiting;
     pushes.visible = !!front;
 
     SLOTS.forEach((s, i) => {

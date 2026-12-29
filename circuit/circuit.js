@@ -129,3 +129,17 @@ export function distanceAt(parts, d, i, x) {
   if (parts[i].kind === 'switch') return Math.abs(x - s.len / 2);
   return Math.min(d[s.a] + x, d[s.b] + s.len - x);
 }
+
+// How far the change has to travel to a point in the space around the parts: along the parts, then straight out.
+export function arrivalAt(parts, d, [x, y, z]) {
+  let best = Infinity;
+  SLOTS.forEach((s, i) => {
+    if (!conducts(parts[i])) return;
+    for (let k = 0; k <= 24; k++) {
+      const u = (k / 24) * s.len;
+      const out = Math.hypot(x - s.from[0] - s.dir[0] * u, y, z - s.from[1] - s.dir[1] * u);
+      best = Math.min(best, distanceAt(parts, d, i, u) + out);
+    }
+  });
+  return best;
+}

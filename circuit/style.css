@@ -154,6 +154,9 @@ main {
   border: 1px solid #0005;
   border-radius: 50%;
 }
+#legend i.block {
+  border-radius: 1px;
+}
 #legend i.arrow {
   height: 5px;
   width: 18px;

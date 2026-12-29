@@ -100,7 +100,7 @@ function updateHud() {
   let note = speedNote[app.speedUp === 1 ? 'real' : 'fast'](mm, duration(10 / mm));
   if (app.front) {
     head = status.front(app.front.ns);
-    note = speedNote.front;
+    note = $('showEnergy').checked ? speedNote.frontEnergy : speedNote.front;
   } else if (!top) {
     head = app.parts.some((p) => p.kind === 'cell') ? status.off : status.noCell;
     note = speedNote.off;
@@ -271,7 +271,7 @@ function frame(now) {
   last = now;
   if (app.front) {
     app.front.ns += dt * NS_PER_S;
-    if (app.front.ns > app.front.end + 0.1) {
+    if (app.front.ns > app.front.end + 0.3) {
       app.front = null;
       updatePanel();
     }
@@ -289,7 +289,7 @@ function frame(now) {
     return;
   }
   if (showEnergy && energyStale) {
-    view.setEnergy(energyLines(app.parts, sol));
+    view.setEnergy(energyLines(app.parts, sol), app.parts);
     energyStale = false;
   }
   view.render({
