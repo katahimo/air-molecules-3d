@@ -19,7 +19,7 @@ const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.45, ...o });
 function makeStage(renderer, width, lookY = 0) {
   const canvas = renderer.domElement;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10222c);
+  scene.background = new THREE.Color(0x0a1a33);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x506070, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.position.set(4, 8, 10);

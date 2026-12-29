@@ -63,7 +63,7 @@ export function makeView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10222c);
+  scene.background = new THREE.Color(0x0a1a33);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x506070, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(4, 12, 6);

@@ -71,6 +71,8 @@ http://localhost:8000/ を開く。
 | ファイル | 内容 |
 |---|---|
 | `circuit.js` | 部品の配置、電流の計算、物理定数 |
+| `info.js`・`dialog.js` | 解説の文と、解説の窓（水のページと同じ操作） |
+| `pictures.js` | 回路の見本ボタンの絵 |
 | `field.js` | エネルギーの流れ（S = E × H）の計算 |
 | `electron-gas.js` | 金属の中の自由電子の計算（豆電球と「電圧と抵抗」で共用） |
 | `battery-sim.js`・`bulb-sim.js`・`ohm-sim.js` | 電池の中・豆電球の中・「電圧と抵抗」の粒子の計算 |
