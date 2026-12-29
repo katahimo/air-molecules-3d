@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { M_PER_UNIT, NODES, SLOTS, arrivalAt, bodyOf, conducts, distanceAt, driftSpeed, switchDistance, voltsAt } from './circuit.js';
 import { RATED_W } from './bulb-sim.js';
+import { Flow, pointAt } from './flow.js';
 
 const TUBE = 0.36;
-const SPACING = 0.5; // between neighbouring electrons
 const TOP_SPEED = 12; // units per s; anything faster would seem to stand still or run backwards on a screen
-const TAIL_S = 0.2; // the streak behind an electron is as long as its way in this time
+const TAIL_PARTS = 4; // it follows the bends in short pieces, each thinner than the last
+const TAIL_S = 0.3; // the streak behind an electron is as long as its way in this time
 const Y = new THREE.Vector3(0, 1, 0);
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
@@ -128,7 +129,7 @@ export function makeView(canvas) {
   };
   const electrons = instanced(unit.sphere, new THREE.MeshBasicMaterial({ transparent: true }), 200);
   electrons.renderOrder = 2;
-  const tails = instanced(new THREE.ConeGeometry(0.06, 1, 8).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }), 200);
+  const tails = instanced(new THREE.CylinderGeometry(0.055, 0.055, 1, 6, 1, true), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), 200 * TAIL_PARTS);
   tails.renderOrder = 2;
   const PLAIN = new THREE.Color(0x4aa8ff);
   const MARKED = new THREE.Color(0xff7ad0); // one electron per slot to follow with the eye
@@ -145,12 +146,13 @@ export function makeView(canvas) {
   scene.add(partGroup, energyGroup, poleGroup);
   let glows = []; // { slot, wire, halo }
   let stores = []; // { slot, sides: [marks at the a side, marks at the b side] } of the capacitors
-  let carriers = []; // one entry per electron
-  const offset = SLOTS.map(() => 0);
+  let flow = null; // the electrons
+  let flowKey = '';
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const v = new THREE.Vector3();
+  const tailEnd = new THREE.Vector3();
   const d = new THREE.Vector3();
   const size = new THREE.Vector3();
 
@@ -308,22 +310,21 @@ export function makeView(canvas) {
     scene.add(partGroup);
     glows = [];
     stores = [];
-    carriers = [];
     let nIon = 0;
     for (const { userData } of picks) {
       const empty = parts[userData.slot].kind === 'empty';
       userData.frame.visible = empty && editing;
       userData.off = empty && !editing;
     }
+    // the same wires keep their electrons, so nothing jumps when a switch closes
+    const key = parts.map((p) => (p.kind === 'empty' ? 0 : p.thickWire ? 2 : 1)).join('');
+    if (key !== flowKey) flow = new Flow(parts);
+    flowKey = key;
     parts.forEach((p, i) => {
       if (p.kind === 'empty') return;
       buildPart(p, i);
       const s = SLOTS[i];
       const w = widthOf(p);
-      const spacing = p.thickWire ? SPACING / 2 : SPACING;
-      for (let k = 0; k < s.len / spacing; k++) {
-        carriers.push({ slot: i, x: k * spacing, w, marked: k === 2, phase: [0, 1, 2, 3, 4].map(() => Math.random() * 2 * Math.PI) });
-      }
       for (let x = 0.5; x < s.len; x += 0.5) {
         if (inBody(p, s, x)) continue;
         const ring = p.thickWire ? 8 : 4;
@@ -527,35 +528,42 @@ export function makeView(canvas) {
 
     // electrons run against the current, and in proportion to it
     const speed = SLOTS.map((_, i) => (front ? 0 : -Math.sign(sol.current[i]) * Math.min(TOP_SPEED, (driftSpeed(sol.current[i], parts[i].thickWire) / M_PER_UNIT) * speedUp)));
-    SLOTS.forEach((s, i) => {
-      offset[i] += speed[i] * dt;
-      offset[i] = ((offset[i] % s.len) + s.len) % s.len;
-    });
+    flow.advance(speed, dt);
     let n = 0;
     let nTail = 0;
-    for (const c of carriers) {
-      const s = SLOTS[c.slot];
+    const hidden = ({ slot, x }) => x < 0 || x > SLOTS[slot].len || inBody(parts[slot], SLOTS[slot], x);
+    for (const c of flow.carriers) {
       const f = c.phase;
+      const w = widthOf(parts[c.slot]);
       // the random motion is drawn small and calm, or it would hide the flow (the real one is far faster)
       const wobble = 0.02 * Math.sin(3 * time + f[0]) + 0.015 * Math.sin(4.7 * time + f[1]);
-      const x = ((c.x + offset[c.slot]) % s.len) + wobble;
-      if (x < 0 || x > s.len || inBody(parts[c.slot], s, x)) continue;
-      const side = 0.13 * c.w * Math.sin(f[2]) + 0.025 * Math.sin(2.6 * time + f[3]);
-      const y = 0.13 * c.w * Math.cos(f[2]) + 0.025 * Math.sin(3.4 * time + f[4]);
-      const r = c.marked ? MARKED_R : ELECTRON_R;
-      electrons.setColorAt(n, c.marked ? MARKED : PLAIN);
-      m4.makeScale(r, r, r).setPosition(s.from[0] + s.dir[0] * x - s.dir[1] * side, y, s.from[1] + s.dir[1] * x + s.dir[0] * side);
-      electrons.setMatrixAt(n++, m4);
-      // the streak ends where the electron came into this wire, out of a corner or a part
-      const way = Math.sign(speed[c.slot]);
-      const past = way > 0 ? x : s.len - x;
-      const partEnd = s.len / 2 + bodyOf(parts[c.slot]) / 2;
-      const since = inBody(parts[c.slot], s, s.len / 2) && past > partEnd ? past - partEnd : past;
-      const tail = Math.min(Math.abs(speed[c.slot]) * TAIL_S, since);
-      if (tail < 0.02) continue;
-      tails.setColorAt(nTail, c.marked ? MARKED : PLAIN);
-      v.setFromMatrixPosition(m4);
-      tails.setMatrixAt(nTail++, m4.compose(v, q.setFromUnitVectors(Y, d.set(-way * s.dir[0], 0, -way * s.dir[1])), size.set(1, tail, 1)));
+      const side = 0.13 * w * c.side + 0.025 * Math.sin(2.6 * time + f[2]);
+      const y = 0.13 * w * c.up + 0.025 * Math.sin(3.4 * time + f[3]);
+      const spot = (x, to) => {
+        const p = pointAt(c.slot, x, c.links);
+        to.set(p.at[0] - p.dir[1] * side, y, p.at[1] + p.dir[0] * side);
+        return p;
+      };
+      const color = c.marked ? MARKED : PLAIN;
+      const head = spot(c.x + wobble, v);
+      if (!hidden(head)) {
+        const r = c.marked ? MARKED_R : ELECTRON_R;
+        electrons.setColorAt(n, color);
+        electrons.setMatrixAt(n++, m4.makeScale(r, r, r).setPosition(v));
+      }
+      const back = (-speed[c.slot] * TAIL_S) / TAIL_PARTS;
+      if (Math.abs(back) < 0.005) continue;
+      for (let k = 1; k <= TAIL_PARTS; k++) {
+        const p = spot(c.x + wobble + k * back, tailEnd);
+        if (!hidden(p)) {
+          d.subVectors(tailEnd, v);
+          const length = d.length();
+          const thin = 1 - (k - 1) / TAIL_PARTS;
+          tails.setColorAt(nTail, color);
+          tails.setMatrixAt(nTail++, m4.compose(v.lerp(tailEnd, 0.5), q.setFromUnitVectors(Y, d.normalize()), size.set(thin, length, thin)));
+        }
+        v.copy(tailEnd);
+      }
     }
     tails.count = nTail;
     tails.instanceMatrix.needsUpdate = true;

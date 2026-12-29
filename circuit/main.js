@@ -21,7 +21,7 @@ const app = {
   parts: PRESETS.one(),
   editing: false, // whether the free places and the parts to put there are shown
   chosen: 3,
-  speedUp: 3000,
+  speedUp: 2000,
   watched: 0, // s since the present flow began, for the distance covered
   view: 'circuit', // or the inside of one part: 'cell', 'bulb', 'cap', 'ohm' (the coil)
   energy: { circuit: true, bulb: true }, // whether the energy flow is shown in each view
