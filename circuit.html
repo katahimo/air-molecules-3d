@@ -16,24 +16,27 @@
   </head>
   <body>
     <header>
-      <h1 data-t="title"></h1>
-      <span class="trial" data-t="trial"></span>
-      <div id="textMode" class="seg">
-        <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
+      <div id="titleRow">
+        <h1 data-t="title"></h1>
+        <span class="trial" data-t="trial"></span>
+        <div id="textMode" class="seg">
+          <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
+        </div>
+        <div id="views" class="seg">
+          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
+        </div>
       </div>
-      <p id="lead" data-t="lead"></p>
+      <p id="lead"><span data-t="lead"></span><button type="button" class="info" data-info="model" aria-label="解説"></button></p>
     </header>
 
     <main>
       <section id="view">
-        <div id="views" class="seg">
-          <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
-        </div>
         <div id="stage">
           <canvas></canvas>
           <div id="labels" aria-hidden="true"></div>
           <div id="top">
             <div id="status" class="hud" role="status"></div>
+            <button type="button" id="viewInfo" class="info" data-info="current" aria-label="解説"></button>
             <div id="timer" role="timer" hidden></div>
           </div>
           <div id="speedNote" class="hud"></div>
@@ -56,16 +59,16 @@
       <section id="panel">
         <div class="row">
           <button type="button" id="switchBtn"></button>
-          <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button>
+          <button type="button" id="slowBtn" data-t="slow" data-views="circuit"></button><span data-views="circuit"><button type="button" class="info" data-info="signal" aria-label="解説"></button></span>
           <button type="button" id="freshBtn" data-t="fresh" data-views="cell"></button>
         </div>
         <fieldset data-views="circuit bulb">
           <legend data-t="showLbl"></legend>
           <label data-views="circuit"><input type="checkbox" id="showElectrons" checked /><span data-t="electronsLbl"></span></label>
-          <label><input type="checkbox" id="showEnergy" checked /><span data-t="energyLbl"></span></label>
+          <label><input type="checkbox" id="showEnergy" checked /><span><span data-t="energyLbl"></span><button type="button" class="info" data-info="energy" aria-label="解説"></button></span></label>
         </fieldset>
         <fieldset data-views="circuit">
-          <legend data-t="speedLbl"></legend>
+          <legend><span data-t="speedLbl"></span><button type="button" class="info" data-info="speed" aria-label="解説"></button></legend>
           <div id="speed" class="seg">
             <button type="button" data-speed="1000" data-t="speedFast"></button><button type="button" data-speed="1" data-t="speedReal"></button>
           </div>
@@ -73,7 +76,7 @@
         <div id="settings" data-views="circuit ohm">
           <p class="help" data-t="ohmHelp" data-views="ohm"></p>
           <fieldset>
-            <legend data-t="cellsLbl"></legend>
+            <legend><span data-t="cellsLbl"></span><button type="button" class="info" data-info="ohm" aria-label="解説"></button></legend>
             <div class="seg" data-set="cells">
               <button type="button" data-value="1" data-t="cells1"></button><button type="button" data-value="2" data-t="cells2"></button><button type="button" data-value="3" data-t="cells3"></button>
             </div>
@@ -110,16 +113,28 @@
         <fieldset data-views="circuit cell bulb">
           <legend data-t="buildLbl"></legend>
           <div id="presets" class="row">
-            <button type="button" data-preset="one" data-t="presetOne"></button><button type="button" data-preset="series" data-t="presetSeries"></button><button type="button" data-preset="parallel" data-t="presetParallel"></button><button type="button" data-preset="coil" data-t="presetCoil"></button>
+            <button type="button" data-preset="one"><span data-t="presetOne"></span></button><button type="button" data-preset="series"><span data-t="presetSeries"></span></button><button type="button" data-preset="parallel"><span data-t="presetParallel"></span></button><button type="button" data-preset="coil"><span data-t="presetCoil"></span></button>
           </div>
         </fieldset>
       </section>
     </main>
 
-    <section id="notes">
-      <h2 data-t="notesTitle"></h2>
-      <div id="notesBody"></div>
+    <section id="topics">
+      <h2 data-t="topicsTitle"></h2>
+      <ul id="topicList"></ul>
     </section>
+    <div id="hint" data-t="hint"></div>
+
+    <dialog id="infoDlg" aria-labelledby="infoTitle">
+      <div id="infoHead">
+        <select id="infoTopic" aria-label="話題"></select>
+        <button type="button" id="infoPrev" aria-label="前の話題">‹</button>
+        <button type="button" id="infoNext" aria-label="次の話題">›</button>
+        <button type="button" id="infoClose" data-t="close"></button>
+      </div>
+      <h3 id="infoTitle"></h3>
+      <div id="infoBody"></div>
+    </dialog>
 
     <script type="module" src="circuit/main.js"></script>
   </body>

@@ -1,6 +1,8 @@
 import { CELL_V, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance } from './circuit.js';
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
+import { listTopics } from './dialog.js';
+import { picture } from './pictures.js';
 import { makeView } from './scene.js';
 import { BatterySim } from './battery-sim.js';
 import { BulbSim, MELT_K, filamentDrift, filamentKelvin } from './bulb-sim.js';
@@ -47,7 +49,8 @@ function setHtml(el, html) {
 }
 
 const PART_OF = { ohm: 'coil' };
-// the view that shows the inside of a kind of part
+// the explanation that goes with a kind of part, and the view that shows its inside
+const TOPIC_OF = { wire: 'current', cell: 'cell', bulb: 'bulb', coil: 'ohm', switch: 'signal' };
 const INSIDE = { cell: 'cell', bulb: 'bulb', coil: 'ohm' };
 // the part to look into: the chosen one, else one that carries a current, else any
 function slotOf(kind) {
@@ -225,12 +228,12 @@ function updatePanel() {
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
   const amp = Math.abs(sol.current[app.chosen]);
-  const action = { cell: words.flip, switch: p.closed ? words.open : words.close }[p.kind];
+  const action = { cell: words.flip, switch: p.closed ? words.openSwitch : words.closeSwitch }[p.kind];
   const now =
     p.kind === 'empty' || p.kind === 'cell' ? '' : app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
   setHtml(
     $('partInfo'),
-    `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}</h2><div class="row">` +
+    `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}${TOPIC_OF[p.kind] ? `<button type="button" class="info" data-info="${TOPIC_OF[p.kind]}" aria-label="解説"></button>` : ''}</h2><div class="row">` +
       (INSIDE[p.kind] ? `<button type="button" class="look" data-act="look">${words.look[p.kind]}</button>` : '') +
       (action ? `<button type="button" data-act="change">${action}</button>` : '') +
       `</div><p>${words.about[p.kind]}${now && `<br />${now}`}</p>`,
@@ -280,7 +283,8 @@ function applyTexts() {
   for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t()[el.dataset.t];
   const words = app.view === 'circuit' ? t() : t().micro[app.view];
   $('legend').innerHTML = words.legend;
-  $('notesBody').innerHTML = words.notes;
+  listTopics(app.mode);
+  $('viewInfo').dataset.info = app.view === 'circuit' ? 'current' : app.view;
   $('labels').innerHTML = (micro[app.view]?.labels ?? []).map(({ key }) => `<span>${words.labels[key]}</span>`).join('');
   updatePanel();
   updateHud();
@@ -326,6 +330,7 @@ $('partInfo').addEventListener('click', (e) => {
   }
 });
 for (const b of document.querySelectorAll('#presets button')) {
+  b.insertAdjacentHTML('afterbegin', picture(PRESETS[b.dataset.preset]()));
   b.addEventListener('click', () => {
     app.parts = PRESETS[b.dataset.preset]();
     app.saved = null;
