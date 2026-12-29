@@ -2,7 +2,7 @@ import { CAP_F, CELL_V, E_CHARGE, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, a
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
 import { listTopics } from './dialog.js';
-import { picture } from './pictures.js';
+import { emptyPicture, picture } from './pictures.js';
 import { makeView } from './scene.js';
 import { BatterySim } from './battery-sim.js';
 import { BulbSim, MELT_K, filamentDrift, filamentKelvin } from './bulb-sim.js';
@@ -19,6 +19,7 @@ const asked = new URLSearchParams(location.search).get('mode') ?? localStorage.g
 const app = {
   mode: asked === 'detail' ? 'detail' : 'easy',
   parts: PRESETS.one(),
+  editing: false, // whether the free places and the parts to put there are shown
   chosen: 3,
   speedUp: 1000,
   watched: 0, // s since the present flow began, for the distance covered
@@ -221,7 +222,12 @@ function updatePanel() {
     const name = words.part[kind] + (kind === 'cell' && cells > 1 ? `×${cells}` : '');
     b.innerHTML = `${words.slot[SLOTS[i].key]}：${name}`;
     b.setAttribute('aria-pressed', i === app.chosen);
+    b.hidden = kind === 'empty' && !app.editing;
   });
+  $('swap').hidden = !app.editing;
+  $('customBtn').classList.toggle('active', app.editing);
+  $('customBtn').setAttribute('aria-pressed', app.editing);
+  $('customBtn').lastElementChild.innerHTML = app.editing ? words.customEnd : words.custom;
   for (const b of document.querySelectorAll('#settings [data-set] button')) b.classList.toggle('active', Number(b.dataset.value) === Number(app.set[b.parentElement.dataset.set]));
   $('coilSet').hidden ||= slotOf('ohm') === null;
   $('setWhy').innerHTML = words.setWhy[app.changed] ?? words.micro.ohm.why[app.changed] ?? '';
@@ -230,7 +236,7 @@ function updatePanel() {
     b.innerHTML = words.part[b.dataset.part];
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
-  const action = { cell: words.flip, switch: p.closed ? words.openSwitch : words.closeSwitch }[p.kind];
+  const action = { cell: app.editing && words.flip, switch: p.closed ? words.openSwitch : words.closeSwitch }[p.kind];
   setHtml(
     $('partInfo'),
     `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}${TOPIC_OF[p.kind] ? `<button type="button" class="info" data-info="${TOPIC_OF[p.kind]}" aria-label="解説"></button>` : ''}</h2><div class="row">` +
@@ -260,7 +266,9 @@ function rebuild() {
   sol = solve(app.parts);
   sims.ohm = new OhmSim(app.set);
   energyStale = true;
-  view.setCircuit(app.parts);
+  view.setCircuit(app.parts, app.editing);
+  // a free place can be chosen only while it is shown
+  if (!app.editing && app.parts[app.chosen].kind === 'empty') choosePart();
   if (app.zoom) return show('circuit');
   if (app.view !== 'circuit') {
     app.slot = slotOf(app.view);
@@ -268,6 +276,12 @@ function rebuild() {
   }
   updatePanel();
   updateHud();
+}
+function choosePart() {
+  // the part that a circuit is about
+  const kind = ['cap', 'coil', 'bulb', 'cell', 'switch', 'wire', 'empty'].find((k) => app.parts.some((p) => p.kind === k));
+  app.chosen = app.parts.findIndex((p) => p.kind === kind);
+  view.setChosen(app.chosen);
 }
 function choose(i) {
   app.chosen = i;
@@ -340,13 +354,26 @@ $('partInfo').addEventListener('click', (e) => {
     $('partInfo').querySelector('[data-act=change]').focus();
   }
 });
-for (const b of document.querySelectorAll('#presets button')) {
+for (const b of document.querySelectorAll('#presets [data-preset]')) {
   b.insertAdjacentHTML('afterbegin', picture(PRESETS[b.dataset.preset]()));
   b.addEventListener('click', () => {
     app.parts = PRESETS[b.dataset.preset]();
+    app.editing = false;
+    choosePart();
     rebuild();
   });
 }
+$('customBtn').insertAdjacentHTML('afterbegin', emptyPicture());
+$('customBtn').addEventListener('click', () => {
+  if (app.view !== 'circuit' || app.zoom) show('circuit');
+  app.editing = !app.editing;
+  const free = app.parts.findIndex((p) => p.kind === 'empty');
+  if (app.editing && free >= 0) app.chosen = free;
+  view.setChosen(app.chosen);
+  rebuild();
+  // the places and the parts to put there are at the top of the page
+  if (app.editing) $('stage').scrollIntoView({ block: 'start' });
+});
 for (const b of document.querySelectorAll('#speed button')) {
   b.addEventListener('click', () => {
     app.speedUp = Number(b.dataset.speed);

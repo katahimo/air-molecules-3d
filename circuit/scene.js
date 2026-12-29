@@ -20,8 +20,6 @@ const mats = {
   plate: std({ color: 0xc8d2d8, transparent: true, opacity: 0.35, depthWrite: false }),
   surplus: std({ color: 0x4aa8ff, emissive: 0x1c5fae }),
   tube: std({ color: 0xe0a070, transparent: true, opacity: 0.22, depthWrite: false }),
-  terminal: std({ color: 0x66747d }),
-  screw: std({ color: 0xd9dfe2, metalness: 0.4 }),
   cell: std({ color: 0x3c4650 }),
   cellTop: std({ color: 0xc98f2b, metalness: 0.3 }),
   metal: std({ color: 0xb9c2c8, metalness: 0.5 }),
@@ -42,7 +40,6 @@ const unit = {
   tube: new THREE.CylinderGeometry(TUBE, TUBE, 1, 20, 1, true),
   sphere: new THREE.SphereGeometry(1, 16, 12),
   box: new THREE.BoxGeometry(1, 1, 1),
-  screw: new THREE.CylinderGeometry(0.24, 0.24, 0.1, 20),
   cone: new THREE.ConeGeometry(0.11, 0.34, 10),
 };
 
@@ -98,21 +95,12 @@ export function makeView(canvas) {
   const chosen = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24), mats.chosen);
   scene.add(chosen);
 
+  // rounds off the wire where it bends or branches; as wide as the wire, or it would look like a part
   const jointMeshes = NODES.map(([x, z]) => {
-    // a screw terminal: square, so that nobody takes it for an atom
-    const g = new THREE.Group();
-    const block = new THREE.Mesh(unit.box, mats.terminal);
-    block.scale.set(1, 0.84, 1);
-    const screw = new THREE.Mesh(unit.screw, mats.screw);
-    screw.position.y = 0.46;
-    const groove = new THREE.Mesh(unit.box, mats.terminal);
-    groove.scale.set(0.4, 0.03, 0.07);
-    groove.position.y = 0.52;
-    groove.rotation.y = 0.6;
-    g.add(block, screw, groove);
-    g.position.set(x, 0, z);
-    scene.add(g);
-    return g;
+    const m = new THREE.Mesh(unit.sphere, mats.tube);
+    m.position.set(x, 0, z);
+    scene.add(m);
+    return m;
   });
 
   const instanced = (geo, mat, n) => {
@@ -288,7 +276,15 @@ export function makeView(canvas) {
 
   const inBody = (p, s, x) => (p.kind === 'cell' || p.kind === 'cap' || (p.kind === 'switch' && !p.closed)) && Math.abs(x - s.len / 2) < bodyOf(p) / 2;
 
-  function setCircuit(parts) {
+  let middle = 0; // x of the middle of what is shown
+  // editing: the free places are shown and can be picked
+  function setCircuit(parts, editing) {
+    const shown = SLOTS.filter((_, i) => editing || parts[i].kind !== 'empty').flatMap((s) => [s.from[0], s.from[0] + s.dir[0] * s.len]);
+    const x = shown.length ? (Math.min(...shown) + Math.max(...shown)) / 2 : 0;
+    // the camera moves along, however it has been turned
+    camera.position.x += x - middle;
+    controls.target.x += x - middle;
+    middle = x;
     dispose(partGroup);
     partGroup = new THREE.Group();
     scene.add(partGroup);
@@ -296,7 +292,11 @@ export function makeView(canvas) {
     stores = [];
     carriers = [];
     let nIon = 0;
-    for (const { userData } of picks) userData.frame.visible = parts[userData.slot].kind === 'empty';
+    for (const { userData } of picks) {
+      const empty = parts[userData.slot].kind === 'empty';
+      userData.frame.visible = empty && editing;
+      userData.off = empty && !editing;
+    }
     parts.forEach((p, i) => {
       if (p.kind === 'empty') return;
       buildPart(p, i);
@@ -317,11 +317,18 @@ export function makeView(canvas) {
         }
       }
     });
-    ions.count = nIon;
-    ions.instanceMatrix.needsUpdate = true;
     jointMeshes.forEach((m, n) => {
       m.visible = SLOTS.some((s, i) => parts[i].kind !== 'empty' && (s.a === n || s.b === n));
+      if (!m.visible) return;
+      const w = widthOf(parts[0]);
+      m.scale.setScalar(TUBE * w);
+      const [x, z] = NODES[n];
+      for (const [i, j, k] of [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]) {
+        ions.setMatrixAt(nIon++, m4.makeScale(ION_R, ION_R, ION_R).setPosition(x + 0.14 * w * i, 0.14 * w * j, z + 0.14 * w * k));
+      }
     });
+    ions.count = nIon;
+    ions.instanceMatrix.needsUpdate = true;
   }
 
   // Colours the wires by the side of the battery they hang on. side: from sides(), dist: from switchDistance().
@@ -425,9 +432,10 @@ export function makeView(canvas) {
   // where the camera stands and looks: over the whole board (slot null), or right in front of one part
   function pose(slot) {
     const from = new THREE.Vector3(0, 0.86, 0.62).normalize().multiplyScalar(Math.max(16, 23.5 / camera.aspect));
-    if (slot === null) return { at: from, look: new THREE.Vector3(0, 0, 0.2) };
+    const whole = new THREE.Vector3(middle, 0, 0);
+    if (slot === null) return { at: from.add(whole), look: whole.setZ(0.2) };
     const look = slotFrame(SLOTS[slot]).position;
-    return { at: from.sub(look).normalize().multiplyScalar(0.9).add(look), look };
+    return { at: from.add(whole).sub(look).normalize().multiplyScalar(0.9).add(look), look };
   }
   let flight = null; // { from, to, closing } while the camera moves by itself
   function place({ at, look }) {
@@ -461,7 +469,7 @@ export function makeView(canvas) {
       const r = canvas.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      return ray.intersectObjects(picks)[0]?.object.userData.slot;
+      return ray.intersectObjects(picks.filter((o) => !o.userData.off))[0]?.object.userData.slot;
     };
     canvas.addEventListener('pointermove', (e) => {
       canvas.style.cursor = !e.buttons && slotAt(e) !== undefined ? 'pointer' : '';

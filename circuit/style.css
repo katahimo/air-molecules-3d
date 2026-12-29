@@ -304,9 +304,6 @@ input[type="checkbox"] {
   gap: 2px;
   padding: 6px 4px;
 }
-#presets button:last-child {
-  grid-column: 1 / -1;
-}
 #presets svg {
   height: 76px;
   max-width: 100%;

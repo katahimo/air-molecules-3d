@@ -38,6 +38,16 @@ const PART = {
 };
 
 // parts: a board as in PRESETS
+// free places in a ring, for the button to build a circuit of one's own
+export function emptyPicture() {
+  const places = SLOTS.filter((s) => s.from[0] <= 0 && s.from[0] + s.dir[0] * s.len <= 0).map((s) => {
+    const x = s.from[0] + (s.dir[0] * s.len) / 2;
+    const y = s.from[1] + (s.dir[1] * s.len) / 2;
+    const [w, h] = s.dir[0] ? [3.8, 1.7] : [1.7, 3.8];
+    return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx=".3" fill="none" stroke="#667" stroke-width=".18" stroke-dasharray=".5 .35"/>${line(`M${x - 0.45} ${y}h.9M${x} ${y - 0.45}v.9`, '#334', 0.22)}`;
+  });
+  return `<svg viewBox="-8 -5.2 10 9.4" style="aspect-ratio:10/9.4" aria-hidden="true">${places.join('')}</svg>`;
+}
 export function picture(parts) {
   const used = SLOTS.flatMap((s, i) => (parts[i].kind === 'empty' ? [] : [{ ...s, part: parts[i] }]));
   const right = Math.max(...used.flatMap((s) => [NODES[s.a][0], NODES[s.b][0]]));
