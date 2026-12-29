@@ -29,7 +29,7 @@ function fit() {
   const { x, y } = frame();
   const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   // the whole wall in view: its height, and its length seen at an angle
-  return { target: new THREE.Vector3(x * 0.5 + 0.3, y * 0.4, sim.size[2] / 20), dist: Math.max(y * 0.78 + x * 0.09, (x * 0.62 + 2.2) / camera.aspect) / half + 2 };
+  return { target: new THREE.Vector3(x * 0.5 + 0.3, y * 0.4, sim.size[2] / 20), dist: Math.max((y * 0.78 + x * 0.09) * (camera.aspect < 0.8 ? 1.45 : 1), (x * 0.62 + 2.2) / camera.aspect) / half + 2 };
 }
 function setup() {
   for (const m of [meshO, meshH, plate, water]) if (m) scene.remove(m);
@@ -37,7 +37,7 @@ function setup() {
   meshH?.dispose();
   sim = new WallSim($('size').value.split(',').map(Number), Number($('plateC').value));
   window.__wall = sim;
-  sim.fast = Number($('speed').value);
+  setFast();
   const make = (n) => {
     const m = new THREE.InstancedMesh(sphere, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     m.instanceMatrix.array.fill(0);
@@ -149,9 +149,11 @@ function restart() {
   }, 50);
 }
 $('reset').onclick = restart;
-$('speed').onchange = () => {
+function setFast() {
   sim.fast = Number($('speed').value);
-};
+  $('fast').textContent = sim.fast;
+}
+$('speed').onchange = setFast;
 $('size').onchange = $('plateC').onchange = restart;
 let ready = false;
 let last = performance.now();
@@ -217,7 +219,8 @@ $('more').onclick = () => {
       <li>氷が薄いうちは熱がすぐ逃げる。分子が氷の並びに加わる速さが限界になり、厚さは時間に比例する。</li>
       <li>氷が厚くなると熱が逃げにくい。温度の傾き（温度差 ÷ 厚さ）が小さくなるため、2 倍の厚さにするには約 4 倍の時間がかかる。</li>
     </ul>
-    <p>この画面の凍る速さは、本物なら毎秒 ${sig(speedAt(Math.max(0, sim.front) * 1e-10, c) * 100)} cm。分子の動きと同じ時間で見せると遅すぎるため、氷の成長だけ ${sim.fast} 倍に早回ししている（再生速度 ×${sim.fast}）。分子の動きそのものは、本物の 5000 億分の 1 のスローモーション。</p>
+    <p>この画面の凍る速さは、本物なら毎秒 ${sig(speedAt(Math.max(0, sim.front) * 1e-10, c) * 100)} cm。分子の動きと同じ時間で見せると遅すぎるため、氷の成長だけを ${sim.fast} 倍に早回ししている。</p>
+    <p>画面の 1 秒で、氷の成長は ${(sim.fast * PS_PER_SECOND) / 1000} ナノ秒、分子の動きは ${PS_PER_SECOND / 1000} ナノ秒進む。どちらも現実よりはるかに遅いスローモーション。</p>
     <h3>くっつく・離れる</h3>
     <p>理論では、${C} ℃ の氷で 100 個くっつく間に約 ${Math.round(100 * leaveRatio(c))} 個が離れる。差はわずかで、0 ℃ ではちょうどつり合う。画面では見やすいように、離れる回数を減らしてある（これまで 100 個につき ${sim.joined ? Math.round((100 * sim.left) / sim.joined) : 0} 個）。</p>
     <h3>省いたこと</h3>
