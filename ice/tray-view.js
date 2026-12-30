@@ -1,5 +1,6 @@
 // Picture of the freezing cell of tray.js: the quarter is cut free, so the two faces towards the viewer pass through the middle of the ice cube.
 import * as THREE from 'three';
+import { makeLayer } from './layer.js';
 import { FILL, HALF, NX, NY, ROUND, early } from './tray.js';
 
 const RIM = 21.5; // mm, height of the steel
@@ -108,32 +109,12 @@ export function limit(controls, on) {
 export const stepAt = (r, t) => Math.min(r.times.length - 1, Math.round((t / r.total) * (r.times.length - 1)));
 
 export function makeTray(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas });
   const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 } };
-  const scene = new THREE.Scene();
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
-  quad.frustumCulled = false;
-  scene.add(quad);
-  const still = new THREE.Camera();
-  let ratio = Math.min(devicePixelRatio, 1.5);
+  const layer = makeLayer(canvas, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   let ice = null;
   const half = THREE.DataUtils.toHalfFloat;
-  function resize() {
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    renderer.getDrawingBufferSize(uniforms.res.value);
-  }
   return {
-    resize,
-    // a slow computer gets a coarser picture
-    coarser() {
-      if (ratio <= 0.45) return;
-      ratio *= 0.8;
-      resize();
-    },
-    get ratio() {
-      return ratio;
-    },
+    layer,
     // r: result of freeze()
     load(r, steelC) {
       ice = r;
@@ -162,9 +143,7 @@ export function makeTray(canvas) {
       uniforms.now.value = done ? 1.01 : t / ice.total;
       uniforms.rise.value = done ? 99 : ice.curve[stepAt(ice, t)];
       uniforms.ro.value.copy(eye);
-      uniforms.cam.value.setFromMatrix4(camera.matrixWorld);
-      uniforms.tanHalf.value = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      renderer.render(scene, still);
+      layer.draw(camera);
     },
   };
 }

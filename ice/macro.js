@@ -2,6 +2,7 @@
 // Thickness and time come from growth.js. Everything here is a picture: one ray per pixel through water and ice, cut open at the plane z = 0.
 // Lengths in the shader are in units of the camera distance, so the picture works at every scale.
 import * as THREE from 'three';
+import { makeLayer } from './layer.js';
 
 const STEEL = 1.1e-3; // m
 const GRAIN = 25e-6; // m
@@ -79,33 +80,13 @@ void main(){
 }`;
 
 export function makeMacro(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas });
   const uniforms = Object.fromEntries(
     Object.entries({ res: new THREE.Vector2(), ro: new THREE.Vector3(), cam: new THREE.Matrix3(), tanHalf: 0, H: 0, W: 0, grain: 0, zoom: new THREE.Vector2(), cloudy: 0 }).map(([k, value]) => [k, { value }])
   );
-  const scene = new THREE.Scene();
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
-  quad.frustumCulled = false;
-  scene.add(quad);
-  const still = new THREE.Camera();
-  let ratio = Math.min(devicePixelRatio, 1.5);
+  const layer = makeLayer(canvas, new THREE.ShaderMaterial({ uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   const u = (k) => uniforms[k].value;
-  function resize() {
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    renderer.getDrawingBufferSize(u('res'));
-  }
   return {
-    resize,
-    // a slow computer gets a coarser picture
-    coarser() {
-      if (ratio <= 0.4) return;
-      ratio *= 0.8;
-      resize();
-    },
-    get ratio() {
-      return ratio;
-    },
+    layer,
     // h: thickness (m), dist: distance of the camera (m), target (m, from the plate at mid-height of the front pane), camera: gives the direction
     render({ h, dist, target, camera, arm }) {
       uniforms.H.value = h / dist;
@@ -115,9 +96,7 @@ export function makeMacro(canvas) {
       u('zoom').set(Math.floor(e), e - Math.floor(e));
       uniforms.cloudy.value = THREE.MathUtils.clamp(0.9 / (1 + h / 2.5e-3), 0.1, 1);
       u('ro').copy(target).divideScalar(dist).add(arm);
-      u('cam').setFromMatrix4(camera.matrixWorld);
-      uniforms.tanHalf.value = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      renderer.render(scene, still);
+      layer.draw(camera);
     },
   };
 }
