@@ -2,7 +2,7 @@
 import { TOPICS, topicTitle } from './info.js';
 import { showValues } from './dialog.js';
 import { length } from './format.js';
-import { PS_PER_SECOND, camera, controls, draw, follow, pixels, render, setup, sim } from './molecules.js';
+import { PS_PER_SECOND, camera, controls, follow, pixels, render, run, setup, sim } from './molecules.js';
 import { TEXT_MODE_KEY, app } from './state.js';
 import { tx } from './texts.js';
 import * as zoom from './zoom.js';
@@ -16,24 +16,26 @@ const LIKE = [[3e-4, 8e-4, 'lead'], [5e-5, 1.5e-4, 'hair'], [5e-6, 1.2e-5, 'cell
 
 let ready = false;
 let state = null; // what zoom.frame() returned
-let phase = ''; // near: molecules | way: drawing back | tray
+let phase = ''; // near: molecules at the steel | tip: molecules at the front of thick ice | way: between them and the tray | tray
+const atMolecules = () => phase === 'near' || phase === 'tip';
 const show = (el, html) => {
   if (el.innerHTML !== html) el.innerHTML = html;
 };
 
 function refreshLabels() {
   const t = tx();
-  const near = phase === 'near';
+  const near = atMolecules();
   $('lead').innerHTML = t.lead[app.view];
-  $('out').textContent = near ? t.out : t.back;
+  $('out').textContent = near || zoom.inwards() ? t.out : t.back;
   $('pause').textContent = t.pause(app.paused);
-  const speeds = near ? NEAR_SPEEDS.map((v) => [v, t.nearSpeed((v * PS_PER_SECOND) / 1000), v === app.fast]) : FAR_SPEEDS.map((v) => [v, t.farSpeed(v), v === app.speed[app.view]]);
-  $('speed').innerHTML = speeds.map(([v, label, on]) => `<option value="${v}"${on ? ' selected' : ''}>${label}</option>`).join('');
+  const speeds = near ? NEAR_SPEEDS.map((v) => [v, t.nearSpeed(NEAR_SPEEDS.indexOf(v), v * (sim?.boost ?? 1) * PS_PER_SECOND * 1e-12), v === app.fast]) : FAR_SPEEDS.map((v) => [v, t.farButton(v), v === app.speed[app.view]]);
+  $('speedLbl').innerHTML = near ? t.nearSpeedLbl : t.speedLbl;
+  $('speed').innerHTML = speeds.map(([v, label, on]) => `<button type="button" data-speed="${v}" aria-pressed="${on}">${label}</button>`).join('');
   $('size').innerHTML = SIZES.map(([v, n]) => `<option value="${v}"${v === `${app.size}` ? ' selected' : ''}>${t.size(n)}</option>`).join('');
   $('temps').innerHTML = STEEL[app.view].map((c) => `<button type="button" data-steel="${c}" aria-pressed="${c === app.steelC[app.view]}">−${-c} ℃</button>`).join('');
   $('stageText').innerHTML = t.text[phase];
   $('stageNote').innerHTML = t.note[phase];
-  for (const el of document.querySelectorAll('[data-fast]')) el.textContent = app.fast;
+  for (const el of document.querySelectorAll('[data-fast]')) el.textContent = t.times(app.fast * (sim?.boost ?? 1));
   $('out').hidden = app.view === 'tray';
   $('sizeCtl').hidden = $('smallCtl').hidden = !near;
   $('seekRow').hidden = phase !== 'tray';
@@ -53,6 +55,7 @@ function restart() {
   // let the browser show the message first
   window.setTimeout(() => {
     setup();
+    refreshLabels();
     if (app.view === 'tray') zoom.open(true);
     ready = true;
     $('loading').hidden = app.view === 'zoom';
@@ -68,21 +71,12 @@ function setView(view) {
 function frameNear(raw) {
   const dt = Math.min(0.1, raw);
   const span = app.paused ? 0 : Math.min(dt, 1 / 20) * PS_PER_SECOND;
-  const t0 = performance.now();
-  // a slow computer runs slower instead of stuttering
-  let ran = 0;
-  while (ran < span - 1e-9 && performance.now() - t0 < 30) {
-    const piece = Math.min(0.1, span - ran);
-    sim.advance(piece);
-    ran += piece;
-  }
-  sim.vibrate(ran, app.small);
   follow(dt);
-  draw(ran);
+  run(span, 30);
   zoom.prepare();
   controls.update();
   render();
-  readout({ t: sim.real, h: Math.max(0, sim.front) * 1e-10, rate: app.fast * PS_PER_SECOND * 1e-12, px: pixels(camera.position.distanceTo(controls.target) * 1e-9) });
+  readout({ t: (sim.since ?? 0) + sim.real, h: sim.thick, rate: sim.fast * PS_PER_SECOND * 1e-12, px: pixels(camera.position.distanceTo(controls.target) * 1e-9) });
 }
 function frameFar(raw) {
   controls.update();
@@ -92,6 +86,12 @@ function frameFar(raw) {
     $('loading').textContent = tx().calculating(Math.round(100 * state.waiting));
     return;
   }
+  if (state.inside) {
+    zoom.close();
+    state = null;
+    setPhase('tip');
+    return;
+  }
   setPhase(state.arrived ? 'tray' : 'way');
   if (state.arrived && document.activeElement !== $('seek')) $('seek').value = state.t / state.total;
   readout(state);
@@ -99,11 +99,11 @@ function frameFar(raw) {
 function readout(s) {
   const t = tx();
   show($('thick'), length(s.h));
-  show($('time'), t.time(s.t, phase === 'tray'));
+  show($('time'), t.time(s.t, !atMolecules() || phase === 'tip'));
   const like = LIKE.find(([a, b]) => s.h >= a && s.h < b);
-  show($('like'), s.held !== undefined ? t.calculating(Math.round(100 * s.held)) : phase === 'way' && like ? t.like[like[2]] : '');
+  show($('like'), s.held !== undefined ? t.calculating(Math.round(100 * s.held)) : phase === 'way' && zoom.rewinding() ? t.rewind : phase === 'way' && like ? t.like[like[2]] : '');
   show($('rate'), phase === 'tray' ? t.farSpeed(s.rate) : t.perSecond(s.rate));
-  show($('count'), phase === 'near' ? t.nearCount(sim) : phase === 'way' ? t.wayCount(s) : t.trayCount(s));
+  show($('count'), atMolecules() ? t.nearCount(sim, phase === 'near') : phase === 'way' ? t.wayCount(s) : t.trayCount(s));
   // scale bar
   const len = 10 ** Math.floor(Math.log10(110 / s.px));
   const nice = [5, 2, 1].find((k) => k * len * s.px <= 110) * len;
@@ -138,16 +138,21 @@ for (const b of document.querySelectorAll('#textMode button')) {
 for (const b of document.querySelectorAll('#viewMode button')) b.addEventListener('click', () => setView(b.dataset.view));
 $('out').addEventListener('click', () => {
   if (!ready) return;
-  if (zoom.isOpen()) zoom.close();
-  else zoom.open(false);
+  if (!zoom.isOpen()) zoom.open(false);
+  else if (!zoom.turnBack()) zoom.close();
   state = null;
   $('loading').hidden = true;
   setPhase(zoom.isOpen() ? 'way' : 'near');
+  refreshLabels(); // the button may have turned round without a new phase
 });
-$('speed').addEventListener('change', () => {
-  const v = Number($('speed').value);
-  if (phase === 'near') app.fast = sim.fast = v;
-  else app.speed[app.view] = v;
+$('speed').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-speed]');
+  if (!b) return;
+  const v = Number(b.dataset.speed);
+  if (atMolecules()) {
+    app.fast = v;
+    sim.fast = v * sim.boost;
+  } else app.speed[app.view] = v;
   refreshLabels();
 });
 $('size').addEventListener('change', () => {
@@ -173,7 +178,7 @@ function togglePause() {
 $('pause').addEventListener('click', togglePause);
 $('reset').addEventListener('click', restart);
 addEventListener('resize', zoom.resize);
-showValues(() => ({ sim, state, h: state?.h ?? Math.max(0, sim.front) * 1e-10, steelC: app.steelC[app.view] }));
+showValues(() => ({ sim, state, h: state?.h ?? sim.thick, steelC: app.steelC[app.view] }));
 
 phase = app.view === 'tray' ? 'tray' : 'near';
 applyTextMode();

@@ -34,7 +34,7 @@ const COLORS = { o: [0.66, 0.015, 0.015], h: [0.9, 0.9, 0.9], io: [0.08, 0.55, 1
 export const PS_PER_SECOND = 2; // motion of the molecules: ps per second on the screen
 let steelTime = 0; // ps
 export let sim, view;
-let meshO, meshH, plate, water;
+let meshO, meshH, plate, water, inner;
 
 const frame = () => ({ x: Math.max(2.2, sim.front / 10), y: sim.size[1] / 10, z: sim.size[2] / 10 });
 function fit() {
@@ -43,13 +43,14 @@ function fit() {
   // the whole wall in view: its height, and its length seen at an angle
   return { target: new THREE.Vector3(x * 0.5 + 0.3, y * 0.4, sim.size[2] / 20), dist: Math.max((y * 0.78 + x * 0.09) * (camera.aspect < 0.8 ? 1.45 : 1), (x * 0.62 + 2.2) / camera.aspect) / half + 2 };
 }
-export function setup() {
-  for (const m of [meshO, meshH, plate, water]) if (m) scene.remove(m);
+// base: m of ice between the steel and the picture, see WallSim
+export function setup(base = 0) {
+  for (const m of [meshO, meshH, plate, water, inner]) if (m) scene.remove(m);
   meshO?.dispose();
   meshH?.dispose();
   plate?.dispose();
-  sim = new WallSim(app.size, app.steelC.zoom);
-  sim.fast = app.fast;
+  sim = new WallSim(app.size, app.steelC.zoom, base, base ? sim : null);
+  sim.fast = app.fast * sim.boost;
   const make = (n) => {
     const m = new THREE.InstancedMesh(sphere, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     m.instanceMatrix.array.fill(0);
@@ -64,12 +65,30 @@ export function setup() {
   meshH = make(2 * sim.cap);
   const { y, z } = frame();
   plate = makeSteel(y, z);
+  plate.visible = !base;
   scene.add(plate);
-  water = new THREE.Mesh(new THREE.BoxGeometry(1, y + 0.8, z + 0.8), new THREE.MeshBasicMaterial({ color: 0x3d8fe0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
-  scene.add(water);
+  const box = (color, opacity) => new THREE.Mesh(new THREE.BoxGeometry(1, y + 0.8, z + 0.8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+  water = box(0x3d8fe0, 0.1);
+  inner = box(0xa8e4ff, 0.16); // the ice that goes on towards the steel
+  inner.scale.x = 12;
+  inner.position.set(-6.2, y / 2, z / 2);
+  inner.visible = base > 0;
+  scene.add(water, inner);
   view = fit();
   controls.target.copy(view.target);
   camera.position.set(0.5, 0.32, 0.8).normalize().multiplyScalar(view.dist).add(view.target);
+}
+// Moves the molecules for `span` ps, or for `ms` of computing time: a slow computer runs slower instead of stuttering.
+export function run(span, ms) {
+  const t0 = performance.now();
+  let ran = 0;
+  while (ran < span - 1e-9 && performance.now() - t0 < ms) {
+    const piece = Math.min(0.1, span - ran);
+    sim.advance(piece);
+    ran += piece;
+  }
+  sim.vibrate(ran, app.small);
+  draw(ran);
 }
 // the camera draws back as the wall grows; turning and zooming by hand stay as they are
 export function follow(dt) {
@@ -81,7 +100,7 @@ export function follow(dt) {
   camera.position.copy(controls.target).add(arm);
   view = next;
 }
-export function draw(ran) {
+function draw(ran) {
   const scale = app.small ? 0.45 : 1;
   const showAll = scale < 1; // small atoms leave gaps through which the inside can be seen
   const mo = meshO.instanceMatrix.array;

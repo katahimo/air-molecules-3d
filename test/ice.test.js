@@ -39,3 +39,15 @@ test('the wall of molecules grows at the calculated speed while molecules join a
   assert.ok(sim.left > 0 && sim.joined > sim.left);
   assert.ok(sim.pos.every(Number.isFinite));
 });
+
+test('far from the steel the wall starts with ice and grows at the speed of thick ice', () => {
+  const before = new WallSim([12, 4, 7], -10);
+  const sim = new WallSim([12, 4, 7], -10, 5e-3, before);
+  assert.ok(sim.front > 15 && sim.front < 30);
+  sim.fast = 500 * sim.boost;
+  for (let i = 0; i < 100; i++) sim.advance(0.1);
+  const [front, real] = [sim.front, sim.real];
+  for (let i = 0; i < 200; i++) sim.advance(0.1);
+  near((sim.front - front) * 1e-10, (sim.real - real) * speedAt(5e-3, -10), 0.1);
+  assert.ok(sim.left > 0 && sim.pos.every(Number.isFinite));
+});
