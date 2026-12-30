@@ -10,11 +10,11 @@ const keys = (...names) => `<span class="keys">${names.filter(Boolean).map((name
 
 const TEXTS = {
   detail: {
-    title: '水が凍るしくみ：分子から製氷皿まで',
+    title: '水が凍るしくみ：分子から目に見える氷まで',
     lead: {
       zoom:
         `冷たいステンレスに触れた水が、分子 1 個ずつ氷の並びに加わっていく。${infoIcon('growth')} 「引いて見る」を押すと、同じ場所を中心に約 300 万倍まで引き、` +
-        `ステンレスの製氷皿 1 マスが凍る様子につながる。「先端に寄る」で、その時の氷の先端の分子まで戻る。計算方法${infoIcon('model')}`,
+        `ステンレスの製氷皿 1 マスが凍る様子につながる。「近づいて見る」で、その時の氷と水の境目の分子まで拡大する。計算方法${infoIcon('model')}`,
       tray:
         `ステンレスの製氷皿 1 マスを、中心で縦に切った断面。底と側面から凍り、増えた体積が中央を盛り上げる。${infoIcon('swell')} ` +
         `凍る順番と時間は、熱の流れを立体で計算して求める。計算方法${infoIcon('model')}`,
@@ -27,16 +27,16 @@ const TEXTS = {
     speedLbl: '再生速度',
     nearSpeedLbl: '画面の 1 秒で進む時間',
     nearSpeed: (_, s) => duration(s),
-    farButton: (x) => (x === 1 ? '現実と同じ' : `${x} 倍速`),
+    farButton: (x) => (x === 1 ? '早回しなし' : `${x} 倍速`),
     times: (n) => (n < 1e4 ? `${n}` : `約 ${Number((n / 1e4).toPrecision(2)).toLocaleString('ja-JP')} 万`),
-    farSpeed: (x) => (x === 1 ? '現実と同じ速さ' : `現実の ${x} 倍速`),
+    farSpeed: (x) => (x === 1 ? '早回しなし' : `${x} 倍速`),
     sizeLbl: '分子の数',
     size: (n) => `約 ${n}`,
     smallLbl: '原子を縮小表示',
     pause: (p) => (p ? '再開' : '一時停止'),
     reset: 'はじめから',
     out: '引いて見る',
-    back: '先端に寄る',
+    back: '近づいて見る',
     rewind: '凍りかけの時点まで時間を戻す',
     steelLbl: 'ステンレスの温度',
     seekLbl: '経過時間',
@@ -59,8 +59,8 @@ const TEXTS = {
         `氷の成長は、分子の動きに対して <span data-fast></span> 倍に早回し。分子と同じ遅さで見せると、壁の完成まで約 14 時間かかる。${infoIcon('time')}`,
       ]),
       tip: li([
-        `いま育っている氷の先端。左はステンレスまでずっと氷、右は水。${infoIcon('tip')}`,
-        `氷が厚くなり、熱が逃げにくい。先端の温度はほぼ 0 ℃ で、くっつく回数と離れる回数はほとんど同じ。${infoIcon('growth')}`,
+        `いま育っている氷と、水との境目。左はステンレスまでずっと氷、右は水。${infoIcon('tip')}`,
+        `氷が厚くなり、熱が逃げにくい。境目の温度はほぼ 0 ℃ で、くっつく回数と離れる回数はほとんど同じ。${infoIcon('growth')}`,
         `本物の成長はステンレスの近くよりずっと遅い。同じくらいの速さに見せるため、氷の成長を分子の動きの <span data-fast></span> 倍に早回し。${infoIcon('time')}`,
       ]),
       way: li([
@@ -97,9 +97,9 @@ const TEXTS = {
     speedLbl: '<ruby>速<rt>はや</rt></ruby>さ',
     nearSpeedLbl: '<ruby>速<rt>はや</rt></ruby>さ',
     nearSpeed: (i) => ['とても ゆっくり', 'ゆっくり', 'ふつう', 'はやい'][i],
-    farButton: (x) => (x === 1 ? '本物と 同じ' : `${x}倍`),
+    farButton: (x) => (x === 1 ? '早回し なし' : `${x}倍`),
     times: (n) => (n < 1e4 ? `${n}` : `やく ${Number((n / 1e4).toPrecision(2)).toLocaleString('ja-JP')}万`),
-    farSpeed: (x) => (x === 1 ? '本物と 同じ' : `本物の ${x}倍`),
+    farSpeed: (x) => (x === 1 ? '早回し なし' : `${x}倍の 早回し`),
     sizeLbl: 'つぶの 数',
     size: (n) => `やく ${n}`,
     smallLbl: 'つぶを 小さく',
@@ -127,7 +127,7 @@ const TEXTS = {
         `本物は、つぶの 動きに くらべて 氷が 育つのは とても おそい。だから、氷が 育つ ところだけ <span data-fast></span>倍 はやくして いるよ。${infoIcon('time')}`,
       ]),
       tip: li([
-        `ここは、いま 大きく なって いる 氷の いちばん <ruby>先<rt>さき</rt></ruby>。左は ずっと 氷、右は 水だよ。${infoIcon('tip')}`,
+        `ここは、いま 大きく なって いる 氷と、水の さかい目。左は ずっと 氷、右は 水だよ。${infoIcon('tip')}`,
         '氷が あつく なっても、水の つぶが 1こずつ くっつくのは はじめと 同じ。',
         `本物は、はじめより ずっと ゆっくり 育つ。だから <span data-fast></span>倍 はやくして 見せて いるよ。${infoIcon('time')}`,
       ]),
