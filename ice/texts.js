@@ -10,7 +10,7 @@ const keys = (...names) => `<span class="keys">${names.filter(Boolean).map((name
 
 const TEXTS = {
   detail: {
-    title: '氷の壁ができるまで：分子から製氷皿へ',
+    title: '水が凍るしくみ：分子から製氷皿まで',
     lead: {
       zoom:
         `冷たいステンレスに触れた水が、分子 1 個ずつ氷の並びに加わっていく。${infoIcon('growth')} 「引いて見る」を押すと、同じ場所を中心に約 300 万倍まで引き、` +
@@ -82,7 +82,7 @@ const TEXTS = {
     },
   },
   easy: {
-    title: '氷の かべが できるまで',
+    title: '水は どうやって こおるの？',
     lead: {
       zoom:
         `つめたい <ruby>金属<rt>きんぞく</rt></ruby>（ステンレス）に さわった 水の つぶが、1こずつ 氷に なって いくよ。${infoIcon('growth')} ` +
