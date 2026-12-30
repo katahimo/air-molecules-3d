@@ -17,7 +17,8 @@ const layers = { macro: document.getElementById('macro'), tray: document.getElem
 const macro = makeMacro(layers.macro);
 const tray = makeTray(layers.tray);
 let far = null; // see open()
-let pace = { s: 0, n: 0 }; // time and number of the latest pictures
+let pace = []; // s, times of the latest pictures
+let scene = ''; // which pictures these times belong to
 
 export function resize() {
   resizeMolecules();
@@ -47,8 +48,9 @@ export function open(direct) {
     ice: null, // result of the job, once the picture of the tray has it
     turned: direct, // the picture has been turned by hand: leave the direction alone
     arrived: direct,
+    tray: direct, // the picture of the tray is on top
   };
-  pace = { s: 0, n: 0 };
+  pace = [];
   if (!direct) return;
   controls.target.copy(view.target);
   camera.position.copy(HOME).multiplyScalar(view.dist).add(view.target);
@@ -59,7 +61,7 @@ export function close() {
   layers.macro.style.opacity = layers.tray.style.opacity = 0;
 }
 export const isOpen = () => far !== null;
-export const quality = () => (far.arrived ? tray : macro).layer.ratio;
+export const quality = () => (far.tray ? tray : macro).layer.ratio;
 // f: 0..1 of the whole time
 export function seek(f) {
   if (far?.ice) far.t = Math.max(far.from, f * far.ice.total);
@@ -80,15 +82,20 @@ function thickness() {
   return ((i - 0.5 + (t - ice.when[row + i - 1]) / (ice.when[row + i] - ice.when[row + i - 1])) * HALF * 1e-3) / NX;
 }
 
-// A picture that takes longer than 1/28 s is drawn coarser, by as much as it is too slow. The first pictures after a change do not count.
-function adapt(raw, layer, factor) {
+// Pictures that take longer than 1/28 s are drawn coarser, by as much as they are too slow; fast ones become finer again.
+// The median leaves out a single hitch. The first two pictures after a change do not count.
+function adapt(raw, layer, alone) {
   if (raw > 1 || app.paused) return;
-  pace.n++;
-  if (pace.n > 2) pace.s += raw;
-  if (pace.n < 6 || pace.s < 0.3) return;
-  const mean = pace.s / (pace.n - 2);
-  if (mean > 1 / 28) layer.coarser(Math.max(factor, Math.min(0.9, Math.sqrt(1 / 35 / mean))));
-  pace = { s: 0, n: 0 };
+  const now = `${layer === tray.layer} ${alone}`;
+  if (now !== scene) pace = [];
+  scene = now;
+  pace.push(raw);
+  const times = pace.slice(2).sort((a, b) => a - b);
+  if (times.length < 4 || times.reduce((a, b) => a + b) < 0.3) return;
+  const median = times[times.length >> 1];
+  if (median > 1 / 28) layer.coarser(Math.max(alone ? 0.5 : 0.7, Math.min(0.9, Math.sqrt(1 / 35 / median))), alone);
+  else if (alone && median < 1 / 50) layer.finer();
+  pace = [];
 }
 
 // raw: s since the last picture. Returns what the page writes next to the picture.
@@ -134,6 +141,8 @@ export function frame(raw) {
   const near = ice ? THREE.MathUtils.smoothstep(Math.log10(dist * 1e3), 0.3, 1) : 0;
   layers.macro.style.opacity = fade;
   layers.tray.style.opacity = near;
+  if (near > 0 && !far.tray) tray.layer.startAt(macro.layer.ratio);
+  far.tray = near > 0;
   if (fade < 1) {
     const keep = camera.position.clone();
     camera.position.copy(end).multiplyScalar(1e9).add(controls.target).addScaledVector(arm, dist * 1e9);
@@ -142,8 +151,8 @@ export function frame(raw) {
     camera.updateMatrixWorld();
   }
   const h = thickness();
-  // While two pictures lie on top of each other, only the one that is about to go gets coarser, and the molecules cannot.
-  if (fade > 0) adapt(raw, (near === 1 ? tray : macro).layer, fade < 1 ? 0.8 : 0.5);
+  // while two pictures lie on top of each other, the upper one is adapted
+  if (fade > 0) adapt(raw, (near > 0 ? tray : macro).layer, near === 0 ? fade === 1 : near === 1);
   if (fade > 0 && near < 1) macro.render({ h, dist, target, camera, arm });
   if (near > 0) tray.render(far.t, target.clone().addScaledVector(arm, dist).multiplyScalar(1e3).add(SPOT), camera);
   const k = far.arrived ? stepAt(ice, far.t) : 0;

@@ -11,7 +11,9 @@ export function makeLayer(canvas, material) {
   quad.frustumCulled = false;
   scene.add(quad);
   const still = new THREE.Camera();
-  let ratio = Math.min(devicePixelRatio, 1.5);
+  const best = Math.min(devicePixelRatio, 1.5);
+  let ratio = best;
+  let tooFine = Infinity; // ratio that was too slow with nothing else to draw
   function resize() {
     renderer.setPixelRatio(ratio);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
@@ -19,10 +21,24 @@ export function makeLayer(canvas, material) {
   }
   return {
     resize,
-    // Empties the canvas, so it has to be drawn again before the browser shows it.
-    coarser(factor) {
+    // Both change the size of the canvas and so empty it: it has to be drawn again before the browser shows it.
+    // alone: no other picture was drawn at the same time
+    coarser(factor, alone) {
+      if (alone) tooFine = Math.min(tooFine, ratio);
       if (ratio <= MIN) return;
       ratio = Math.max(MIN, ratio * factor);
+      resize();
+    },
+    finer() {
+      const next = Math.min(best, ratio * 1.25);
+      if (next === ratio || next > 0.95 * tooFine) return;
+      ratio = next;
+      resize();
+    },
+    // starts no finer than another picture turned out to need
+    startAt(other) {
+      if (other >= ratio) return;
+      ratio = other;
       resize();
     },
     get ratio() {
