@@ -1,0 +1,149 @@
+// Picture of the freezing cell of tray.js: the quarter is cut free, so the two faces towards the viewer pass through the middle of the ice cube.
+import * as THREE from 'three';
+import { makeLayer } from './layer.js';
+import { FILL, HALF, NX, NY, ROUND, early } from './tray.js';
+
+const RIM = 21.5; // mm, height of the steel
+const FRAG = `
+precision highp float; precision highp sampler3D;
+uniform vec2 res; uniform vec3 ro; uniform mat3 cam; uniform float tanHalf;
+uniform sampler3D field;   // r: time of freezing (0..1), g: share of the water still liquid then
+uniform sampler2D surf;    // final height above FILL
+uniform float early;       // near the steel, time = early * distance^2
+uniform float now, rise;   // time (0..1), height of the liquid surface now
+const float L=${HALF.toFixed(2)},F=${FILL.toFixed(2)},R=${ROUND.toFixed(2)},TOP=${RIM.toFixed(2)},W=1.1,LIP=5.;
+out vec4 outColor;
+
+float hash(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+float noise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+
+float top(vec2 q){ return F+min(texture(surf,q/L).r,rise); }
+float wall(vec3 p){ vec3 q=R-p; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-R; }
+vec2 cell(vec3 p){ vec2 c=texture(field,vec3(p.x/L,p.z/L,p.y/F)).rg; float d=max(-wall(p),0.); return vec2(mix(early*d*d,c.r,smoothstep(.6,1.3,d)),c.g); }
+float cut(vec3 p){ return max(p.x-L,p.z-L); }
+float steel(vec3 p){ float d=wall(p); float shell=max(max(-d,d-W),p.y-TOP);
+  float up=min(p.x,p.z); float lip=max(max(-d,-up-LIP),abs(p.y-TOP+W*.5)-W*.5);
+  return max(min(shell,lip),cut(p)); }
+float body(vec3 p){ return max(max(wall(p),cut(p)),(p.y-top(p.xz))*.55); }
+
+float box(vec3 d,vec3 c,vec2 s,float soft){ vec3 w=normalize(c),u=normalize(cross(vec3(0,1,0),w)),v=cross(w,u); float k=dot(d,w); if(k<=0.)return 0.;
+  vec2 q=abs(vec2(dot(d,u),dot(d,v))/k)-s; return 1.-smoothstep(-soft,soft,max(q.x,q.y)); }
+vec3 room(vec3 d){ vec3 c=mix(vec3(.030,.040,.055),vec3(.16,.21,.27),smoothstep(-.4,.9,d.y));
+  c+=vec3(1.,.98,.94)*1.5*box(d,vec3(.1,1.,.25),vec2(.6,.35),.12);
+  c+=vec3(.75,.88,1.)*.75*box(d,vec3(1.,.25,-.35),vec2(.35,.6),.2);
+  c+=vec3(1.,.95,.88)*.55*box(d,vec3(-.3,.35,1.),vec2(.3,.6),.2); return c; }
+vec3 back(vec3 o,vec3 d){ float t=(-W-.02-o.y)/d.y; if(d.y<0.&&t>0.){ vec3 p=o+d*t; vec2 q=max(max(-p.xz-vec2(W),p.xz-vec2(L)),0.); float r=length(q);
+    vec3 c=vec3(.075,.095,.125)*(1.-.75*exp(-r*.22)); float far=length(p.xz-L*.5); return mix(vec3(.035,.045,.062),c,exp(-far*far*.00012)); }
+  return mix(vec3(.035,.045,.062),vec3(.06,.08,.11),smoothstep(0.,.8,d.y)); }
+
+vec3 grad(vec3 p){ vec2 e=vec2(.02,0); return normalize(vec3(steel(p+e.xyy)-steel(p-e.xyy),steel(p+e.yxy)-steel(p-e.yxy),steel(p+e.yyx)-steel(p-e.yyx))); }
+vec3 metal(vec3 p,vec3 d,float wet){ vec3 n=grad(p); bool sawn=max(p.x,p.z)>L-.03;
+  if(sawn) return vec3(.36,.39,.42)*(.8+.25*noise(vec3(p*9.)))*(.75+.25*n.x);
+  // brushed: the grain runs level, so reflections smear up and down
+  vec3 q=vec3(p.x*.5,p.y*16.,p.z*.5); if(abs(n.y)>.7) q=vec3(p.x*.4,3.,p.z*16.);
+  float g=noise(q)*.6+noise(q*2.7)*.4-.5; vec3 across=abs(n.y)>.7?vec3(0,0,1):vec3(0,1,0); vec3 c=vec3(0);
+  for(int i=-1;i<=1;i++) c+=room(reflect(d,normalize(n+across*(g*.16+float(i)*.13))));
+  float deep=smoothstep(-6.,TOP,p.y); float inner=wall(p)<.05?mix(.45,1.,deep):1.;
+  return (c/3.*vec3(.74,.77,.80)+vec3(.045,.05,.055)+vec3(.05)*max(n.y,0.))*(inner*(1.+g*.22))*mix(1.,.85,wet); }
+
+// from p inside the ice and water along d
+vec3 inside(vec3 p,vec3 d,float jit){
+  vec3 sum=vec3(0); float tr=1.; const int N=60; float s=.02,ds=.62; vec3 q=p; float was=cell(p).r-now;
+  vec3 warm=vec3(1);
+  for(int i=0;i<N;i++){
+    q=p+d*(s+ds*jit); 
+    if(wall(q)>-.05) { vec3 m=p+d*s; m.xz=min(m.xz,vec2(L-.2));
+      if(was>0.&&now>0.){ vec3 n=grad(m); float fr=pow(1.-abs(dot(n,d)),3.); sum+=tr*(room(reflect(d,n))*(.05+.30*fr)+vec3(.10,.17,.21)*(.5+.5*abs(n.y))); tr*=.93; } // a film of ice thinner than a step
+      return sum+tr*warm*metal(m,d,1.); }
+    if(i>0&&(cut(q)>0.||q.y>top(q.xz)+.05)) { vec3 o=d; return sum+tr*warm*back(q,o); }
+    vec2 c=cell(q); float f=c.r-now;
+    if(f*was<0.){ vec3 e=vec3(.5,0,0); vec3 n=normalize(vec3(cell(q+e.xyy).r-cell(q-e.xyy).r,cell(q+e.yxy).r-cell(q-e.yxy).r,cell(q+e.yyx).r-cell(q-e.yyx).r)+1e-6);
+      float fr=pow(1.-abs(dot(n,d)),3.); sum+=tr*(room(reflect(d,n))*(.05+.30*fr)+vec3(.10,.17,.21)*(.5+.5*abs(n.y))); tr*=.93; } // the front, drawn stronger than it is
+    was=f;
+    float dens=.004; vec3 lit=vec3(.70,.86,.95);
+    if(f<0.){ dens=.022; float w=smoothstep(.34,.02,c.g);
+      if(w>.01){ vec3 e=vec3(.7,0,0); vec3 n=normalize(vec3(cell(q+e.xyy).r-cell(q-e.xyy).r,cell(q+e.yxy).r-cell(q-e.yxy).r,cell(q+e.yyx).r-cell(q-e.yyx).r)+1e-5);
+        vec3 a=q-n*dot(q,n)*.86; // bubbles drawn out along the growth
+        float b=noise(a*2.6+n*2.)*.6+noise(a*6.1+n*4.)*.4; dens+=w*(.04+.45*smoothstep(.45,.75,b)); lit=vec3(.93,.96,.98); } }
+    else { warm*=exp(-vec3(.075,.022,.008)*ds); lit=vec3(.05,.25,.42); dens=.035; }
+    float k=exp(-dens*ds); lit*=.55+.5*smoothstep(0.,F,q.y); sum+=tr*warm*(1.-k)*lit; tr*=k; if(tr<.03) return sum; s+=ds; }
+  return sum+tr*warm*vec3(.3,.36,.4); }
+
+vec3 bodyNormal(vec3 p){ if(p.x>L-.03) return vec3(1,0,0); if(p.z>L-.03) return vec3(0,0,1);
+  float e=.35; float a=top(p.xz+vec2(e,0))-top(p.xz-vec2(e,0)),b=top(p.xz+vec2(0,e))-top(p.xz-vec2(0,e)); return normalize(vec3(-a,2.*e,-b)); }
+
+void main(){
+  vec2 uv=(2.*gl_FragCoord.xy-res)/res.y; vec3 d=normalize(cam*vec3(uv*tanHalf,-1.)); float jit=hash(vec3(gl_FragCoord.xy,1.));
+  vec3 col; float t=0.; bool hit=false; float ds=0.,db=0.; vec3 p;
+  // start at a box around everything
+  vec3 a=(vec3(-LIP-W,-W-.5,-LIP-W)-ro)/d,b=(vec3(L+.1,F+12.,L+.1)-ro)/d,lo=min(a,b),hi=max(a,b); t=max(max(lo.x,max(lo.y,lo.z)),0.); float end=min(hi.x,min(hi.y,hi.z));
+  if(t<end) for(int i=0;i<110;i++){ p=ro+d*t; ds=steel(p); db=body(p); float m=min(ds,db); if(m<.012){ hit=true; break; } t+=m*.92; if(t>end) break; }
+  if(!hit) col=back(ro,d);
+  else if(ds<db) col=metal(p,d,0.);
+  else { vec3 n=bodyNormal(p); vec2 c=cell(p); bool ice=c.r<now; bool sawn=n.y<.5;
+    vec3 nn=n; if(ice&&!sawn) nn=normalize(n+.10*(vec3(noise(p*1.1),0,noise(p*1.1+9.))-.5)); 
+    float cs=max(dot(-d,nn),0.),fr=.02+.98*pow(1.-cs,5.);
+    col=inside(p,refract(d,nn,1./1.32),jit);
+    if(sawn){ if(ice) col=col*.90+vec3(.055,.075,.085); // the sawn face of the ice
+      float w=fwidth(c.r); col+=vec3(.45,.62,.70)*.55*(1.-smoothstep(.5,1.8,abs(c.r-now)/max(w,1e-5)))*step(.0005,now)*step(now,.999); fr*=ice?.5:.35;
+      float along=p.x>L-.03?p.z:p.x; col=mix(col,vec3(1.1,.42,.08),.85*step(.5,fract(along*.8))*(1.-smoothstep(.07,.13,abs(p.y-F)))*step(.15,rise)); } // where the water stood at first
+    col=mix(col,room(reflect(d,nn)),fr*(ice&&!sawn?.75:1.)); }
+  col=1.-exp(-col*1.75); outColor=vec4(pow(col,vec3(1./2.2))+(jit-.5)/255.,1.);
+}`;
+
+// where the camera stands at first: direction, distance and target in mm
+export const HOME = new THREE.Vector3(0.66, 0.58, 0.8).normalize();
+export const homeView = (aspect, fov) => ({
+  dist: (Math.max(84, 62 / aspect) * Math.tan(Math.PI / 12)) / Math.tan(THREE.MathUtils.degToRad(fov / 2)),
+  target: new THREE.Vector3(HALF * 0.42, FILL * (aspect < 0.8 ? 0.4 : 0.34), HALF * 0.42),
+});
+// the cut faces have to stay in front
+export function limit(controls, on) {
+  controls.minPolarAngle = on ? 0.35 : 0;
+  controls.maxPolarAngle = on ? 1.5 : Math.PI;
+  controls.minAzimuthAngle = on ? 0.12 : -Infinity;
+  controls.maxAzimuthAngle = on ? Math.PI / 2 - 0.12 : Infinity;
+}
+export const stepAt = (r, t) => Math.min(r.times.length - 1, Math.round((t / r.total) * (r.times.length - 1)));
+
+export function makeTray(canvas) {
+  const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 } };
+  const layer = makeLayer(canvas, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
+  let ice = null;
+  const half = THREE.DataUtils.toHalfFloat;
+  return {
+    layer,
+    // r: result of freeze()
+    load(r, steelC) {
+      ice = r;
+      uniforms.field.value?.dispose();
+      uniforms.surf.value?.dispose();
+      const data = new Uint16Array(2 * r.when.length);
+      r.when.forEach((w, c) => {
+        data[2 * c] = half(w / r.total);
+        data[2 * c + 1] = half(w ? r.left[c] : 1);
+      });
+      const field = new THREE.Data3DTexture(data, NX, NX, NY);
+      field.format = THREE.RGFormat;
+      const surf = new THREE.DataTexture(Uint16Array.from(r.height, half), NX, NX, THREE.RedFormat);
+      for (const x of [field, surf]) {
+        x.type = THREE.HalfFloatType;
+        x.minFilter = x.magFilter = THREE.LinearFilter;
+        x.needsUpdate = true;
+      }
+      uniforms.field.value = field;
+      uniforms.surf.value = surf;
+      uniforms.early.value = early(steelC) / r.total;
+    },
+    // t: s; eye: place of the camera in mm; camera: direction and angle of view
+    render(t, eye, camera) {
+      const done = t >= ice.total;
+      uniforms.now.value = done ? 1.01 : t / ice.total;
+      uniforms.rise.value = done ? 99 : ice.curve[stepAt(ice, t)];
+      uniforms.ro.value.copy(eye);
+      layer.draw(camera);
+    },
+  };
+}

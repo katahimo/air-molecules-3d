@@ -9,8 +9,9 @@
 | ページ | 内容 |
 |---|---|
 | [air_quiz.html](air_quiz.html) | 予想問題。1 辺 10 nm の箱に入る空気の分子の数を予想する。一覧には載せず、直リンクで開く |
-| [air_molecules.html](air_molecules.html) | 空気分子モデル 3D。窒素 22・酸素 5・水 1 分子。温度・再生速度・分子の大きさを変更でき、速さの分布をマクスウェル・ボルツマン分布と比較する |
+| [air_molecules.html](air_molecules.html) | 空気分子モデル 3D。窒素 22・酸素 5・水 1 分子。床を 2 m × 2 m に広げた箱（`?box=wide`）では、同じ密度で窒素 84・酸素 23・水 4・アルゴン 1 分子。二酸化炭素を 1 個加えられる（`?co2=1`、実際の濃度より濃い）。温度・再生速度・分子の大きさを変更でき、速さの分布をマクスウェル・ボルツマン分布と比較する |
 | [water_states.html](water_states.html) | 氷・水・水蒸気の分子モデル 3D。氷 Ih（−10 ℃）、液体の水（25 ℃）、水蒸気（100 ℃・1 気圧）の分子の配置と運動を比較する。「温度で変化させる」モードでは、同じ 240 分子を温度スライダー（−273.15〜200 ℃）で氷・水・水蒸気へ連続して変化させる（`?view=morph` で直接開く）。氷の振動は、絶対零度でも零点振動が残る「量子力学」と、完全に止まる「古典力学」を切り替えられる。「空気中で蒸発」モードでは、空気の分子がぶつかる常温の水の蒸発を観察する（`?view=evap`）。「過冷却」モードでは、0 ℃ 以下でも液体の水が、核をきっかけに一気に凍る様子を見る（`?view=cool`） |
+| [ice_growth.html](ice_growth.html) | 水が凍るしくみ 3D。冷たいステンレスの原子に触れた水が凍る様子から、「引いて見る」で製氷皿の 1 マス（4 分の 1 の断面）まで連続して見る。「近づいて見る」で、その時の氷と水の境目の分子まで拡大する。凍る速さと時間、体積の増加による盛り上がりは計算で求める。`?view=tray` で製氷皿だけを開く。`?stats` を付けると fps を表示する |
 | [circuit.html](circuit.html) | 自由電子が見える回路 3D（試作）。電池・豆電球・スイッチ・導線で回路を組み、自由電子の流れと、導線のまわりを通るエネルギーの流れを観察する。「電池の中」では乾電池の化学変化を、「豆電球の中」ではフィラメントが光るしくみを、「電圧と抵抗」では細い銅線の条件を変えたときの自由電子の流れを粒子で表す |
 
 [index.html](index.html) は教材一覧のページ。
@@ -47,7 +48,7 @@ http://localhost:8000/ を開く。
   - air_molecules.html：[Rapier](https://rapier.rs/) 3D（`@dimforge/rapier3d-compat` 0.14.0）の剛体シミュレーション
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
 - ライブラリは import map で unpkg から読み込む
-- air_molecules.html と air_quiz.html は 1 つの HTML ファイルで完結する。water_states.html は `water/`、circuit.html は `circuit/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+- air_molecules.html と air_quiz.html は 1 つの HTML ファイルで完結する。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
 
 ### water/ の構成
 
@@ -66,6 +67,22 @@ http://localhost:8000/ を開く。
 | `format.js` | 数値の書式 |
 | `style.css` | 見た目 |
 
+### ice/ の構成
+
+| ファイル | 内容 |
+|---|---|
+| `growth.js` | 平らな氷の厚さ・時間・速さの式 |
+| `wall.js`・`steel.js` | 氷の壁の分子の計算、ステンレスの原子の並び |
+| `tray.js` | 製氷皿の熱の流れ、凍る時刻、盛り上がりの計算 |
+| `molecules.js`・`macro.js`・`tray-view.js` | 分子・中間の大きさ・製氷皿の描画 |
+| `zoom.js` | 3 つの絵をつなぐ「引いて見る」、遅い端末での画質の調整 |
+| `layer.js` | `macro.js` と `tray-view.js` に共通の描画（シェーダーの事前準備、画質） |
+| `tray-job.js`・`tray-worker.js` | 製氷皿の計算を別スレッドで先に始め、結果を温度ごとに残す。別スレッドを使えない環境では描画の合間に計算する |
+| `texts.js`・`info.js`・`terms.js`・`figures.js` | 画面の文言、解説文、記号と言葉、図 |
+| `dialog.js`・`format.js`・`state.js`・`main.js`・`style.css` | 解説画面、数値の書式、画面の状態、入口、見た目 |
+
+`water/` の `physics.js`・`sim.js`・`format.js` も使う。
+
 ### circuit/ の構成
 
 | ファイル | 内容 |
@@ -81,7 +98,7 @@ http://localhost:8000/ を開く。
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `main.js` | 入口。操作とアニメーションのループ |
 
-`circuit/` か `water/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html` と `water_states.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+`circuit/`・`water/`・`ice/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html`・`water_states.html`・`ice_growth.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 
@@ -142,7 +159,16 @@ circuit.html
 - 「電圧と抵抗」はドルーデ模型。画面の電圧・電流は回路全体の計算値。粒子の計算には式を入れず、加速と衝突だけから同じ比になることをテストで確かめる（15 % 以内）
 - 「豆電球の中」はドルーデ模型。自由電子が電場から得たエネルギーを、衝突で原子に渡す（渡す量と得た量の一致をテストで確かめる）。「届く・押す・ぶつかる・光る」の 4 段階を順に強調できる。温度は、3 V 用の豆電球を想定し、3 V のときの電力（1.8 W）で 2500 K と仮定し、放射が絶対温度の 4 乗に比例するとして求める
 
-詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
+ice_growth.html
+
+- 平らな氷の成長は v = ΔT / (1/β + ρLh/k)。β は分子動力学の値（−10 ℃ で 9.6 cm/s）から決め、分子の場面は −10 ℃ までとする
+- 分子の場面（`WallSim`）は、氷の近くの水だけを力で動かす。氷の格子点は事前に決め、埋まる順番は隣の数と偶然で決まる。差し引きの速さは上の式に合わせ、分子の動きに対して 100〜1000 倍に早回しする。離れる回数は実際より少ない
+- 厚い氷と水の境目に近づいた場面（`WallSim` の `base`）は、氷のある状態から始め、早回しの倍率を成長が遅い分だけ上げる
+- 製氷皿（`freeze`）は 1 マスの 4 分の 1 をエンタルピー法で計算する。ステンレスは一定の温度、水は 0 ℃ から始まり、上の面は断熱とする
+- 式と計算の一致、体積の増加（9.05 %）はテストで確かめる
+- 泡・光・金属の結晶の粒は絵
+
+詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
 ## 教材の追加手順
 

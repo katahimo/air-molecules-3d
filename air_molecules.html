@@ -70,14 +70,17 @@
         gap: 8px;
         margin-bottom: 6px;
       }
-      #textMode {
+      [hidden] {
+        display: none !important;
+      }
+      .seg {
         display: flex;
         flex-shrink: 0;
         border: 1px solid #888;
         border-radius: 4px;
         overflow: hidden;
       }
-      #textMode button {
+      .seg button {
         padding: 2px 8px;
         font-size: 12px;
         border: none;
@@ -85,7 +88,14 @@
         color: #333;
         cursor: pointer;
       }
-      #textMode button.active {
+      #boxMode {
+        margin-top: 2px;
+      }
+      #boxMode button {
+        flex: 1;
+        padding: 4px 0;
+      }
+      .seg button.active {
         background: #333;
         color: #fff;
       }
@@ -330,7 +340,7 @@
     <div id="panel">
       <div id="titleRow">
         <h1 data-t="title"></h1>
-        <div id="textMode">
+        <div id="textMode" class="seg">
           <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
         </div>
       </div>
@@ -343,6 +353,21 @@
           <span class="dot" style="background: #d42020"></span><span class="dot" style="background: #f4f4f4"></span
           ><span data-t="lgH2O"></span>
         </div>
+        <div data-species="Ar"><span class="dot" style="background: #8a4fc0"></span><span data-t="lgAr"></span></div>
+        <div data-species="CO2">
+          <span class="dot" style="background: #151515"></span><span class="dot" style="background: #d42020"></span
+          ><span data-t="lgCO2"></span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <span><span data-t="boxLbl"></span><span class="info" data-info="air" tabindex="0"></span></span>
+        <div id="boxMode" class="seg">
+          <button data-box="small" data-t="boxSmall"></button><button data-box="wide" data-t="boxWide"></button>
+        </div>
+      </div>
+      <div class="ctrl check">
+        <input id="co2" type="checkbox" /><label for="co2"><span data-t="co2Lbl"></span></label>
       </div>
 
       <div class="ctrl">
@@ -389,6 +414,8 @@
         <span><i style="background: #2050d8"></i><span data-t="sN2"></span></span>
         <span><i style="background: #d42020"></i><span data-t="sO2"></span></span>
         <span><i style="background: #20a070"></i><span data-t="sH2O"></span></span>
+        <span data-species="Ar"><i style="background: #8a4fc0"></i><span data-t="sAr"></span></span>
+        <span data-species="CO2"><i style="background: #d08000"></i><span data-t="sCO2"></span></span>
         <span><i class="line"></i><span data-t="lgMean"></span></span>
         <span><i class="dash"></i><span data-t="lgTheory"></span></span>
       </div>
@@ -410,8 +437,14 @@
       const KB = 1.380649e-23; // J/K
       const AMU = 1.66053907e-27; // kg
       const LENGTH_SCALE = 1e8; // 1 m in the scene = 10 nm in reality
-      const BOX = 1.0; // box edge in scene metres
-      const HALF = BOX / 2;
+
+      // box edges in scene metres (x, height, z) and the air inside, both boxes at 28 molecules per m^3.
+      // The 1 m box is too small for one argon atom (0.93 %); 4 m^3 holds almost exactly one.
+      const BOXES = {
+        small: { size: [1, 1, 1], counts: { N2: 22, O2: 5, H2O: 1, Ar: 0 } },
+        wide: { size: [2, 1, 2], counts: { N2: 84, O2: 23, H2O: 4, Ar: 1 } },
+      };
+      const CO2_FRACTION = 426.8e-6; // global mean of 2025, WMO Greenhouse Gas Bulletin No. 22
 
       // pm -> scene metres (x1e8)
       const pm = (v) => v * 1e-12 * LENGTH_SCALE;
@@ -421,6 +454,8 @@
         O: { radius: pm(152), mass: 15.999, color: 0xd42020 },
         N: { radius: pm(155), mass: 14.007, color: 0x2050d8 },
         H: { radius: pm(120), mass: 1.008, color: 0xf4f4f4 },
+        Ar: { radius: pm(188), mass: 39.948, color: 0x8a4fc0 },
+        C: { radius: pm(170), mass: 12.011, color: 0x151515 },
       };
 
       // atom layouts in molecule-local coordinates (pm), centred near the centre of mass
@@ -443,17 +478,41 @@
         ];
       }
 
-      const SPECIES = [
-        { name: 'O2', count: 5, atoms: diatomic('O', 120.74) },
-        { name: 'N2', count: 22, atoms: diatomic('N', 109.76) },
-        { name: 'H2O', count: 1, atoms: water() },
+      const carbonDioxide = () => [
+        { el: 'C', pos: [0, 0, 0] },
+        { el: 'O', pos: [-116.0, 0, 0] },
+        { el: 'O', pos: [116.0, 0, 0] },
       ];
+
+      // count: set by applyAir(); volume: union of the atom spheres in cubic angstroms
+      const SPECIES = [
+        { name: 'O2', count: 0, volume: 23.0, atoms: diatomic('O', 120.74) },
+        { name: 'N2', count: 0, volume: 23.5, atoms: diatomic('N', 109.76) },
+        { name: 'H2O', count: 0, volume: 19.3, atoms: water() },
+        { name: 'Ar', count: 0, volume: 27.8, atoms: [{ el: 'Ar', pos: [0, 0, 0] }] },
+        { name: 'CO2', count: 0, volume: 33.3, atoms: carbonDioxide() },
+      ];
+      const countOf = (name) => SPECIES.find((sp) => sp.name === name).count;
+      const moleculeCount = () => SPECIES.reduce((n, sp) => n + sp.count, 0);
+
+      // ?box=wide opens the 2 m x 2 m box, ?co2=1 adds the carbon dioxide molecule
+      const urlParams = new URLSearchParams(location.search);
+      let boxMode = urlParams.get('box') === 'wide' ? 'wide' : 'small';
+      let withCO2 = urlParams.get('co2') === '1';
+      const boxSize = () => BOXES[boxMode].size;
+      const boxVolume = () => boxSize().reduce((v, edge) => v * edge, 1); // scene m^3
+      function applyAir() {
+        const counts = { ...BOXES[boxMode].counts, CO2: withCO2 ? 1 : 0 };
+        for (const sp of SPECIES) sp.count = counts[sp.name];
+      }
+      applyAir();
 
       // ---- UI state ----
       const ui = {
         temp: document.getElementById('temp'),
         speed: document.getElementById('speed'),
         size: document.getElementById('size'),
+        co2: document.getElementById('co2'),
         thermostat: document.getElementById('thermostat'),
         pause: document.getElementById('pause'),
         reset: document.getElementById('reset'),
@@ -491,12 +550,21 @@
       const TEXTS = {
         detail: {
           title: '空気分子モデル（長さ 1 億倍）',
-          note:
-            `1 m 立方 = 実寸 10 nm 立方（1×10<sup>-24</sup> m<sup>3</sup>）。${infoIcon('scale')}<br />` +
+          note: () =>
+            (boxMode === 'wide'
+              ? '2 m × 2 m × 高さ 1 m = 実寸 20 nm × 20 nm × 10 nm（4×10<sup>-24</sup> m<sup>3</sup>）。'
+              : '1 m 立方 = 実寸 10 nm 立方（1×10<sup>-24</sup> m<sup>3</sup>）。') +
+            `${infoIcon('scale')}<br />` +
             `原子半径・結合距離は実寸の 1 億倍。空間充填モデル。重力なし、反発係数 1。${infoIcon('physics')}`,
-          lgO2: '酸素 O<sub>2</sub> × 5',
-          lgN2: '窒素 N<sub>2</sub> × 22',
-          lgH2O: '水 H<sub>2</sub>O × 1（O 赤・H 白）',
+          lgO2: () => `酸素 O<sub>2</sub> × ${countOf('O2')}`,
+          lgN2: () => `窒素 N<sub>2</sub> × ${countOf('N2')}`,
+          lgH2O: () => `水 H<sub>2</sub>O × ${countOf('H2O')}（O 赤・H 白）`,
+          lgAr: () => `アルゴン Ar × ${countOf('Ar')}`,
+          lgCO2: () => `二酸化炭素 CO<sub>2</sub> × ${countOf('CO2')}（C 黒・O 赤）`,
+          boxLbl: '箱の広さ（変更でリセット）',
+          boxSmall: '1 m × 1 m × 1 m',
+          boxWide: '2 m × 2 m × 1 m',
+          co2Lbl: () => `CO<sub>2</sub> を 1 個加える（実際の濃度の約 ${co2Excess()} 倍）`,
           tempLbl: '温度',
           speedLbl: '再生速度',
           sizeLbl: '分子の大きさ（実寸比、変更でリセット）',
@@ -510,6 +578,8 @@
           sN2: 'N₂',
           sO2: 'O₂',
           sH2O: 'H₂O',
+          sAr: 'Ar',
+          sCO2: 'CO₂',
           lgMean: '平均の速さ',
           lgTheory: '理論分布',
           hint: '左ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
@@ -532,13 +602,19 @@
         },
         easy: {
           title: '空気の つぶの 動き',
-          note:
+          note: () =>
             '目に見えない 空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）を <b>1億倍</b>に 大きくして 見ています。' +
-            `本当の 箱の 大きさは 1 mm の 10万分の1。${infoIcon('scale')} ` +
+            `本当の 箱の ${boxMode === 'wide' ? '高さ' : '大きさ'}は 1 mm の 10万分の1。${infoIcon('scale')} ` +
             `つぶは 止まらずに 飛び回り、ぶつかると はね返ります。${infoIcon('physics')}`,
-          lgO2: '<ruby>酸素<rt>さんそ</rt></ruby> 5こ（空気の 約5分の1）',
-          lgN2: '<ruby>窒素<rt>ちっそ</rt></ruby> 22こ（空気の 約5分の4）',
-          lgH2O: '水（<ruby>水蒸気<rt>すいじょうき</rt></ruby>）1こ（赤＝酸素、白＝<ruby>水素<rt>すいそ</rt></ruby>）',
+          lgO2: () => `<ruby>酸素<rt>さんそ</rt></ruby> ${countOf('O2')}こ（空気の 約5分の1）`,
+          lgN2: () => `<ruby>窒素<rt>ちっそ</rt></ruby> ${countOf('N2')}こ（空気の 約5分の4）`,
+          lgH2O: () => `水（<ruby>水蒸気<rt>すいじょうき</rt></ruby>）${countOf('H2O')}こ（赤＝酸素、白＝<ruby>水素<rt>すいそ</rt></ruby>）`,
+          lgAr: () => `アルゴン ${countOf('Ar')}こ（空気の 約100分の1）`,
+          lgCO2: () => `<ruby>二酸化炭素<rt>にさんかたんそ</rt></ruby> ${countOf('CO2')}こ（黒＝<ruby>炭素<rt>たんそ</rt></ruby>、赤＝酸素）`,
+          boxLbl: '箱の 広さ',
+          boxSmall: '1 m × 1 m × 1 m',
+          boxWide: '2 m × 2 m × 1 m',
+          co2Lbl: () => `二酸化炭素を 1こ 入れる（本当の 空気の 約${co2Excess()}倍の こさ）`,
           tempLbl: '温度',
           speedLbl: 'スローモーション',
           sizeLbl: 'つぶの 大きさ',
@@ -552,6 +628,8 @@
           sN2: '窒素',
           sO2: '酸素',
           sH2O: '水',
+          sAr: 'アルゴン',
+          sCO2: '二酸化炭素',
           lgMean: '平均の 速さ',
           lgTheory: '計算で 出した 形',
           hint: 'マウスの 左ボタンで ぐるっと 回す / ホイールで 近づく・はなれる / 右ボタンで 動かす / スペースキーで とめる',
@@ -582,49 +660,76 @@
       const vProbable = (name, T) => Math.sqrt((2 * KB * T) / (molMass(name) * AMU));
       const vMeanOf = (name, T) => Math.sqrt((8 * KB * T) / (Math.PI * molMass(name) * AMU));
       const vRms = (name, T) => Math.sqrt((3 * KB * T) / (molMass(name) * AMU));
-      const BOX_VOLUME_REAL = (BOX / LENGTH_SCALE) ** 3; // m^3
-      const MOLECULE_COUNT = SPECIES.reduce((s, sp) => s + sp.count, 0);
-      // fraction of the box filled by the 28 molecules at real size (union of the atom spheres, Monte Carlo estimate)
-      const FILL_FRACTION_REAL = 6.5e-4;
+      const moleculesVolume = () => SPECIES.reduce((v, sp) => v + sp.count * sp.volume, 0); // cubic angstroms
+      const fillFraction = () => moleculesVolume() / (boxVolume() * 1e6); // at real size; 1 scene m^3 = 1e6 cubic angstroms
+      // how many times too concentrated a single CO2 molecule is in the chosen box
+      const co2Excess = () => {
+        const others = moleculeCount() - countOf('CO2');
+        return Number((1 / (others + 1) / CO2_FRACTION).toPrecision(1));
+      };
       const fmt = (x, d = 0) => x.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d });
       const MOLS = '<sub>2</sub>';
 
       const INFO = {
         detail: {
           scale: () => {
-            const P = (MOLECULE_COUNT * KB * targetT) / BOX_VOLUME_REAL;
+            const N = moleculeCount();
+            const P = (N * KB * targetT) / (boxVolume() / LENGTH_SCALE ** 3);
+            const row = (name, label, real) =>
+              countOf(name) ? `<tr><td>${label}</td><td>${countOf(name)}</td><td>${fmt((countOf(name) / N) * 100, 1)} %</td><td>${real}</td></tr>` : '';
             return `
               <h3>スケールと箱の中身</h3>
               <h4>長さ</h4>
-              <p>表示 1 m = 実寸 10 nm（拡大率 1×10<sup>8</sup>）。箱の一辺 1 m = 実寸 10 nm、
-              体積 1×10<sup>-24</sup> m<sup>3</sup>（= 1×10<sup>6</sup> Å<sup>3</sup>）。原子半径 1.5 Å は表示 1.5 cm。</p>
+              <p>表示 1 m = 実寸 10 nm（拡大率 1×10<sup>8</sup>）。箱は ${boxSize().map((e) => e * 10).join(' × ')} nm（幅 × 高さ × 奥行き）、
+              体積 ${boxVolume()}×10<sup>-24</sup> m<sup>3</sup>（= ${boxVolume()}×10<sup>6</sup> Å<sup>3</sup>）。原子半径 1.5 Å は表示 1.5 cm。</p>
               <h4>分子数と組成</h4>
               <table>
                 <tr><th>分子</th><th>個数</th><th>モル分率</th><th>実在の空気</th></tr>
-                <tr><td>N${MOLS}</td><td>22</td><td>78.6 %</td><td>78.08 %（乾燥空気）</td></tr>
-                <tr><td>O${MOLS}</td><td>5</td><td>17.9 %</td><td>20.95 %（乾燥空気）</td></tr>
-                <tr><td>H${MOLS}O</td><td>1</td><td>3.6 %</td><td>0〜4 %（湿度で変化）</td></tr>
+                ${row('N2', `N${MOLS}`, '78.08 %（乾燥空気）')}
+                ${row('O2', `O${MOLS}`, '20.95 %（乾燥空気）')}
+                ${row('H2O', `H${MOLS}O`, '0〜4 %（湿度で変化）')}
+                ${row('Ar', 'Ar', '0.93 %（乾燥空気）')}
+                ${row('CO2', `CO${MOLS}`, '0.043 %（乾燥空気）')}
               </table>
-              <p>Ar（0.93 %）と CO${MOLS}（0.04 %）は省略。この体積では Ar も 1 個未満（約 0.2 個）。
-              H${MOLS}O 1 個（3.6 %）は 25 ℃ の飽和水蒸気圧 3.17 kPa（1 atm の 3.1 %）とほぼ同じで、湿度 100 % 前後の空気に相当。</p>
+              <p>Ar と CO${MOLS} の個数の決め方は「箱の広さ」の ⓘ を参照。
+              H${MOLS}O 約 3.6 % は 25 ℃ の飽和水蒸気圧 3.17 kPa（1 atm の 3.1 %）とほぼ同じで、湿度 100 % 前後の空気に相当。</p>
               <h4>圧力</h4>
-              <p>理想気体の状態方程式 P = Nk<sub>B</sub>T / V に N = 28、V = 1×10<sup>-24</sup> m<sup>3</sup>、
+              <p>理想気体の状態方程式 P = Nk<sub>B</sub>T / V に N = ${N}、V = ${boxVolume()}×10<sup>-24</sup> m<sup>3</sup>、
               T = ${targetT} K を代入すると P = ${fmt(P / 1000, 1)} kPa（${fmt(P / 101325, 2)} atm）。
-              1 atm・300 K の空気なら同じ体積に 24.5 個（n = P / k<sub>B</sub>T から算出）。</p>
+              1 atm・300 K の空気なら同じ体積に ${fmt(24.47 * boxVolume(), 1)} 個（n = P / k<sub>B</sub>T から算出）。</p>
               <h4>分子間距離と平均自由行程</h4>
               <p>1 分子あたりの体積の立方根 (V/N)<sup>1/3</sup> = 3.3 nm（表示 33 cm）。分子の大きさ（約 0.4 nm）の約 8 倍。</p>
               <p>実在の空気の平均自由行程 λ = k<sub>B</sub>T / (√2 π d<sup>2</sup> P) は 1 atm・300 K で約 70 nm
-              （N${MOLS} の衝突直径 d = 0.364 nm）。箱の一辺 10 nm の約 7 倍のため、この箱の中では分子どうしの衝突より壁との衝突が多い。</p>`;
+              （N${MOLS} の衝突直径 d = 0.364 nm）。箱の高さ 10 nm の約 7 倍のため、この箱の中では分子どうしの衝突より壁との衝突が多い。</p>`;
+          },
+          air: () => {
+            const perBox = 28 * boxVolume();
+            return `
+              <h3>箱の広さと、少ない気体</h3>
+              <p>乾燥空気の Ar は 0.93 %（約 107 個に 1 個）、CO${MOLS} は 0.043 %（426.8 ppm、約 2,340 個に 1 個）。
+              箱の中の分子は、どちらの広さでも表示 1 m<sup>3</sup> あたり 28 個。</p>
+              <h4>1 個入るのに必要な体積</h4>
+              <table>
+                <tr><th>箱（表示）</th><th>分子数</th><th>Ar の期待値</th><th>CO${MOLS} の期待値</th></tr>
+                <tr><td>1 × 1 × 1 m</td><td>28</td><td>0.25 個</td><td>0.012 個</td></tr>
+                <tr><td>2 × 2 × 1 m</td><td>112</td><td>1.0 個</td><td>0.046 個</td></tr>
+                <tr><td>4.4 × 4.4 × 4.4 m</td><td>約 2,400</td><td>約 21 個</td><td>1.0 個</td></tr>
+              </table>
+              <p>期待値は水蒸気を除いた分子数に割合を掛けた値。床を 2 m × 2 m に広げると、Ar がちょうど 1 個になる。</p>
+              <h4>CO${MOLS} を 1 個加えたとき</h4>
+              <p>この箱では ${fmt(100 / (perBox + 1), 1)} % になり、実際の濃度の約 ${co2Excess()} 倍。形と動きを見るための設定で、大気の割合ではない。
+              ${boxMode === 'small' ? '人が吐く息の CO<sub>2</sub>（約 4 %）に近い。' : ''}</p>
+              <p class="src">CO${MOLS} 濃度：2025 年の世界平均、WMO 温室効果ガス年報 第 22 号。</p>`;
           },
           physics: `
             <h3>物理モデルと簡略化</h3>
             <ul>
               <li><b>剛体分子</b>：結合距離・結合角を固定。分子振動は扱わない。振動の特性温度は N${MOLS} 約 3,400 K、O${MOLS} 約 2,300 K で、
-              300 K では振動はほぼ励起されない。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
+              300 K では振動はほぼ励起されない。CO${MOLS} の変角振動は約 960 K と低く、300 K でも一部励起されるが、省略する。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
               <li><b>衝突</b>：各原子を剛体球とし、反発係数 1・摩擦 0 の完全弾性衝突。実在の分子間力（Lennard-Jones 型の近距離斥力と遠距離の引力）は扱わない。
               引力がないため凝縮（液化）は起きない。</li>
               <li><b>並進と回転のエネルギー交換</b>：分子が非球形のため、分子どうしの衝突でも壁との衝突でも、重心から外れた点に力が働き、
-              並進と回転の間でエネルギーが移る。</li>
+              並進と回転の間でエネルギーが移る。Ar は単原子の球で、回転のエネルギーをもたない。</li>
               <li><b>壁</b>：平らで固定、反発係数 1。熱をやり取りしない断熱壁。</li>
               <li><b>重力</b>：なし。実寸 10 nm の高さの差による位置エネルギー mgh は k<sub>B</sub>T の約 1×10<sup>-12</sup> 倍で無視できる。</li>
               <li><b>量子効果</b>：なし（古典力学）。300 K の熱的ド・ブロイ波長は N${MOLS} で約 0.02 nm で、分子間距離 3.3 nm より十分短い。
@@ -641,6 +746,8 @@
               <tr><td>O</td><td>1.52 Å</td><td>3.04 Å</td><td>1.52 cm</td><td>15.999</td></tr>
               <tr><td>N</td><td>1.55 Å</td><td>3.10 Å</td><td>1.55 cm</td><td>14.007</td></tr>
               <tr><td>H</td><td>1.20 Å</td><td>2.40 Å</td><td>1.20 cm</td><td>1.008</td></tr>
+              <tr><td>Ar</td><td>1.88 Å</td><td>3.76 Å</td><td>1.88 cm</td><td>39.948</td></tr>
+              <tr><td>C</td><td>1.70 Å</td><td>3.40 Å</td><td>1.70 cm</td><td>12.011</td></tr>
             </table>
             <p>球の<b>半径</b>に van der Waals 半径をそのまま使う（1 Å = 0.1 nm = 100 pm）。
             van der Waals 半径は、結合していない 2 原子が接するときの核間距離の 1/2 で、主に分子結晶中の最近接原子間距離から決める。
@@ -651,13 +758,15 @@
               <tr><td>O${MOLS}</td><td class="l">O=O 二重結合</td><td>1.2074 Å</td><td>31.998</td></tr>
               <tr><td>N${MOLS}</td><td class="l">N≡N 三重結合</td><td>1.0976 Å</td><td>28.014</td></tr>
               <tr><td>H${MOLS}O</td><td class="l">O–H、∠HOH 104.45°</td><td>0.9584 Å</td><td>18.015</td></tr>
+              <tr><td>CO${MOLS}</td><td class="l">C=O 二重結合 2 本、直線形</td><td>1.160 Å</td><td>44.009</td></tr>
+              <tr><td>Ar</td><td class="l">なし（単原子分子）</td><td>—</td><td>39.948</td></tr>
             </table>
-            <p>分子の全長（結合距離 + 両端の原子半径）：N${MOLS} 4.20 Å、O${MOLS} 4.25 Å。
+            <p>分子の全長（結合距離 + 両端の原子半径）：N${MOLS} 4.20 Å、O${MOLS} 4.25 Å、CO${MOLS} 5.36 Å。
             H${MOLS}O は重心が O 原子の近くにあり、分子はこの重心のまわりに回転する。</p>
             <h4>実在の分子との違い</h4>
             <p>実在の原子は硬い表面を持たない。電子密度は核からの距離とともに連続的に減少し、van der Waals 半径は
             「これより近づくと強い斥力が働く距離」の目安。本モデルはこの距離で接触する剛体球として扱う。</p>
-            <p class="src">色は CPK 配色（O 赤、N 青、H 白）。</p>`,
+            <p class="src">O・N・H・C は CPK 配色（赤・青・白・黒）。Ar の紫は見分けるために決めた色。</p>`,
           temp: () => `
             <h3>温度と分子の運動</h3>
             <p>気体の温度は分子の並進運動エネルギーの平均で決まる。1 分子あたり</p>
@@ -667,14 +776,14 @@
             <h4>初期速度</h4>
             <p>速度の x・y・z 成分を、平均 0・分散 k<sub>B</sub>T/m の正規分布から独立に抽出（マクスウェル・ボルツマン分布）。
             角速度も分散 k<sub>B</sub>T/I の正規分布から抽出（I は原子の質量と位置から求めた簡略化した慣性モーメント）。
-            28 個の抽出誤差を除くため、最後に全分子の速度を一律に倍率調整し、測定温度を設定温度に合わせる。</p>
+            ${moleculeCount()} 個の抽出誤差を除くため、最後に全分子の速度を一律に倍率調整し、測定温度を設定温度に合わせる。</p>
             <h4>温度の変更</h4>
             <p>スライダー操作時、全分子の速度と角速度を √(T<sub>新</sub> / T<sub>旧</sub>) 倍する。速さの分布は形を保ったまま横軸方向に伸縮する。</p>
             <h4>測定温度（グラフ右上）</h4>
             <p>T = Σ m<sub>i</sub>v<sub>i</sub><sup>2</sup> / (3N k<sub>B</sub>)。並進運動のみから算出し、回転のエネルギーは含めない。
-            N = 28 のため瞬時値は揺らぐ（カノニカル分布での相対標準偏差 √(2/3N) ≈ 15 %）。</p>
+            N = ${moleculeCount()} のため瞬時値は揺らぐ（カノニカル分布での相対標準偏差 √(2/3N) ≈ ${fmt(100 * Math.sqrt(2 / (3 * moleculeCount())))} %）。</p>
             <h4>温度範囲</h4>
-            <p>50〜1,500 K（−223〜1,227 ℃）。実在の N${MOLS} は 77 K、O${MOLS} は 90 K で液化するが、本モデルには分子間引力がないため気体のまま。</p>`,
+            <p>50〜1,500 K（−223〜1,227 ℃）。実在の N${MOLS} は 77 K、Ar は 87 K、O${MOLS} は 90 K で液化し、CO${MOLS} は 195 K で固体（ドライアイス）になるが、本モデルには分子間引力がないため気体のまま。</p>`,
           speed: () => {
             const ps = psPerSecond;
             const v = vMeanOf('N2', 300);
@@ -687,7 +796,7 @@
               <h4>現在の設定（t<sub>ps</sub> = ${ps}）</h4>
               <ul>
                 <li>${fmt(v)} m/s → 表示上 ${fmt(v * 1e8 * ps * 1e-12, 2)} m/s</li>
-                <li>箱（実寸 10 nm）を横切る時間：実時間 ${fmt(10e-9 / v * 1e12)} ps = 表示 ${fmt((10e-9 / v * 1e12) / ps, 1)} 秒</li>
+                <li>箱の高さ（実寸 10 nm）を横切る時間：実時間 ${fmt(10e-9 / v * 1e12)} ps = 表示 ${fmt((10e-9 / v * 1e12) / ps, 1)} 秒</li>
                 <li>実時間 1 秒の再生に要する表示時間：${fmt(1e12 / ps / 31557600)} 年</li>
               </ul>
               <h4>計算への影響</h4>
@@ -706,10 +815,10 @@
                 <tr><td>分子の体積</td><td>f<sup>3</sup></td><td>${fmt(f ** 3, 1)} 倍</td></tr>
                 <tr><td>衝突断面積・衝突頻度</td><td>f<sup>2</sup></td><td>${fmt(f ** 2, 2)} 倍</td></tr>
                 <tr><td>平均自由行程</td><td>1/f<sup>2</sup></td><td>${fmt(1 / f ** 2, 2)} 倍</td></tr>
-                <tr><td>体積占有率</td><td>—</td><td>${fmt(FILL_FRACTION_REAL * f ** 3 * 100, 3)} %</td></tr>
+                <tr><td>体積占有率</td><td>—</td><td>${fmt(fillFraction() * f ** 3 * 100, 3)} %</td></tr>
               </table>
-              <p>実寸では 28 個の分子の体積の合計は約 650 Å<sup>3</sup>（N${MOLS} 23.5、O${MOLS} 23.0、H${MOLS}O 19.3 Å<sup>3</sup>。
-              重なった球の和集合の体積）で、箱の 0.065 %。</p>
+              <p>実寸では ${moleculeCount()} 個の分子の体積の合計は約 ${fmt(Number(moleculesVolume().toPrecision(3)))} Å<sup>3</sup>（1 個あたり N${MOLS} 23.5、O${MOLS} 23.0、H${MOLS}O 19.3、
+              Ar 27.8、CO${MOLS} 33.3 Å<sup>3</sup>。重なった球の和集合の体積）で、箱の ${fmt(fillFraction() * 100, 3)} %。</p>
               <h4>用途</h4>
               <p>実寸では分子どうしの衝突が少なく、各分子の速さが長時間変わらない。倍率を上げると衝突頻度が増え、
               時間平均のヒストグラムが理論分布に早く近づく。f = 4 では占有率が約 4 % になり、
@@ -729,7 +838,7 @@
           maxwell: () => {
             const T = targetT;
             const row = (name, label) =>
-              `<tr><td>${label}</td><td>${fmt(vProbable(name, T))}</td><td>${fmt(vMeanOf(name, T))}</td><td>${fmt(vRms(name, T))}</td></tr>`;
+              countOf(name) === 0 ? '' : `<tr><td>${label}</td><td>${fmt(vProbable(name, T))}</td><td>${fmt(vMeanOf(name, T))}</td><td>${fmt(vRms(name, T))}</td></tr>`;
             return `
               <h3>マクスウェル・ボルツマン分布（速さの分布）</h3>
               <p>温度 T の熱平衡にある気体で、質量 m の分子の速さ v の確率密度：</p>
@@ -745,29 +854,40 @@
               <h4>特徴的な速さ（${T} K、単位 m/s）</h4>
               <table>
                 <tr><th>分子</th><th>最確 v<sub>p</sub></th><th>平均 ⟨v⟩</th><th>二乗平均平方根 v<sub>rms</sub></th></tr>
-                ${row('N2', `N${MOLS}`)}${row('O2', `O${MOLS}`)}${row('H2O', `H${MOLS}O`)}
+                ${row('N2', `N${MOLS}`)}${row('O2', `O${MOLS}`)}${row('H2O', `H${MOLS}O`)}${row('Ar', 'Ar')}${row('CO2', `CO${MOLS}`)}
               </table>
               <p>v<sub>p</sub> = √(2k<sub>B</sub>T/m)、⟨v⟩ = √(8k<sub>B</sub>T/πm)、v<sub>rms</sub> = √(3k<sub>B</sub>T/m)。
               比は 1 : 1.128 : 1.225。いずれも √(T/m) に比例し、軽い分子ほど速い。v<sub>p</sub> は分布の極大、
               v<sub>rms</sub> は運動エネルギーの平均に対応する速さ。</p>
               <h4>グラフの理論分布（破線）</h4>
-              <p>分子数 N<sub>i</sub> で重み付けした 3 種の混合分布に区間幅 Δv を掛けた、区間あたりの期待分子数：</p>
+              <p>分子数 N<sub>i</sub> で重み付けした、全種類の混合分布に区間幅 Δv を掛けた、区間あたりの期待分子数：</p>
               <div class="eq">n(v) = Σ<sub>i</sub> N<sub>i</sub> f<sub>i</sub>(v) Δv</div>
               <p>横軸の範囲は N${MOLS} の v<sub>p</sub> の 3.6 倍を 200 m/s 単位で切り上げた値で、16 区間に分割。
               範囲を超えた分子は右端の区間に計上。実線は全分子の実測平均。理論平均は各分子種の ⟨v⟩ の分子数加重平均。</p>
               <h4>ヒストグラムと理論分布の差</h4>
-              <p>分子数が 28 のため、瞬時値は理論分布から大きくずれる。「直近 N 秒の平均」は 0.1 表示秒ごとのスナップショットの平均。
+              <p>分子数が ${moleculeCount()} と少ないため、瞬時値は理論分布から大きくずれる。「直近 N 秒の平均」は 0.1 表示秒ごとのスナップショットの平均。
               各分子の速さは衝突のときだけ変わるため、連続するスナップショットの相関は強く、平均しても独立なサンプル数は
               スナップショット数ほどには増えない。分子の大きさ倍率を上げると衝突が増え、平均が理論分布に早く近づく。</p>`;
           },
         },
         easy: {
-          scale: `
+          scale: () => `
             <h3>どれくらい 大きく しているの？</h3>
-            <p>この 箱の 1辺は、本当は 1 mm の 10万分の1。それを <b>1億倍</b>に して、1 m に しています。</p>
+            <p>この 箱の ${boxMode === 'wide' ? '高さ' : '1辺'}は、本当は 1 mm の 10万分の1。それを <b>1億倍</b>に して、1 m に しています。</p>
             <p>1億倍は、1 mm の アリが 100 km（東京から 富士山くらい）の 大きさに なる 倍率です。</p>
-            <p>箱の 中の つぶは 28こ。窒素 22こ、酸素 5こ、水 1こ。本当の 空気も だいたい この わりあいです。</p>
+            <p>箱の 中の つぶは ${moleculeCount()}こ。窒素 ${countOf('N2')}こ、酸素 ${countOf('O2')}こ、水 ${countOf('H2O')}こ${countOf('Ar') ? '、アルゴン 1こ' : ''}${countOf('CO2') ? '、二酸化炭素 1こ' : ''}。${countOf('CO2') ? '二酸化炭素の ほかは、' : ''}本当の 空気も だいたい この わりあいです。</p>
             <p>つぶと つぶの 間は すきまだらけ。つぶの 体積を 全部 合わせても、箱の 約1500分の1 しか ありません。</p>`,
+          air: () => `
+            <h3>箱の 広さと、少ない つぶ</h3>
+            <p>空気には <b>アルゴン</b>と <b>二酸化炭素</b>も まざっています。でも、とても 少ないです。</p>
+            <ul>
+              <li>アルゴン：つぶ 約100こに 1こ</li>
+              <li>二酸化炭素：つぶ 約2300こに 1こ</li>
+            </ul>
+            <p>1 m × 1 m の 箱には、つぶが 28こしか ないので、アルゴンは 1こも 入りません。
+            2 m × 2 m に 広げると、つぶは 112こ。アルゴンが ちょうど 1こ 入ります。</p>
+            <p>二酸化炭素が 1こ 入るには、たて・横・高さが 4 m 40 cm の 大きな 箱が いります。
+            「二酸化炭素を 1こ 入れる」を えらぶと、本当の 空気の 約${co2Excess()}倍の こさに なります。</p>`,
           physics: `
             <h3>この モデルの きまり</h3>
             <ul>
@@ -783,10 +903,12 @@
               <li>酸素の つぶ：酸素の 原子 2こ</li>
               <li>窒素の つぶ：窒素の 原子 2こ</li>
               <li>水の つぶ：酸素の 原子 1こ ＋ 水素の 原子 2こ（「く」の 字の 形）</li>
+              <li>アルゴンの つぶ：アルゴンの 原子 1こだけ</li>
+              <li>二酸化炭素の つぶ：<ruby>炭素<rt>たんそ</rt></ruby>の 原子 1こ ＋ 酸素の 原子 2こ（まっすぐな 形）</li>
             </ul>
             <p>ボールの 大きさは「ほかの つぶが これより 近づけない きょり」から 決めています。
             酸素の 原子の ボールの 半径は、本当は 0.000000152 mm。画面では 1.52 cm です。</p>
-            <p>重さは、窒素の つぶを 1 と すると、酸素は 1.14、水は 0.64。</p>`,
+            <p>重さは、窒素の つぶを 1 と すると、酸素は 1.14、水は 0.64、アルゴンは 1.43、二酸化炭素は 1.57。</p>`,
           temp: () => `
             <h3>温度と つぶの 速さ</h3>
             <p>温度が 高いほど、つぶは 速く 動きます。温度は、つぶが どれだけ 元気に 動いているかを 表しています。</p>
@@ -810,9 +932,13 @@
             <p>点線は 計算で 出した 形（マクスウェル<ruby>分布<rt>ぶんぷ</rt></ruby>）。長い 時間で 平均すると、ぼうグラフが 点線に 近づきます。</p>
             <p>軽い つぶほど 速く 動きます。いまの 温度での 平均の 速さ：</p>
             <ul>
-              <li>水（いちばん 軽い）：秒速 ${fmt(vMeanOf('H2O', targetT))} m</li>
-              <li>窒素：秒速 ${fmt(vMeanOf('N2', targetT))} m</li>
-              <li>酸素（いちばん 重い）：秒速 ${fmt(vMeanOf('O2', targetT))} m</li>
+              ${SPECIES.filter((sp) => sp.count)
+                .sort((a, b) => molMass(a.name) - molMass(b.name))
+                .map((sp, i, all) => {
+                  const mark = i === 0 ? '（いちばん 軽い）' : i === all.length - 1 ? '（いちばん 重い）' : '';
+                  return `<li>${tx()[`s${sp.name}`]}${mark}：秒速 ${fmt(vMeanOf(sp.name, targetT))} m</li>`;
+                })
+                .join('')}
             </ul>`,
         },
       };
@@ -849,6 +975,11 @@
           ['λ（ラムダ、平均自由行程）', '分子が次の衝突までに進む平均の距離。d（衝突直径）は、衝突するときの分子の大きさ'],
           TERM.kB,
           TERM.K,
+        ],
+        air: [
+          ['Ar、CO<sub>2</sub>', 'アルゴン、二酸化炭素'],
+          ['ppm', '100 万分の 1。426.8 ppm = 0.04268 %'],
+          ['期待値', '同じ体積を何度も調べたときの、個数の平均'],
         ],
         physics: [
           ['剛体', '力を受けても変形しない物体'],
@@ -926,7 +1057,7 @@
           ['最確', '最も多くの分子がもつ速さ（分布の山の頂上）'],
           ['二乗平均平方根', '速さの 2 乗を平均し、平方根をとったもの'],
           TERM.mean,
-          ['Σ（シグマ）', '3 種類の分子について足し合わせる記号。i は分子の種類'],
+          ['Σ（シグマ）', 'すべての種類の分子について足し合わせる記号。i は分子の種類'],
           ['加重平均', '数の多さに応じて重みをつけた平均'],
           ['スナップショット', 'ある瞬間の速さの記録。相関が強いとは、前の記録とよく似ていること'],
         ],
@@ -1029,7 +1160,7 @@
 
       const TEXT_MODE_KEY = 'airModelTextMode';
       // ?mode=easy|detail (e.g. linked from air_quiz.html) overrides the remembered choice
-      const urlMode = new URLSearchParams(location.search).get('mode');
+      const urlMode = urlParams.get('mode');
       if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
       let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
       const tx = () => TEXTS[textMode];
@@ -1042,7 +1173,13 @@
       }
 
       function applyTextMode() {
-        for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+        for (const el of document.querySelectorAll('[data-t]')) {
+          const text = tx()[el.dataset.t];
+          el.innerHTML = typeof text === 'function' ? text() : text;
+        }
+        for (const el of document.querySelectorAll('[data-species]')) el.hidden = countOf(el.dataset.species) === 0;
+        for (const b of document.querySelectorAll('#boxMode button')) b.classList.toggle('active', b.dataset.box === boxMode);
+        ui.co2.checked = withCO2;
         for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
         document.title = textMode === 'easy' ? '空気の つぶの 動き' : '空気分子モデル 3D（1 億倍スケール）';
         refreshLabels();
@@ -1063,7 +1200,6 @@
       scene.background = new THREE.Color(0xf4f2ec);
 
       const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 50);
-      camera.position.set(1.7, 1.05, 2.05);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(innerWidth, innerHeight);
@@ -1071,15 +1207,74 @@
       document.body.appendChild(renderer.domElement);
 
       const controls = new OrbitControls(camera, renderer.domElement);
-      controls.target.set(-0.3, -0.05, 0); // shift the box right of the left column
-      if (isNarrow) {
-        // no column beside the box: center it and back off until its width fits the portrait screen
-        controls.target.set(0, 0, 0);
-        camera.position.setLength(Math.max(2.9, 2.1 / camera.aspect));
+      const VIEW_DIRECTION = new THREE.Vector3(2.15, 1.75, 1.85).normalize();
+      const VIEW_MARGIN = 14; // px between the box and the edge of the free area
+      // part of the window beside the open settings column, in px from the left
+      function freeArea() {
+        const left = sidePanel.classList.contains('collapsed') ? 0 : sidePanel.getBoundingClientRect().right;
+        const covered = innerWidth - left < innerWidth * 0.4; // phone: the open column hides nearly everything
+        return covered ? { left: 0, width: innerWidth } : { left, width: innerWidth - left };
       }
+      // screen rectangle (px, before any view offset) around the given corners of the box
+      function screenBounds(corners) {
+        camera.updateMatrixWorld();
+        const points = corners.map((c) => c.clone().project(camera));
+        const xs = points.map((q) => ((q.x + 1) / 2) * innerWidth);
+        const ys = points.map((q) => ((1 - q.y) / 2) * innerHeight);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        return { width: x1 - x0, height: y1 - y0, cx: (x0 + x1) / 2, top: y0 };
+      }
+      // show the box as large as the free area allows; only the nearest bottom corner may leave the screen
+      function frameBox() {
+        const [hx, hy, hz] = boxSize().map((edge) => edge / 2);
+        const nearest = new THREE.Vector3(hx, -hy, hz);
+        const others = [-1, 1]
+          .flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3(x * hx, y * hy, z * hz))))
+          .filter((c) => !c.equals(nearest));
+        const area = freeArea();
+        const maxW = area.width - 2 * VIEW_MARGIN;
+        const maxH = innerHeight - 2 * VIEW_MARGIN;
+        camera.clearViewOffset();
+        controls.target.set(0, 0, 0);
+        const lookFrom = (distance) => {
+          camera.position.copy(VIEW_DIRECTION).multiplyScalar(distance);
+          camera.lookAt(controls.target);
+        };
+        let near = nearest.length() * 1.05; // just outside the box
+        let far = controls.maxDistance;
+        for (let i = 0; i < 30; i++) {
+          const middle = (near + far) / 2;
+          lookFrom(middle);
+          const { width, height } = screenBounds(others);
+          if (width <= maxW && height <= maxH) far = middle;
+          else near = middle;
+        }
+        lookFrom(far);
+        const whole = screenBounds([...others, nearest]);
+        const { cx } = screenBounds(others);
+        const top = Math.max(VIEW_MARGIN, (innerHeight - whole.height) / 2); // too tall: the overflow goes to the bottom
+        // shift the picture, not the target, so that dragging still turns the box about its centre
+        camera.setViewOffset(innerWidth, innerHeight, cx - (area.left + area.width / 2), whole.top - top, innerWidth, innerHeight);
+      }
+      // follow the window and the settings column until the user chooses a view
+      let viewChosen = false;
+      controls.addEventListener('start', () => {
+        viewChosen = true;
+      });
+      function refitView() {
+        camera.aspect = innerWidth / innerHeight;
+        if (viewChosen) {
+          const area = freeArea();
+          camera.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (area.left + area.width / 2), 0, innerWidth, innerHeight);
+        } else {
+          frameBox();
+        }
+      }
+      sideToggle.addEventListener('click', refitView);
       controls.enableDamping = true;
       controls.minDistance = 0.3;
-      controls.maxDistance = 8;
+      controls.maxDistance = 12;
+      frameBox();
 
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.9));
       const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -1087,9 +1282,11 @@
       scene.add(sun);
 
       // box: edges + faint faces
-      const boxGeo = new THREE.BoxGeometry(BOX, BOX, BOX);
-      scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 })));
-      scene.add(
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const boxView = new THREE.Group(); // scaled to the box size by buildBox()
+      scene.add(boxView);
+      boxView.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 })));
+      boxView.add(
         new THREE.Mesh(
           boxGeo,
           new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, side: THREE.BackSide, depthWrite: false })
@@ -1116,23 +1313,31 @@
 
       // six thick walls whose inner faces are the box faces
       const WALL_T = 0.5;
-      for (const axis of [0, 1, 2]) {
-        for (const sign of [-1, 1]) {
-          const half = [HALF + WALL_T, HALF + WALL_T, HALF + WALL_T];
-          half[axis] = WALL_T / 2;
-          const pos = [0, 0, 0];
-          pos[axis] = sign * (HALF + WALL_T / 2);
-          const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...pos));
-          world.createCollider(
-            RAPIER.ColliderDesc.cuboid(...half)
-              .setRestitution(1)
-              .setFriction(0)
-              .setRestitutionCombineRule(ELASTIC)
-              .setFrictionCombineRule(FRICTIONLESS),
-            body
-          );
+      let walls = [];
+      function buildBox() {
+        for (const body of walls) world.removeRigidBody(body);
+        walls = [];
+        boxView.scale.set(...boxSize());
+        for (const axis of [0, 1, 2]) {
+          for (const sign of [-1, 1]) {
+            const half = boxSize().map((edge) => edge / 2 + WALL_T);
+            half[axis] = WALL_T / 2;
+            const pos = [0, 0, 0];
+            pos[axis] = sign * (boxSize()[axis] / 2 + WALL_T / 2);
+            const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...pos));
+            world.createCollider(
+              RAPIER.ColliderDesc.cuboid(...half)
+                .setRestitution(1)
+                .setFriction(0)
+                .setRestitutionCombineRule(ELASTIC)
+                .setFrictionCombineRule(FRICTIONLESS),
+              body
+            );
+            walls.push(body);
+          }
         }
       }
+      buildBox();
 
       // ---- molecules ----
       let molecules = [];
@@ -1201,7 +1406,7 @@
         const kT = kTScene(targetT);
         const s = Math.sqrt(kT / mol.mass);
         mol.body.setLinvel({ x: gaussian() * s, y: gaussian() * s, z: gaussian() * s }, true);
-        const w = Math.sqrt(kT / mol.inertia);
+        const w = mol.mesh.children.length > 1 ? Math.sqrt(kT / mol.inertia) : 0; // a single atom has no rotational energy
         mol.body.setAngvel({ x: gaussian() * w, y: gaussian() * w, z: gaussian() * w }, true);
       }
 
@@ -1222,8 +1427,7 @@
             const r = probe.boundRadius;
             let p;
             for (let tries = 0; tries < 1000; tries++) {
-              const lim = HALF - r - 0.01;
-              p = new THREE.Vector3((Math.random() * 2 - 1) * lim, (Math.random() * 2 - 1) * lim, (Math.random() * 2 - 1) * lim);
+              p = new THREE.Vector3(...boxSize().map((edge) => (Math.random() * 2 - 1) * (edge / 2 - r - 0.01)));
               if (placed.every((o) => o.p.distanceTo(p) > o.r + r + 0.01)) break;
             }
             placed.push({ p, r });
@@ -1232,7 +1436,7 @@
             molecules.push(probe);
           }
         }
-        // remove the sampling error of 28 draws so the run starts exactly at the set temperature
+        // remove the sampling error of the few draws so the run starts exactly at the set temperature
         scaleAllVelocities(Math.sqrt(targetT / measuredTemperature()));
         speedSamples.length = 0;
       }
@@ -1293,6 +1497,28 @@
         sizeFactor = Number(ui.size.value);
         refreshLabels();
       });
+      // new contents (and size) of the box: refill it and refresh every text that shows a count
+      function changeAir() {
+        hideInfo();
+        applyAir();
+        applyTextMode();
+        populate();
+        drawDistribution();
+      }
+      for (const b of document.querySelectorAll('#boxMode button')) {
+        b.addEventListener('click', () => {
+          if (b.dataset.box === boxMode) return;
+          boxMode = b.dataset.box;
+          buildBox();
+          viewChosen = false;
+          frameBox();
+          changeAir();
+        });
+      }
+      ui.co2.addEventListener('change', () => {
+        withCO2 = ui.co2.checked;
+        changeAir();
+      });
       function togglePause() {
         paused = !paused;
         refreshLabels();
@@ -1306,8 +1532,7 @@
         }
       });
       addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
-        camera.updateProjectionMatrix();
+        refitView();
         renderer.setSize(innerWidth, innerHeight);
       });
 
@@ -1363,11 +1588,13 @@
         { species: 'N2', labelKey: 'sN2', color: '#2050d8' },
         { species: 'O2', labelKey: 'sO2', color: '#d42020' },
         { species: 'H2O', labelKey: 'sH2O', color: '#20a070' },
+        { species: 'Ar', labelKey: 'sAr', color: '#8a4fc0' },
+        { species: 'CO2', labelKey: 'sCO2', color: '#d08000' },
       ];
       const speciesMass = Object.fromEntries(
         SPECIES.map((sp) => [sp.name, sp.atoms.reduce((s, a) => s + ATOMS[a.el].mass, 0)])
       );
-      const totalCount = SPECIES.reduce((s, sp) => s + sp.count, 0);
+      const binTotal = (bin) => SERIES.reduce((sum, s) => sum + bin[s.species], 0);
       const BIN_COUNT = 16;
       const distCanvas = document.getElementById('distCanvas');
       const distCtx = distCanvas.getContext('2d');
@@ -1409,7 +1636,7 @@
         // histogram summed over the snapshots, then divided by their number -> average count per bin
         const { windowSec, snapshots } = collectSamples();
         const nSnap = snapshots.length;
-        const bins = Array.from({ length: BIN_COUNT }, () => ({ N2: 0, O2: 0, H2O: 0 }));
+        const bins = Array.from({ length: BIN_COUNT }, () => Object.fromEntries(SERIES.map((s) => [s.species, 0])));
         let sum = 0;
         let sumMv2 = 0;
         let n = 0;
@@ -1436,9 +1663,9 @@
           SPECIES.reduce((s, sp) => s + sp.count * maxwellPdf(v, speciesMass[sp.name], T), 0) * binW;
         let theoryPeak = 0;
         for (let k = 0; k <= 200; k++) theoryPeak = Math.max(theoryPeak, expected((vMax * k) / 200));
-        const stackMax = Math.max(...bins.map((b) => b.N2 + b.O2 + b.H2O));
+        const stackMax = Math.max(...bins.map(binTotal));
         const yMax = Math.max(4, Math.ceil(Math.max(theoryPeak * 1.8, stackMax) / 2) * 2);
-        const theoryMixMean = SPECIES.reduce((s, sp) => s + sp.count * theoryMean(speciesMass[sp.name], T), 0) / totalCount;
+        const theoryMixMean = SPECIES.reduce((s, sp) => s + sp.count * theoryMean(speciesMass[sp.name], T), 0) / moleculeCount();
 
         const { w, h, left, right, top, bottom } = CHART;
         const pw = w - left - right;
@@ -1450,7 +1677,7 @@
         ctx.font = '11px "Segoe UI", "Yu Gothic UI", sans-serif';
 
         // grid + y axis
-        const yStep = yMax <= 8 ? 1 : 2;
+        const yStep = [1, 2, 5, 10].find((st) => yMax / st <= 8) ?? 20;
         ctx.strokeStyle = '#e4e4e4';
         ctx.lineWidth = 1;
         ctx.fillStyle = '#555';
@@ -1489,7 +1716,7 @@
           const x0 = xOf(i * binW) + 1;
           const bw = xOf((i + 1) * binW) - 1 - x0;
           let acc = 0;
-          const total = bins[i].N2 + bins[i].O2 + bins[i].H2O;
+          const total = binTotal(bins[i]);
           for (const s of SERIES) {
             const n = bins[i][s.species];
             if (!n) continue;
@@ -1563,7 +1790,7 @@
         const lo = hoverBin * binW;
         distTip.innerHTML =
           `<b>${tx().tipRange(lo.toFixed(0), (lo + binW).toFixed(0))}</b><br>` +
-          SERIES.map((s) => `<span style="color:${s.color}">■</span> ${tx().tipCount(tx()[s.labelKey], b[s.species], averaged)}`).join('<br>') +
+          SERIES.filter((s) => countOf(s.species)).map((s) => `<span style="color:${s.color}">■</span> ${tx().tipCount(tx()[s.labelKey], b[s.species], averaged)}`).join('<br>') +
           `<br>${tx().tipTheory(expected(lo + binW / 2))}`;
         distTip.style.display = 'block';
       }
