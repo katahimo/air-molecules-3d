@@ -3,7 +3,7 @@
 // one-step vibration, and only where they can be seen. Water that freezes is replaced at the far side of the film.
 import * as THREE from 'three';
 import { EPS, H_LOCAL, ICE_OMEGA, ICE_RMS, KB, LIB_RMS, MASS, RC, RC2, SIGMA } from '../water/physics.js';
-import { speedAt } from './growth.js';
+import { frontC, speedAt } from './growth.js';
 import { buildIce, gaussian, randomQuaternion, rotateBy, wallForce, WALL_REACH } from '../water/sim.js';
 
 const PIECE = 0.1; // ps between neighbour lists
@@ -14,6 +14,7 @@ const FILM = 0.42; // water molecules per Å² of the front
 const EXCHANGE = 0.03; // molecules joining the ice per Å² and ps; the ones leaving again make up the difference
 const BUMP = 6; // Å, unevenness of the front that is favoured
 const REACH = 18; // Å, sites this far from the mean front take part
+const SEED = 30; // Å of ice at the start of a picture far from the plate
 const SETTLE = 2.5; // ps from the liquid to the lattice site
 const SHELL = 8; // Å, depth to which the ice can be seen from outside
 const JOIN = [0, 0.05, 1, 3, 8]; // by number of frozen neighbours
@@ -34,29 +35,40 @@ function draw(list) {
 }
 const smooth = (x) => x * x * (3 - 2 * x);
 
+// the sites of the ice, their neighbours and the size of the block (Å)
+function lattice(cells) {
+  const mols = buildIce(...cells);
+  const lo = [0, 1, 2].map((d) => Math.min(...mols.map((m) => m.site.getComponent(d))));
+  for (const m of mols) m.site.sub(new THREE.Vector3(...lo));
+  const size = [0, 1, 2].map((d) => Math.max(...mols.map((m) => m.site.getComponent(d))));
+  mols.sort((a, b) => a.site.x - b.site.x);
+  // lattice neighbours, found among the sites with nearly the same x
+  const near = mols.map(() => []);
+  mols.forEach((m, i) => {
+    for (let j = i + 1; j < mols.length && mols[j].site.x - m.site.x < 3; j++)
+      if (m.site.distanceToSquared(mols[j].site) < 9) {
+        near[i].push(j);
+        near[j].push(i);
+      }
+  });
+  return { sites: mols, near, size };
+}
+
 export class WallSim {
-  constructor(cells, plateC) {
+  // base: m of ice between the plate and this picture. 0: the picture starts at the plate, without ice.
+  // before: picture of the same size whose lattice and water are taken over, which saves time.
+  constructor(cells, plateC, base = 0, before = null) {
     this.plateC = plateC;
-    const mols = buildIce(...cells);
-    const lo = [0, 1, 2].map((d) => Math.min(...mols.map((m) => m.site.getComponent(d))));
-    for (const m of mols) m.site.sub(new THREE.Vector3(...lo));
-    this.size = [0, 1, 2].map((d) => Math.max(...mols.map((m) => m.site.getComponent(d))));
+    this.base = base;
+    this.frontC = base ? frontC(base, plateC) : plateC; // so close to the plate the ice is as cold as the plate
+    this.boost = speedAt(0, plateC) / speedAt(base, plateC); // thick ice grows slower: this much more has to be sped up
+    ({ sites: this.sites, near: this.near, size: this.size } = before ?? lattice(cells));
     const [, sy, sz] = this.size;
-    this.sites = mols.sort((a, b) => a.site.x - b.site.x);
-    // lattice neighbours, found among the sites with nearly the same x
-    this.near = mols.map(() => []);
-    mols.forEach((m, i) => {
-      for (let j = i + 1; j < mols.length && mols[j].site.x - m.site.x < 3; j++)
-        if (m.site.distanceToSquared(mols[j].site) < 9) {
-          this.near[i].push(j);
-          this.near[j].push(i);
-        }
-    });
-    this.holder = new Int32Array(mols.length).fill(-1); // molecule on each site
-    this.count = new Uint8Array(mols.length); // occupied neighbours of each site
+    this.holder = new Int32Array(this.sites.length).fill(-1); // molecule on each site
+    this.count = new Uint8Array(this.sites.length); // occupied neighbours of each site
     this.phase = [1, 2, 3, 4].map(() => Math.random() * 6.28);
     this.time = 0;
-    this.total = mols.length;
+    this.total = this.sites.length;
     this.first = 0;
     this.siteQ = [];
     this.nWater = Math.round(FILM * (sy + 5) * (sz + 5));
@@ -87,6 +99,7 @@ export class WallSim {
     this.siteOf = new Int32Array(cap).fill(-1);
     this.front = 0;
     this.moved = 0; // stragglers taken out of the ice
+    if (base) this.seed(Math.min(SEED, 0.4 * this.size[0]));
     this.growing = false;
     this.fast = 500; // the front advances this many times faster than it would, compared with the motion of the molecules
     this.real = 0; // s, time the growth so far takes in reality
@@ -95,17 +108,41 @@ export class WallSim {
     const nz = Math.floor((sz + 1) / sp) + 1;
     for (let i = 0; i < this.nWater; i++) {
       const layer = Math.floor(i / (ny * nz));
-      this.pos.set([1 + layer * sp, (i % ny) * sp, (Math.floor(i / ny) % nz) * sp], 3 * i);
+      this.pos.set([this.front + (base ? 3 : 1) + layer * sp, (i % ny) * sp, (Math.floor(i / ny) % nz) * sp], 3 * i);
       for (let d = 0; d < 3; d++) this.vel[3 * i + d] = gaussian() * Math.sqrt((KB * this.T) / MASS);
       this.quat[i].copy(randomQuaternion());
       this.liquid.push(i);
     }
-    this.advance(6); // melt the starting grid
+    if (before)
+      this.liquid.forEach((i, n) => {
+        const j = before.liquid[n];
+        this.pos.set(before.pos.subarray(3 * j, 3 * j + 3), 3 * i);
+        this.pos[3 * i] += this.front - before.front;
+        this.vel.set(before.vel.subarray(3 * j, 3 * j + 3), 3 * i);
+        this.quat[i].copy(before.quat[j]);
+      });
+    else this.advance(6); // melt the starting grid
     this.growing = true;
   }
 
   get T() {
-    return 273.15 + this.plateC; // at this size the ice is as cold as the plate
+    return 273.15 + this.frontC;
+  }
+  // m of ice from the plate to the front
+  get thick() {
+    return this.base + Math.max(0, this.front) * 1e-10;
+  }
+  // ice that is there from the start
+  seed(depth) {
+    for (let k = 0; k < this.total && this.sites[k].site.x < depth; k++) {
+      const i = this.n++;
+      this.hold(i, k);
+      this.settle[i] = 1;
+      this.pos.set(this.home.subarray(3 * i, 3 * i + 3), 3 * i);
+      this.quat[i].copy(this.siteQ[i]);
+      this.setArm(i);
+    }
+    this.front = (this.frozen / this.total) * this.size[0];
   }
   // the last layers stay open: molecules keep coming and going there
   get done() {
@@ -156,7 +193,7 @@ export class WallSim {
     this.time += span;
     this.front = (this.frozen / this.total) * size[0];
     if (this.growing) {
-      const net = (this.done ? 0 : speedAt(this.front * 1e-10, this.plateC) * 0.01 * this.fast) * (this.total / size[0]) * span;
+      const net = (this.done ? 0 : speedAt(this.thick, this.plateC) * 0.01 * this.fast) * (this.total / size[0]) * span;
       const join = Math.max(EXCHANGE * (size[1] + 2.7) * (size[2] + 2.7) * span, 1.5 * net);
       if (!this.done) this.real += span * this.fast * 1e-12;
       this.joinDue += join;
@@ -202,8 +239,8 @@ export class WallSim {
   }
 
   attach(k) {
-    const { pos, home, from, liquid } = this;
-    const { site, q } = this.sites[k];
+    const { pos, from, liquid } = this;
+    const { site } = this.sites[k];
     let best = -1;
     let min = Infinity;
     for (let m = 0; m < liquid.length; m++) {
@@ -224,24 +261,29 @@ export class WallSim {
       liquid.push(this.n);
       this.enter(this.n++);
     }
-    this.frozen++;
     this.joined++;
-    this.holder[k] = i;
-    this.siteOf[i] = k;
-    for (const j of this.near[k]) this.count[j]++;
+    this.hold(i, k);
     this.settling.push(i);
     this.settle[i] = 0;
     for (let d = 0; d < 3; d++) {
       from[3 * i + d] = pos[3 * i + d];
-      home[3 * i + d] = site.getComponent(d);
       this.vel[3 * i + d] *= 0.3;
       this.off[3 * i + d] = this.lib[3 * i + d] = 0;
     }
     this.fromQuat[i].copy(this.quat[i]);
+    return true;
+  }
+  // molecule i belongs to site k
+  hold(i, k) {
+    const { site, q } = this.sites[k];
+    this.frozen++;
+    this.holder[k] = i;
+    this.siteOf[i] = k;
+    for (const j of this.near[k]) this.count[j]++;
+    this.home.set([site.x, site.y, site.z], 3 * i);
     this.siteQ[i] = q;
     const [sx, sy, sz] = this.size;
     this.deep[i] = Math.min(site.x, sx - site.x, site.y, sy - site.y, site.z, sz - site.z) > SHELL ? 1 : 0;
-    return true;
   }
 
   release(k) {

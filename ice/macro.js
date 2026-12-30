@@ -10,6 +10,8 @@ const FRAG = `
 precision highp float;
 uniform vec2 res; uniform vec3 ro; uniform mat3 cam; uniform float tanHalf;
 uniform float H;      // thickness of the ice
+uniform float X;      // distance from the steel to x = 0
+uniform float HX;     // front of the ice: H - X, exact also where both are huge
 uniform float W;      // thickness of the steel
 uniform float grain;  // camera distance in grains of the metal
 uniform vec2 zoom;    // whole and fractional part of log2(camera distance)
@@ -38,12 +40,12 @@ vec3 steelCut(vec2 p){ vec2 q=p*grain,c=floor(q),best=vec2(0); float a=9.,b=9.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=c+vec2(x,y),r=g+h2(g)-q; float m=length(r); if(m<a){ b=a; a=m; best=g; } else b=min(b,m); }
   float show=1.-smoothstep(15.,60.,grain); float line=1.-smoothstep(.0,.05,b-a);
   return vec3(.31,.335,.36)*(1.+show*(.34*(hash(vec3(best,5.))-.5)-.45*line))*(.95+.1*noise(vec3(p*60.,2.))); }
-float front(vec2 q){ return H*(1.+.10*(detail(vec3(q,0.))-.5)); }
+float front(vec2 q){ return HX+min(H,.35)*.10*(detail(vec3(q,0.))-.5); }
 
 vec3 inside(vec3 p,vec3 d,float jit){
-  bool steel=d.x<0.; float len=steel?p.x/-d.x:1e3; if(len<1e-3) return plate(p,vec3(1,0,0),d)*.8; // the edge where the cut meets the steel
+  bool steel=d.x<0.; float len=steel?(p.x+X)/-d.x:1e3; if(len<1e-3) return plate(p,vec3(1,0,0),d)*.8; // the edge where the cut meets the steel
   float s0=p.x<front(p.yz)?1.:0.;                       // starts in the ice?
-  float tc=(H-p.x)/d.x; for(int i=0;i<2;i++) tc=(front((p+d*clamp(tc,0.,min(len,50.))).yz)-p.x)/d.x;
+  float tc=(HX-p.x)/d.x; for(int i=0;i<2;i++) tc=(front((p+d*clamp(tc,0.,min(len,50.))).yz)-p.x)/d.x;
   bool cross_=tc>0.&&tc<len; vec2 ice=s0>.5?vec2(0.,cross_?tc:len):(cross_?vec2(tc,len):vec2(0.));
   vec3 glint=vec3(0);
   if(cross_){ vec3 c=p+d*tc; float e=.006; // the front of the ice, drawn a little stronger than it is
@@ -57,7 +59,7 @@ vec3 inside(vec3 p,vec3 d,float jit){
   float n0=ice.x,n1=min(ice.y,ice.x+1.6);
   if(n1>n0){ const int N=18; float dt=(n1-n0)/float(N),tr=1.; vec3 sum=vec3(0);
     for(int i=0;i<N;i++){ vec3 q=p+d*(n0+dt*(float(i)+jit));
-      float x=max(q.x,0.)/H; float fast=1./(x+.12);           // the ice near the plate froze fastest
+      float x=max(q.x+X,0.)/H; float fast=1./(x+.12);           // the ice near the plate froze fastest
       float streak=detail(vec3(q.x*.22,q.yz*1.5));            // bubbles drawn out along the growth
       float white=smoothstep(.50,.80,streak)*fast*cloudy;
       float dens=2.3+white*1.2;
@@ -74,22 +76,28 @@ void main(){
   // the cut through steel, ice and water is the plane z = 0
   float t=-ro.z/d.z; vec3 col=room(d);
   if(t>0.){ vec3 p=ro+d*t;
-    if(p.x<0.) col=p.x>-W?steelCut(p.xy):vec3(.05,.065,.085);
-    else { vec3 n=vec3(0,0,1); float f=.02+.98*pow(1.-max(dot(-d,n),0.),5.); col=mix(inside(p,refract(d,n,1./1.33),jit),room(reflect(d,n)),f); } }
+    if(p.x<-X) col=p.x>-X-W?steelCut(p.xy+vec2(X,0.)):vec3(.05,.065,.085);
+    else { vec3 n=vec3(0,0,1); float side=p.x-front(p.yz); float f=.02+.98*pow(1.-max(dot(-d,n),0.),5.); col=mix(inside(p,refract(d,n,1./1.33),jit),room(reflect(d,n)),f);
+      // far from the steel: the edge of the ice drawn as a line, as in the picture of the tray, and the water darker
+      float far=smoothstep(.0,.03,X); col*=1.-.45*far*smoothstep(0.,.02,side);
+      col+=far*vec3(.45,.62,.70)*(1.-smoothstep(.002,.006,abs(side))); } }
   col=1.-exp(-col*1.55); gl_FragColor=vec4(pow(col,vec3(1./2.2))+(jit-.5)/255.,1.);
 }`;
 
 export function makeMacro(canvas) {
   const uniforms = Object.fromEntries(
-    Object.entries({ res: new THREE.Vector2(), ro: new THREE.Vector3(), cam: new THREE.Matrix3(), tanHalf: 0, H: 0, W: 0, grain: 0, zoom: new THREE.Vector2(), cloudy: 0 }).map(([k, value]) => [k, { value }])
+    Object.entries({ res: new THREE.Vector2(), ro: new THREE.Vector3(), cam: new THREE.Matrix3(), tanHalf: 0, H: 0, X: 0, HX: 0, W: 0, grain: 0, zoom: new THREE.Vector2(), cloudy: 0 }).map(([k, value]) => [k, { value }])
   );
   const layer = makeLayer(canvas, new THREE.ShaderMaterial({ uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   const u = (k) => uniforms[k].value;
   return {
     layer,
     // h: thickness (m), dist: distance of the camera (m), target (m, from the plate at mid-height of the front pane), camera: gives the direction
-    render({ h, dist, target, camera, arm }) {
+    // from: distance from the plate (m) at which x = 0 lies
+    render({ h, from, dist, target, camera, arm }) {
       uniforms.H.value = h / dist;
+      uniforms.X.value = from / dist;
+      uniforms.HX.value = (h - from) / dist;
       uniforms.W.value = STEEL / dist;
       uniforms.grain.value = dist / GRAIN;
       const e = Math.log2(dist) + 64;
