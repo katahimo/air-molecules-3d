@@ -5,8 +5,12 @@ import { clock, degrees, duration } from './format.js';
 
 const infoIcon = (key) => `<button type="button" class="info" data-info="${key}" aria-label="解説"></button>`;
 const li = (items) => items.map((s) => `<li>${s}</li>`).join('');
-const COLORS = ['#d42020', '#4fc3ff', '#ffd34d', '#8d9299'];
-const keys = (...names) => `<span class="keys">${names.filter(Boolean).map((name, i) => `<span><i class="key" style="background:${COLORS[i]}"></i>${name}</span>`).join('')}</span>`;
+const COLORS = { oxygen: '#d42020', hydrogen: '#f4f4f4', steel: '#8d9299' };
+// names: { key of COLORS: name }
+const keys = (names, steel) => {
+  const shown = ['oxygen', 'hydrogen', ...(steel ? ['steel'] : [])];
+  return `<span class="keys">${shown.map((k) => `<span><i class="key" style="background:${COLORS[k]}"></i>${names[k]}</span>`).join('')}</span>`;
+};
 
 const TEXTS = {
   detail: {
@@ -33,6 +37,8 @@ const TEXTS = {
     sizeLbl: '分子の数',
     size: (n) => `約 ${n}`,
     smallLbl: '原子を縮小表示',
+    markLbl: '氷の分子の目印',
+    mark: (on) => (on ? '光らせる' : 'なし'),
     pause: (p) => (p ? '再開' : '一時停止'),
     reset: 'はじめから',
     out: '引いて見る',
@@ -48,7 +54,7 @@ const TEXTS = {
     like: { lead: 'シャープペンの芯くらい', hair: '髪の毛の太さくらい', cell: '赤血球くらい', germ: '細菌くらい', virus: 'ウイルスくらい' },
     nearCount: (s, steel) =>
       `氷になった分子 ${s.frozen.toLocaleString()} / ${s.total.toLocaleString()}<br />くっついた ${s.joined.toLocaleString()} 回・離れた ${s.left.toLocaleString()} 回<br />` +
-      keys('水', '氷', 'いま凍った', steel && 'ステンレス'),
+      keys({ oxygen: '酸素', hydrogen: '水素', steel: 'ステンレス' }, steel),
     wayCount: (s) => `ステンレス ${degrees(s.steelC)}<br />氷の表面 ${degrees(s.frontC)}`,
     trayCount: (s) =>
       `凍った量 ${s.done ? 100 : Math.floor(100 * s.frozen)} %<br />中央の盛り上がり ${fmt(s.rise, 1)} mm<br />${s.done ? '全部凍った' : `全部凍るまで ${clock(s.total)}`}`,
@@ -103,6 +109,8 @@ const TEXTS = {
     sizeLbl: 'つぶの 数',
     size: (n) => `やく ${n}`,
     smallLbl: 'つぶを 小さく',
+    markLbl: '氷の つぶの しるし',
+    mark: (on) => (on ? '光らせる' : 'なし'),
     pause: (p) => (p ? 'うごかす' : 'とめる'),
     reset: 'はじめから',
     out: 'ひいて 見る',
@@ -116,7 +124,7 @@ const TEXTS = {
     time: (t, long) => `たった 時間 ${long && t >= 60 ? clock(t) : duration(t)}`,
     perSecond: (s) => `画面の 1秒 ＝ ${duration(s)}`,
     like: { lead: 'シャープペンの しんくらい', hair: 'かみの毛の 太さくらい', cell: '<ruby>赤血球<rt>せっけっきゅう</rt></ruby>くらい', germ: 'ばいきんくらい', virus: 'ウイルスくらい' },
-    nearCount: (s, steel) => `氷に なった つぶ ${s.frozen.toLocaleString()}こ<br />${keys('水', '氷', 'いま こおった', steel && 'ステンレス')}`,
+    nearCount: (s, steel) => `氷に なった つぶ ${s.frozen.toLocaleString()}こ<br />${keys({ oxygen: '<ruby>酸素<rt>さんそ</rt></ruby>', hydrogen: '<ruby>水素<rt>すいそ</rt></ruby>', steel: 'ステンレス' }, steel)}`,
     wayCount: () => '左が ステンレスの ほう、右が 水の ほう',
     trayCount: (s) =>
       `こおった <ruby>量<rt>りょう</rt></ruby> ${s.done ? 100 : Math.floor(100 * s.frozen)} %<br />まん中の もり上がり ${fmt(s.rise, 1)} mm<br />${s.done ? 'ぜんぶ こおった！' : `ぜんぶ こおるまで ${clock(s.total)}`}`,
