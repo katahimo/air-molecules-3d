@@ -8,7 +8,7 @@ import { URL, fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 // every page that loads its files from a folder
-export const PAGES = { 'air_molecules.html': 'air', 'circuit.html': 'circuit', 'ice_growth.html': 'ice', 'water_states.html': 'water' };
+export const PAGES = { 'air_molecules.html': 'air', 'circuit.html': 'circuit', 'ice_growth.html': 'ice', 'magnet.html': 'magnet', 'water_states.html': 'water' };
 
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 export const current = (page) => read(page);

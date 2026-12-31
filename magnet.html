@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>磁石を割っていくと</title>
+    <link rel="stylesheet" href="magnet/style.css?v=422c012d" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+          "./ice/format.js": "./ice/format.js?v=b861ba99",
+          "./magnet/dialog.js": "./magnet/dialog.js?v=ddec3528",
+          "./magnet/field.js": "./magnet/field.js?v=7ec4f4fd",
+          "./magnet/info.js": "./magnet/info.js?v=dd909fa9",
+          "./magnet/main.js": "./magnet/main.js?v=5a56ee35",
+          "./magnet/pieces.js": "./magnet/pieces.js?v=a2a3cf39",
+          "./magnet/ribbons.js": "./magnet/ribbons.js?v=b7bdca3b",
+          "./magnet/scene.js": "./magnet/scene.js?v=16945ee7",
+          "./magnet/state.js": "./magnet/state.js?v=c91bc691",
+          "./magnet/steps.js": "./magnet/steps.js?v=79618d4a",
+          "./magnet/texts.js": "./magnet/texts.js?v=f9d41abb",
+          "./water/format.js": "./water/format.js?v=deea748d"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div id="titleRow">
+        <h1 data-t="title"></h1>
+        <div id="textMode">
+          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+        </div>
+      </div>
+      <p id="lead" data-t="lead"></p>
+    </header>
+
+    <section id="magnet">
+      <div class="stage">
+        <canvas id="view"></canvas>
+        <div class="hud hudTL">
+          <div class="hudLbl" id="sizeLbl"></div>
+          <div id="size" class="hudTemp"></div>
+          <div id="like"></div>
+        </div>
+        <div class="hud hudTR"><div id="cuts"></div><div id="left"></div></div>
+        <div class="hud hudBL" id="count"></div>
+        <div class="hud hudBR" id="scale"><span id="scaleText"></span><div id="scaleBar" class="scaleBar"></div></div>
+        <div id="event" role="status"></div>
+      </div>
+      <div class="heat">
+        <div class="heatRow">
+          <button type="button" id="cut"></button>
+          <div class="choices"><button type="button" id="auto"></button><button type="button" id="back" data-t="back"></button><button type="button" id="pause"></button></div>
+        </div>
+        <div id="stages" class="choices"></div>
+        <div id="ironRow" class="choiceRow"><span><span data-t="ironLbl"></span><button type="button" class="info" data-info="domain" aria-label="解説"></button></span><div id="iron" class="choices"></div></div>
+        <div class="checks">
+          <label><input id="lines" type="checkbox" checked /><span data-t="linesLbl"></span></label>
+          <label id="compassCtl"><input id="compasses" type="checkbox" /><span data-t="compassLbl"></span></label>
+          <label id="glassCtl"><input id="glass" type="checkbox" /><span data-t="glassLbl"></span></label>
+        </div>
+      </div>
+      <ul id="stageText" class="stageText"></ul>
+      <p id="stageNote" class="stageNote"></p>
+    </section>
+
+    <section id="topics">
+      <h2 data-t="topicsTitle"></h2>
+      <ul id="topicList"></ul>
+    </section>
+    <div id="hint" data-t="hint"></div>
+
+    <dialog id="infoDlg" aria-labelledby="infoTitle">
+      <div id="infoHead">
+        <select id="infoTopic" aria-label="話題"></select>
+        <button type="button" id="infoPrev">‹</button>
+        <button type="button" id="infoNext">›</button>
+        <button type="button" id="infoClose" data-t="close"></button>
+      </div>
+      <h3 id="infoTitle"></h3>
+      <div id="infoBody"></div>
+    </dialog>
+
+    <script type="module" src="magnet/main.js?v=5a56ee35"></script>
+  </body>
+</html>
