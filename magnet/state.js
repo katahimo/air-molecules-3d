@@ -11,6 +11,7 @@ export const app = {
   view: scene === null ? 'cut' : 'iron', // the magnet that is cut | iron and magnet
   iron: scene in SCENES ? scene : 'iron',
   step: Number.isInteger(asked) ? Math.min(ELECTRON, Math.max(0, asked)) : 0, // cuts so far (?cuts=9 or ?stage=domains)
+  seenLast: false, // the last step stays a riddle ("？") until it is reached
   auto: false, // go on cutting
   paused: false,
   compare: true, // things of a known size below the magnet, with lines that show the sizes

@@ -46,11 +46,12 @@ function refreshLabels() {
   $('auto').hidden = n >= ATOM;
   $('back').disabled = n === 0;
   $('pause').innerHTML = t.pause(app.paused);
-  $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, t.stages[k], k === stage)).join('');
+  app.seenLast ||= n === ELECTRON;
+  $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, k === 'electron' && !app.seenLast ? '？' : t.stages[k], k === stage)).join('');
   $('compareCtl').hidden = n === ELECTRON;
   $('compassCtl').hidden = n >= ATOM;
   $('glassCtl').hidden = n >= DOMAINS;
-  $('stageText').innerHTML = t.text[stage];
+  $('stageText').innerHTML = t.text[n === 0 ? 'whole' : stage];
   $('stageNote').innerHTML = t.note[stage];
 }
 function readIron(t) {
@@ -85,7 +86,7 @@ function readout() {
   show($('dimOwn'), t.own(n, size));
   if (thing) show($('dimOther'), t.things[thing]);
   show($('cuts'), t.cuts(Math.min(n, ATOM)));
-  show($('left'), t.leftOver(n));
+  show($('left'), n < STAGES.atoms ? '' : t.leftOver(n)); // where the way leads is not told before the atoms are seen
   show($('count'), t.count(n, many(atoms)));
   if (phase) show($('event'), t.phase[phase]);
   $('event').classList.toggle('on', Boolean(phase) && !app.auto);
