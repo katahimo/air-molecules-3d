@@ -1,11 +1,11 @@
 // Explanations opened by the ⓘ icons and the topic list: `detail` and `easy` versions.
 import { CLEAR_NOTE } from '../common/atoms.js';
-import { fmt } from '../water/format.js';
+import { degrees, duration, fmt } from '../common/format.js';
 import { FIG } from './figures.js';
-import { degrees, duration } from './format.js';
 import { heatShare, leaveRatio, speedAt, timeTo } from './growth.js';
 import { PS_PER_SECOND, sim } from './molecules.js';
 import { app } from './state.js';
+import { termList } from './terms.js';
 
 const live = (kind) => `<section class="live" data-live="${kind}"></section>`;
 const table = (head, rows) => `<div class="tbl"><table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -14,7 +14,7 @@ const gist = (s) => `<p class="gist"><b>ひとことで言うと</b>${s}</p>`;
 const TIMES = [[1e-8, '10 nm'], [1e-6, '1 µm'], [1e-3, '1 mm'], [1e-2, '1 cm'], [0.1, '10 cm'], [1, '1 m']];
 const perSecond = () => duration(sim.fast * PS_PER_SECOND * 1e-12);
 
-export const INFO = {
+const INFO = {
   detail: {
     growth: () => `
       ${gist('氷は、分子が一方的に積もって育つのではない。くっつく分子が、離れる分子よりわずかに多いことで育つ。')}
@@ -36,7 +36,7 @@ export const INFO = {
       <h4>表面のでこぼこ</h4>
       <p>分子は、隣に氷の分子が多い場所ほどくっつきやすく、離れにくい。どこにくっつくかは偶然で決まるため、表面はでこぼこしながら進む。</p>
       <h4>どれくらいの速さか</h4>
-      <p>−10 ℃ では、氷の表面は毎秒約 9.6 cm 進む（<a href="https://arxiv.org/abs/1308.6541" target="_blank" rel="noopener">Nistor ほか 2013</a>）。分子 1 層（約 0.37 nm）が増えるのに約 4 ナノ秒。この速さは、熱がすぐに逃げる薄い氷だけのもの。</p>
+      <p>−10 ℃ では、氷の表面は毎秒約 9.6 cm 進む。分子 1 層（約 0.37 nm）が増えるのに約 4 ナノ秒。この速さは、熱がすぐに逃げる薄い氷だけのもの。値の出典は「熱の逃げ方と凍る速さ」の項目。</p>
       <h4>よくある疑問</h4>
       <p><b>分子の速さが一定より遅くなると凍るのか？</b> 違う。同じ温度なら、氷の分子も水の分子も、動きのエネルギー（運動エネルギー）の平均は同じ。
       凍るかどうかを分けるのは、向きと位置が氷の並びに合い、隣と水素結合で落ち着くかどうか。冷やす役目は、落ち着く時に出た熱を運び去り、また離れてしまう分子を減らすこと。</p>
@@ -132,7 +132,8 @@ export const INFO = {
       <p>厚さが 10 倍になると、傾きも速さも 10 分の 1 になる。</p>
       <h4>分子が並ぶ速さ</h4>
       <div class="eq">v = β (0 ℃ − T<sub>i</sub>)</div>
-      <p>氷の表面が 0 ℃ より冷たいほど、分子は速く並ぶ。β は、分子の計算機実験で得られた値（10 ℃ 低いとき毎秒約 9.6 cm）から決めた。出典：Nistor, Markland, Berne（2013）<a href="https://arxiv.org/abs/1308.6541" target="_blank" rel="noopener">Interface limited growth of heterogeneously nucleated ice in supercooled water</a></p>
+      <p>氷の表面が 0 ℃ より冷たいほど、分子は速く並ぶ。β は、分子の計算機実験で得られた値（10 ℃ 低いとき毎秒約 9.6 cm）から決めた。</p>
+      <p class="src">出典：Nistor, Markland, Berne（2013）<a href="https://arxiv.org/abs/1308.6541" target="_blank" rel="noopener">Interface limited growth of heterogeneously nucleated ice in supercooled water</a>, arXiv</p>
       <p>とても薄い氷では、熱は一瞬で逃げる。すると今度は、分子が向きと位置を合わせて並ぶ作業のほうが間に合わなくなる。</p>
       <h4>2 つを合わせる</h4>
       <div class="eq">v = ${frac('0 ℃ − T<sub>s</sub>', '1/β + ρLh/k')}</div>
@@ -202,8 +203,19 @@ export const INFO = {
         <li>泡が育つ：まわりの空気を吸ってふくらみ、氷に追いつかれて閉じ込められる。</li>
         <li>空気が減った場所でまた濃くなり、次の泡が生まれる。</li>
       </ol>
+      <h4>泡が生まれる濃さと場所</h4>
+      <p>計算では、溶けられる量の 30 倍で泡が生まれ、押し出されずに氷に残る空気は 1 % とした。実験や論文の値は 3〜100 倍と幅が広い。泡は、水の中の粒の表面で生まれやすい。</p>
+      <p class="src">出典（濃さ、氷に残る空気）：Carte（1961）<a href="https://doi.org/10.1088/0370-1328/77/3/327" target="_blank" rel="noopener">Air Bubbles in Ice</a>, Proceedings of the Physical Society（値は Bari, Hallett の引用から）</p>
+      <p class="src">出典（濃さの幅）：Isabella ほか（2026）<a href="https://arxiv.org/abs/2601.15045" target="_blank" rel="noopener">Coupled gas and bubble dynamics at the solidification front</a>, arXiv</p>
+      <p class="src">出典（生まれる場所）：Maeno（1967）<a href="https://hdl.handle.net/2115/20297" target="_blank" rel="noopener">Air Bubble Formation in Ice Crystals</a>, Physics of Snow and Ice</p>
+      <h4>生まれた直後の育ち方</h4>
+      <p>泡は、まわりの水から広がってくる空気を吸って育つ。氷のすぐ前は空気が濃いので、泡に入る空気も多い。</p>
+      <p class="src">出典：Meijer ほか（2024）<a href="https://arxiv.org/abs/2402.06409" target="_blank" rel="noopener">Enhanced bubble growth near an advancing solidification front</a>, Journal of Fluid Mechanics</p>
       <h4>泡の形は凍る速さで決まる</h4>
       <p>速く凍ると、泡は卵形になる。長さは太さの約 2 倍で、後から凍った側が細い。ゆっくり凍ると、泡は氷と一緒に伸び続け、太さのほぼそろった細長い糸になる。伸びる向きは氷が育つ向きで、側面の近くでは横、底の近くでは上を向く。画面では向きを 1 本ずつ少しずらしている。ずれの大きさは仮定で、測った値ではない。実験では、1 秒に約 25 µm より遅いと糸が混ざり始め、約 5 µm より遅いとほぼ糸だけになる。さらに遅いと（1 秒に約 1.5 µm 以下）、泡はできない。</p>
+      <p class="src">出典：Bari, Hallett（1974）<a href="https://doi.org/10.3189/S0022143000023248" target="_blank" rel="noopener">Nucleation and Growth of Bubbles at an Ice–Water Interface</a>, Journal of Glaciology</p>
+      <p>卵形の泡は、氷に閉じ込められながら細くなり、丸い先で閉じる。計算では、実際の泡の先端で確かめられた形を使った。</p>
+      <p class="src">出典：Thiévenaz ほか（2025）<a href="https://doi.org/10.1073/pnas.2415027122" target="_blank" rel="noopener">On the shape of air bubbles trapped in ice</a>, PNAS</p>
       <div class="tbl"><table>
         <tr><th>ステンレス</th><th>泡の太さ</th><th>形</th><th>見え方</th></tr>
         <tr><td>−18 ℃</td><td>約 0.05 mm</td><td>卵形</td><td>細かく多い。白く濁る</td></tr>
@@ -221,15 +233,6 @@ export const INFO = {
       <p>泡の量と太さは、空気の広がりと泡の成長を別に計算した結果を使う。水に溶けた空気は 1 L に 13 mL（20 ℃ の水道水の約 7 割）とした。断面に近い泡は 1 個ずつ、奥の泡はまとめて白いかすみとして描く。泡が画面の点より小さいときは、かすみだけになる。拡大すると 1 個ずつ見える。</p>
       <p>1 個ずつの位置は偶然で決めた絵。糸の泡は、計算より短く描いている。泡が卵形にちぎれる条件は、実験の値に合わせた。</p>
       <p>澄んだ氷と水は光の曲がり方がほぼ同じ（屈折率 1.31 と 1.33）で、境目は本物ではほとんど見えない。画面では白い線で強調した。</p>
-      <h4>参考にした論文</h4>
-      <ul class="refs">
-        <li>泡の形・太さ・数と凍る速さ：Bari, Hallett（1974）<a href="https://doi.org/10.3189/S0022143000023248" target="_blank" rel="noopener">Nucleation and Growth of Bubbles at an Ice–Water Interface</a></li>
-        <li>泡が生まれる濃さ、氷に残る空気の割合：Carte（1961）<a href="https://doi.org/10.1088/0370-1328/77/3/327" target="_blank" rel="noopener">Air Bubbles in Ice</a>（値は Bari, Hallett の引用から）</li>
-        <li>泡の生まれる場所：Maeno（1967）<a href="https://hdl.handle.net/2115/20297" target="_blank" rel="noopener">Air Bubble Formation in Ice Crystals</a></li>
-        <li>泡の先の形：Thiévenaz ほか（2025）<a href="https://doi.org/10.1073/pnas.2415027122" target="_blank" rel="noopener">On the shape of air bubbles trapped in ice</a></li>
-        <li>生まれた直後の泡の育ち方：Meijer ほか（2024）<a href="https://arxiv.org/abs/2402.06409" target="_blank" rel="noopener">Enhanced bubble growth near an advancing solidification front</a></li>
-        <li>泡が生まれる濃さの幅：Isabella ほか（2026）<a href="https://arxiv.org/abs/2601.15045" target="_blank" rel="noopener">Coupled gas and bubble dynamics at the solidification front</a></li>
-      </ul>
       <p>計算方法、使った値、実験との差：<a href="https://github.com/katahimo/air-molecules-3d/blob/main/docs/ice-bubbles.md" target="_blank" rel="noopener">技術資料</a></p>`,
     model: `
       ${gist('厚さ・時間・凍る順番・増える体積は計算。泡の量と太さは目安の計算。分子の並ぶ位置は事前に決め、光は絵。')}
@@ -374,17 +377,22 @@ export const LIVE = {
       : '<h4>いまの画面の値</h4><p>製氷皿の場面を開くと、ここに数値を表示。</p>',
 };
 
-// order of the topics in the dialog: [key, title in detail mode, title in easy mode]
-export const TOPICS = [
-  ['growth', '氷が育つしくみ', '氷が 大きく なる しくみ'],
-  ['tip', '氷と水の境目で起きていること', '氷と 水の さかい目'],
-  ['steel', 'ステンレスの原子', 'ステンレスの つぶ'],
-  ['heat', '熱の逃げ方と凍る速さ', '熱と こおる 速さ'],
-  ['tray', '製氷皿の凍り方', 'お皿の 氷は どこから こおる？'],
-  ['swell', '体積の増加と盛り上がり', 'まん中が もり上がる わけ'],
-  ['cloud', '白い濁りと透明な氷', '氷の まん中が 白い わけ'],
-  ['time', '再生速度と氷ができる時間', '時間の 進み方'],
-  ['scale', 'スケール（引いていく大きさ）', 'どれくらい 大きく なるの？'],
-  ['model', '計算方法と簡略化', 'この モデルの きまり'],
-];
-export const topicTitle = ([, detail, easy]) => (app.textMode === 'easy' ? easy : detail);
+// order of the topics in the dialog: { key: titles }
+const TITLES = {
+  growth: { detail: '氷が育つしくみ', easy: '氷が 大きく なる しくみ' },
+  tip: { detail: '氷と水の境目で起きていること', easy: '氷と 水の さかい目' },
+  steel: { detail: 'ステンレスの原子', easy: 'ステンレスの つぶ' },
+  heat: { detail: '熱の逃げ方と凍る速さ', easy: '熱と こおる 速さ' },
+  tray: { detail: '製氷皿の凍り方', easy: 'お皿の 氷は どこから こおる？' },
+  swell: { detail: '体積の増加と盛り上がり', easy: 'まん中が もり上がる わけ' },
+  cloud: { detail: '白い濁りと透明な氷', easy: '氷の まん中が 白い わけ' },
+  time: { detail: '再生速度と氷ができる時間', easy: '時間の 進み方' },
+  scale: { detail: 'スケール（引いていく大きさ）', easy: 'どれくらい 大きく なるの？' },
+  model: { detail: '計算方法と簡略化', easy: 'この モデルの きまり' },
+};
+export const TOPICS = Object.keys(TITLES);
+export const topicTitle = (key) => TITLES[key][app.textMode];
+export function topicBody(key) {
+  const entry = INFO[app.textMode][key];
+  return (typeof entry === 'function' ? entry() : entry) + (app.textMode === 'detail' ? termList(key) : '');
+}

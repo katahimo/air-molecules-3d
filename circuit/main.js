@@ -1,7 +1,9 @@
+import { makeDialog } from '../common/dialog.js';
+import { TEXT_MODE_KEY, fillTexts, onTextMode, show } from '../common/page.js';
 import { CAP_F, CELL_V, E_CHARGE, M_PER_UNIT, PARTS, PRESETS, SETTINGS, SLOTS, advanceCaps, capState, conducts, driftSpeed, electronsPerSecond, isShort, part, resistance, sides, solve, switchDistance, voltsOver } from './circuit.js';
 import { energyLines } from './field.js';
 import { duration, texts } from './texts.js';
-import { listTopics } from './dialog.js';
+import { TOPICS, topicBody, topicTitle } from './info.js';
 import { emptyPicture, picture } from './pictures.js';
 import { makeView } from './scene.js';
 import { BatterySim } from './battery-sim.js';
@@ -11,7 +13,6 @@ import { CapSim } from './cap-sim.js';
 import { makeBatteryView, makeCapView, makeFilamentView, makeOhmView } from './micro-scene.js';
 
 const $ = (id) => document.getElementById(id);
-const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
 const LIGHT = 299792458 / M_PER_UNIT / 1e9; // units per ns
 const NS_PER_S = 0.15; // slow motion: ns shown in one second
 
@@ -43,11 +44,7 @@ const micro = { cell: makeBatteryView(view.renderer), bulb: makeFilamentView(vie
 const STEP_S = 6; // time for one step
 const SLOW_STEPS = [1, 1, 0.4, 0.4, 1]; // speed of the particles in each step
 const t = () => texts[app.mode];
-
-function setHtml(el, html) {
-  // the status is a live region: rewrite it only when the words change
-  if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
-}
+const dialog = makeDialog({ topics: TOPICS, title: (key) => topicTitle(key, app.mode), body: (key) => topicBody(key, app.mode) });
 
 const PART_OF = { ohm: 'coil' };
 // the explanation that goes with a kind of part, and the view that shows its inside
@@ -94,7 +91,7 @@ function updateMeters() {
   [...$('meters').children].forEach((el, i) => {
     el.hidden = inside ? i !== app.slot : !INSIDE[app.parts[i].kind];
     if (el.hidden) return;
-    setHtml(el, readings(i).join('<br />'));
+    show(el, readings(i).join('<br />'));
     const width = $('stage').clientWidth;
     if (inside) {
       el.style.transform = `translate(${width - 12}px, ${$('top').offsetTop + $('top').offsetHeight + 8}px) translate(-100%, 0)`;
@@ -142,13 +139,13 @@ function updateMicroHud() {
     note = app.step ? '' : amp ? (typeof words.note.on === 'string' ? words.note.on : words.note.on(filamentDrift(amp) * 1000)) : celsius > 100 ? '' : words.note.off;
   }
   $('status').classList.toggle('warn', warn);
-  setHtml($('status'), head);
-  setHtml($('speedNote'), note);
+  show($('status'), head);
+  show($('speedNote'), note);
   $('speedNote').hidden = !note;
 }
 
 // shows the circuit or the inside of a part at once
-function show(name) {
+function showView(name) {
   app.zoom = null;
   app.front = app.arrived = null;
   app.step = app.playing = 0;
@@ -166,13 +163,13 @@ function show(name) {
 function open(name) {
   if (name === (app.zoom?.to ?? app.view)) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    show(name);
+    showView(name);
     return;
   }
   const legs = [];
   const from = app.slot;
   if (app.view !== 'circuit') {
-    show('circuit');
+    showView('circuit');
     if (from !== null) view.jumpTo(from);
     legs.push({ slot: null, s: 0.9 });
     if (name !== 'circuit') legs.push({ slot: null, s: 0.3 }); // a short look at the whole circuit
@@ -192,7 +189,7 @@ function advanceZoom(dt) {
   zoom.legs.shift();
   zoom.f = 0;
   if (zoom.legs.length) view.startFlight(zoom.legs[0].slot);
-  else show(zoom.to);
+  else showView(zoom.to);
 }
 
 function updateHud() {
@@ -222,17 +219,17 @@ function updateHud() {
     if (!short && !melt && state !== 'rest') head = status[state];
     note = speedNote.cap(Math.abs(app.parts[i].volts), state === 'discharge' ? app.watched : null);
   }
-  setHtml($('status'), head);
-  setHtml($('speedNote'), note);
+  show($('status'), head);
+  show($('speedNote'), note);
 }
 
 function updateTimer() {
   const { front, arrived } = app;
   const { timer } = t();
   $('timer').hidden = !front && !arrived;
-  if (front?.phase === 'before') setHtml($('timer'), timer.before(Math.ceil(front.left)));
-  else if (front && front.ns < front.end) setHtml($('timer'), timer.on(front.ns, front.ns < NS_PER_S, 1e9 / NS_PER_S));
-  else if (front || arrived) setHtml($('timer'), timer.end((front ?? arrived).end, 1e9 / NS_PER_S));
+  if (front?.phase === 'before') show($('timer'), timer.before(Math.ceil(front.left)));
+  else if (front && front.ns < front.end) show($('timer'), timer.on(front.ns, front.ns < NS_PER_S, 1e9 / NS_PER_S));
+  else if (front || arrived) show($('timer'), timer.end((front ?? arrived).end, 1e9 / NS_PER_S));
   $('timer').classList.toggle('on', front?.phase !== 'before');
 }
 
@@ -257,7 +254,6 @@ function updatePanel() {
     b.classList.toggle('active', Number(b.dataset.step) === app.step);
     b.disabled = $('playBtn').disabled;
   }
-  for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.mode);
   for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === app.speedUp);
   document.querySelectorAll('#slots button').forEach((b, i) => {
     const { kind, cells } = app.parts[i];
@@ -279,7 +275,7 @@ function updatePanel() {
     b.classList.toggle('active', b.dataset.part === p.kind);
   }
   const action = { cell: app.editing && words.flip, switch: p.closed ? words.openSwitch : words.closeSwitch }[p.kind];
-  setHtml(
+  show(
     $('partInfo'),
     `<h2>${words.part[p.kind]}${p.kind === 'cell' && p.cells > 1 ? `×${p.cells}` : ''}${TOPIC_OF[p.kind] ? `<button type="button" class="info" data-info="${TOPIC_OF[p.kind]}" aria-label="解説"></button>` : ''}</h2><div class="row">` +
       (INSIDE[p.kind] ? `<button type="button" class="look" data-act="look">${words.look[p.kind]}</button>` : '') +
@@ -298,7 +294,7 @@ function updateNow() {
   else if (kind !== 'empty' && kind !== 'cell') now = app.front?.phase === 'spread' ? words.speedNote.front : words.partInfo(electronsPerSecond(amp), amp, sol.heat[app.chosen]);
   // the detailed words always give the numbers; those of a capacitor are among its own
   const numbers = kind !== 'cap' && !app.front && (app.mode === 'detail' || $('showNumbers').checked) ? readings(app.chosen).join('　') : '';
-  setHtml($('partNow'), [numbers, now].filter(Boolean).join('<br />'));
+  show($('partNow'), [numbers, now].filter(Boolean).join('<br />'));
 }
 
 // after any change of the parts
@@ -313,10 +309,10 @@ function rebuild() {
   view.setCircuit(app.parts, app.editing);
   // a free place can be chosen only while it is shown
   if (!app.editing && app.parts[app.chosen].kind === 'empty') choosePart();
-  if (app.zoom) return show('circuit');
+  if (app.zoom) return showView('circuit');
   if (app.view !== 'circuit') {
     app.slot = slotOf(app.view);
-    if (app.slot === null) return show('circuit');
+    if (app.slot === null) return showView('circuit');
   }
   updatePanel();
   updateHud();
@@ -349,10 +345,10 @@ function setStep(step, seconds = 0) {
 }
 
 function applyTexts() {
-  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t()[el.dataset.t];
+  fillTexts(t(), app.mode);
   const words = app.view === 'circuit' ? t() : t().micro[app.view];
   $('legend').innerHTML = words.legend;
-  listTopics(app.mode);
+  dialog.listTopics();
   $('viewInfo').dataset.info = app.view === 'circuit' ? 'current' : app.view;
   $('labels').innerHTML = (micro[app.view]?.labels ?? []).map(({ key }) => `<span>${words.labels[key]}</span>`).join('');
   updatePanel();
@@ -410,7 +406,7 @@ for (const b of document.querySelectorAll('#presets [data-preset]')) {
 }
 $('customBtn').insertAdjacentHTML('afterbegin', emptyPicture());
 $('customBtn').addEventListener('click', () => {
-  if (app.view !== 'circuit' || app.zoom) show('circuit');
+  if (app.view !== 'circuit' || app.zoom) showView('circuit');
   app.editing = !app.editing;
   const free = app.parts.findIndex((p) => p.kind === 'empty');
   if (app.editing && free >= 0) app.chosen = free;
@@ -427,18 +423,15 @@ for (const b of document.querySelectorAll('#speed button')) {
     updateHud();
   });
 }
-for (const b of document.querySelectorAll('#textMode button')) {
-  b.addEventListener('click', () => {
-    app.mode = b.dataset.mode;
-    localStorage.setItem(TEXT_MODE_KEY, app.mode);
-    applyTexts();
-  });
-}
+onTextMode((mode) => {
+  app.mode = mode;
+  applyTexts();
+});
 $('switchBtn').addEventListener('click', () => setAllSwitches(app.parts.some((p) => p.kind === 'switch' && !p.closed)));
 const BEFORE_S = 5; // countdown, to look at the circuit before the switch closes
 const AFTER_S = 4; // the clock stays that long after the end
 $('slowBtn').addEventListener('click', () => {
-  if (app.zoom) show('circuit');
+  if (app.zoom) showView('circuit');
   setAllSwitches(false);
   view.setPoles(app.parts, sides(app.parts, sol), switchDistance(app.parts.map((p) => ({ ...p, closed: true }))));
   app.front = { phase: 'before', left: BEFORE_S };

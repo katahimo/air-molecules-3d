@@ -4,28 +4,32 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>氷・水・水蒸気の分子モデル 3D</title>
-    <link rel="stylesheet" href="water/style.css?v=bd84fa27" />
+    <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
+    <link rel="stylesheet" href="common/stage.css?v=8ae70847" />
+    <link rel="stylesheet" href="water/style.css?v=0b40b44f" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./common/atoms.js": "./common/atoms.js?v=0bb63410",
+          "./common/dialog.js": "./common/dialog.js?v=ea65937f",
+          "./common/format.js": "./common/format.js?v=de67bd8e",
+          "./common/page.js": "./common/page.js?v=c7c036ac",
           "./water/cool-sim.js": "./water/cool-sim.js?v=4d06672a",
-          "./water/dialog.js": "./water/dialog.js?v=d282c346",
+          "./water/dialog.js": "./water/dialog.js?v=18189bbe",
           "./water/evap-sim.js": "./water/evap-sim.js?v=8885ff1f",
-          "./water/figures.js": "./water/figures.js?v=8e28afbd",
-          "./water/format.js": "./water/format.js?v=deea748d",
-          "./water/info.js": "./water/info.js?v=ef76a31c",
-          "./water/main.js": "./water/main.js?v=05b947bf",
+          "./water/figures.js": "./water/figures.js?v=905c110d",
+          "./water/info.js": "./water/info.js?v=4f4db09c",
+          "./water/main.js": "./water/main.js?v=beda4678",
           "./water/models.js": "./water/models.js?v=5b17cb00",
           "./water/phase-sim.js": "./water/phase-sim.js?v=afa133eb",
           "./water/physics.js": "./water/physics.js?v=a765f6b0",
           "./water/scene.js": "./water/scene.js?v=a5fbdcfc",
           "./water/sim.js": "./water/sim.js?v=b65a2c90",
-          "./water/state.js": "./water/state.js?v=76d37d76",
-          "./water/terms.js": "./water/terms.js?v=44cbd1bc",
-          "./water/texts.js": "./water/texts.js?v=5e3764f2"
+          "./water/state.js": "./water/state.js?v=9838d2d9",
+          "./water/terms.js": "./water/terms.js?v=213a37cf",
+          "./water/texts.js": "./water/texts.js?v=61613d84"
         }
       }
     </script>
@@ -160,13 +164,6 @@
       <h2 data-t="topicsTitle"></h2>
       <ul id="topicList"></ul>
     </section>
-    <section id="refs">
-      <h2>参考文献</h2>
-      <ul>
-        <li>原子の半径：Bondi（1964）<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">van der Waals Volumes and Radii</a>, Journal of Physical Chemistry</li>
-        <li>氷の水素の並び方と残余エントロピー：Pauling（1935）<a href="https://doi.org/10.1021/ja01315a102" target="_blank" rel="noopener">The Structure and Entropy of Ice and of Other Crystals with Some Randomness of Atomic Arrangement</a>, Journal of the American Chemical Society</li>
-      </ul>
-    </section>
     <div id="hint" data-t="hint"></div>
 
     <dialog id="infoDlg" aria-labelledby="infoTitle">
@@ -180,6 +177,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="water/main.js?v=05b947bf"></script>
+    <script type="module" src="water/main.js?v=beda4678"></script>
   </body>
 </html>

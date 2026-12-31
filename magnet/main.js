@@ -1,15 +1,15 @@
 // Entry point: controls, readouts and the animation loop.
-import { length } from '../ice/format.js';
-import { listTopics } from './dialog.js';
+import { makeDialog } from '../common/dialog.js';
+import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
+import { length } from '../common/format.js';
+import { TOPICS, topicBody, topicTitle } from './info.js';
 import { compared, deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
-import { TEXT_MODE_KEY, app } from './state.js';
+import { app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
-const show = (el, html) => {
-  if (el.innerHTML !== html) el.innerHTML = html;
-};
+const dialog = makeDialog({ topics: TOPICS, title: (key) => topicTitle(key, app.textMode), body: (key) => topicBody(key, app.textMode) });
 const button = (key, value, label, on) => `<button type="button" data-${key}="${value}" aria-pressed="${on}">${label}</button>`;
 function many(n) {
   if (n < 20) return `${Math.round(n)}`;
@@ -64,10 +64,7 @@ function readout() {
   // scale bar; one atom and one electron are diagrams without a scale
   $('scale').hidden = n >= ATOM;
   const px = pixelsPerUnit() / (lengthAt(n) / 4);
-  const len = 10 ** Math.floor(Math.log10(110 / px));
-  const nice = [5, 2, 1].find((k) => k * len * px <= 110) * len;
-  show($('scaleText'), length(nice, 1));
-  $('scaleBar').style.width = `${nice * px}px`;
+  showScale(px);
 }
 
 let last = performance.now();
@@ -123,19 +120,15 @@ for (const key of ['compare', 'lines', 'compasses', 'glass']) {
 }
 
 function applyTextMode() {
-  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+  fillTexts(tx(), app.textMode);
   document.title = tx().title.replace(/<rt>.*?<\/rt>|<[^>]+>/g, '');
-  listTopics(app.textMode);
-  for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.textMode);
+  dialog.listTopics();
   refreshLabels();
 }
-for (const b of document.querySelectorAll('#textMode button')) {
-  b.addEventListener('click', () => {
-    app.textMode = b.dataset.mode;
-    localStorage.setItem(TEXT_MODE_KEY, app.textMode);
-    applyTextMode();
-  });
-}
+onTextMode((mode) => {
+  app.textMode = mode;
+  applyTextMode();
+});
 addEventListener('resize', resize);
 
 labelled = app.step;

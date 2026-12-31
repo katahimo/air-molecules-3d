@@ -64,6 +64,13 @@ http://localhost:8000/ を開く。
 | ファイル | 内容 |
 |---|---|
 | `atoms.js` | 原子の球の材質と「分子を透明にする」スイッチ（説明文を含む）。`air_molecules.html`・`water/`・`ice/` が使う。スイッチの選択は localStorage（キー `airModelClear`）に保存され、3 ページで共有される。`?look=clear` で透明、`?look=solid` で不透明 |
+| `page.js` | 「くわしい」「やさしい」の選択と文言の書き込み、内容が変わったときだけ書き換える `show`、縮尺の線。`air_molecules.html` と 4 つのフォルダーが使う |
+| `dialog.js` | 解説の窓と話題の一覧。`circuit/`・`water/`・`ice/`・`magnet/` が使う。話題・題名・本文と、開いている間に更新する値を渡す |
+| `format.js` | 数値・長さ・時間の書式 |
+| `dialog.css` | ⓘ・話題の一覧・解説の窓の見た目。`dialog.js` を使う 4 ページが読み込む |
+| `stage.css` | 題名・操作欄・3D の枠・画面の数値の見た目。`water/`・`ice/`・`magnet/` のページが読み込む |
+
+各フォルダーの `style.css` には、そのページだけの見た目を書く。`common/` の CSS より後に読み込むので、同じ要素を上書きできる。
 
 ### water/ の構成
 
@@ -78,8 +85,7 @@ http://localhost:8000/ を開く。
 | `scene.js` | 3D 描画 |
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `info.js`・`figures.js`・`terms.js` | ⓘ の解説文と図、各話題の「記号と言葉」（くわしいのみ） |
-| `dialog.js` | 解説画面、動いている分子から計算する値 |
-| `format.js` | 数値の書式 |
+| `dialog.js` | 解説の窓に出す、動いている分子から計算する値 |
 | `style.css` | 見た目 |
 
 ### ice/ の構成
@@ -95,16 +101,16 @@ http://localhost:8000/ を開く。
 | `layer.js` | `macro.js` と `tray-view.js` に共通の描画（シェーダーの事前準備、画質） |
 | `tray-job.js`・`tray-worker.js` | 製氷皿の計算を別スレッドで先に始め、結果を温度ごとに残す。別スレッドを使えない環境では描画の合間に計算する |
 | `texts.js`・`info.js`・`terms.js`・`figures.js` | 画面の文言、解説文、記号と言葉、図 |
-| `dialog.js`・`format.js`・`state.js`・`main.js`・`style.css` | 解説画面、数値の書式、画面の状態、入口、見た目 |
+| `state.js`・`main.js`・`style.css` | 画面の状態、入口、見た目 |
 
-`water/` の `physics.js`・`sim.js`・`format.js` も使う。
+`water/` の `physics.js`・`sim.js` も使う。
 
 ### circuit/ の構成
 
 | ファイル | 内容 |
 |---|---|
 | `circuit.js` | 部品の配置、電流の計算、物理定数 |
-| `info.js`・`dialog.js` | 解説の文と、解説の窓（水のページと同じ操作） |
+| `info.js` | 解説の文 |
 | `flow.js` | 回路全体の自由電子の動き（角をなめらかに曲がり、枝分かれでは電流の比で進む） |
 | `pictures.js` | 回路の見本ボタンと「自由に組む」ボタンの絵 |
 | `field.js` | エネルギーの流れ（S = E × H）の計算 |
@@ -123,10 +129,10 @@ http://localhost:8000/ を開く。
 | `scene.js` | 3D 描画の全体、割る・近づく動き |
 | `pieces.js`・`ribbons.js` | 磁石・矢印・原子・電子・方位磁針、磁力線の帯 |
 | `things.js`・`ruler.js`・`things/` | 大きさを比べるものの寸法と選び方、寸法線の描画、絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。水の分子は `water/physics.js` の値で作る 3D モデル |
-| `texts.js`・`info.js`・`dialog.js` | 画面の文言、解説文、解説の窓 |
+| `texts.js`・`info.js` | 画面の文言、解説文 |
 | `state.js`・`main.js`・`style.css` | 画面の状態、入口、見た目 |
 
-`ice/format.js`・`water/physics.js` も使う。
+`water/physics.js` も使う。
 
 `common/`・`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
@@ -211,7 +217,7 @@ magnet.html
 
 詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js`、magnet.html では `magnet/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
-論文や資料の値を使ったページには、ページの下の「参考文献」（`#refs`）にリンクを載せる。
+論文や資料の値を使ったら、「くわしい」の解説の関連する箇所に出典（`class="src"`）のリンクを載せる。画面に常に見える参考文献の欄は作らない。
 
 ## 教材の追加手順
 

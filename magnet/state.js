@@ -1,10 +1,8 @@
 // Settings of the page that several modules read.
+import { firstTextMode } from '../common/page.js';
 import { ELECTRON, STAGES } from './steps.js';
 
-export const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
 const params = new URLSearchParams(location.search);
-const urlMode = params.get('mode');
-if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
 const asked = STAGES[params.get('stage')] ?? Number(params.get('cuts'));
 
 export const app = {
@@ -16,5 +14,5 @@ export const app = {
   compasses: false,
   glass: false, // look into the solid magnet
   plain: false, // step DOMAINS: iron that is not a magnet
-  textMode: localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail', // detail | easy
+  textMode: firstTextMode(), // detail | easy
 };

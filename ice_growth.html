@@ -4,27 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>水が凍るしくみ</title>
-    <link rel="stylesheet" href="ice/style.css?v=f9fd7c92" />
+    <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
+    <link rel="stylesheet" href="common/stage.css?v=8ae70847" />
+    <link rel="stylesheet" href="ice/style.css?v=65923289" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./common/atoms.js": "./common/atoms.js?v=0bb63410",
+          "./common/dialog.js": "./common/dialog.js?v=ea65937f",
+          "./common/format.js": "./common/format.js?v=de67bd8e",
+          "./common/page.js": "./common/page.js?v=c7c036ac",
           "./ice/bubbles.js": "./ice/bubbles.js?v=a8c0c622",
-          "./ice/dialog.js": "./ice/dialog.js?v=d60e08a9",
           "./ice/figures.js": "./ice/figures.js?v=90547c02",
-          "./ice/format.js": "./ice/format.js?v=b861ba99",
           "./ice/growth.js": "./ice/growth.js?v=11739819",
-          "./ice/info.js": "./ice/info.js?v=3d67b64c",
+          "./ice/info.js": "./ice/info.js?v=7afa91bc",
           "./ice/layer.js": "./ice/layer.js?v=ff9c6531",
           "./ice/macro.js": "./ice/macro.js?v=42086595",
-          "./ice/main.js": "./ice/main.js?v=34e630ed",
+          "./ice/main.js": "./ice/main.js?v=0c065f76",
           "./ice/molecules.js": "./ice/molecules.js?v=7c574016",
-          "./ice/state.js": "./ice/state.js?v=74b24d9f",
+          "./ice/state.js": "./ice/state.js?v=87c3506b",
           "./ice/steel.js": "./ice/steel.js?v=fcb40996",
           "./ice/terms.js": "./ice/terms.js?v=3b69df63",
-          "./ice/texts.js": "./ice/texts.js?v=e8c41522",
+          "./ice/texts.js": "./ice/texts.js?v=9113c0e6",
           "./ice/threads.js": "./ice/threads.js?v=c696ce92",
           "./ice/tray-job.js": "./ice/tray-job.js?v=0366eab5",
           "./ice/tray-view.js": "./ice/tray-view.js?v=d0d05f86",
@@ -32,7 +35,6 @@
           "./ice/tray.js": "./ice/tray.js?v=e356650e",
           "./ice/wall.js": "./ice/wall.js?v=b84d7b21",
           "./ice/zoom.js": "./ice/zoom.js?v=ddf7b307",
-          "./water/format.js": "./water/format.js?v=deea748d",
           "./water/physics.js": "./water/physics.js?v=a765f6b0",
           "./water/sim.js": "./water/sim.js?v=b65a2c90"
         }
@@ -92,18 +94,6 @@
       <h2 data-t="topicsTitle"></h2>
       <ul id="topicList"></ul>
     </section>
-    <section id="refs">
-      <h2>参考文献</h2>
-      <ul>
-        <li>分子が並ぶ速さ：Nistor, Markland, Berne（2013）<a href="https://arxiv.org/abs/1308.6541" target="_blank" rel="noopener">Interface limited growth of heterogeneously nucleated ice in supercooled water</a>, arXiv</li>
-        <li>泡の形・太さ・数と凍る速さ：Bari, Hallett（1974）<a href="https://doi.org/10.3189/S0022143000023248" target="_blank" rel="noopener">Nucleation and Growth of Bubbles at an Ice–Water Interface</a>, Journal of Glaciology</li>
-        <li>泡が生まれる濃さ、氷に残る空気の割合（値は Bari, Hallett の引用から）：Carte（1961）<a href="https://doi.org/10.1088/0370-1328/77/3/327" target="_blank" rel="noopener">Air Bubbles in Ice</a>, Proceedings of the Physical Society</li>
-        <li>泡の生まれる場所：Maeno（1967）<a href="https://hdl.handle.net/2115/20297" target="_blank" rel="noopener">Air Bubble Formation in Ice Crystals</a>, Physics of Snow and Ice</li>
-        <li>泡の先の形：Thiévenaz ほか（2025）<a href="https://doi.org/10.1073/pnas.2415027122" target="_blank" rel="noopener">On the shape of air bubbles trapped in ice</a>, PNAS</li>
-        <li>生まれた直後の泡の育ち方：Meijer ほか（2024）<a href="https://arxiv.org/abs/2402.06409" target="_blank" rel="noopener">Enhanced bubble growth near an advancing solidification front</a>, Journal of Fluid Mechanics</li>
-        <li>泡が生まれる濃さの幅：Isabella ほか（2026）<a href="https://arxiv.org/abs/2601.15045" target="_blank" rel="noopener">Coupled gas and bubble dynamics at the solidification front</a>, arXiv</li>
-      </ul>
-    </section>
     <div id="hint" data-t="hint"></div>
 
     <dialog id="infoDlg" aria-labelledby="infoTitle">
@@ -117,6 +107,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="ice/main.js?v=34e630ed"></script>
+    <script type="module" src="ice/main.js?v=0c065f76"></script>
   </body>
 </html>

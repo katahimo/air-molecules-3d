@@ -1,8 +1,7 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
 import { CLEAR_TEXT } from '../common/atoms.js';
-import { fmt } from '../water/format.js';
+import { clock, degrees, duration, fmt } from '../common/format.js';
 import { app } from './state.js';
-import { clock, degrees, duration } from './format.js';
 
 const infoIcon = (key) => `<button type="button" class="info" data-info="${key}" aria-label="解説"></button>`;
 const li = (items) => items.map((s) => `<li>${s}</li>`).join('');

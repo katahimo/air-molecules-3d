@@ -1,10 +1,11 @@
 // Entry point: controls, readouts and the animation loop.
+import { makeDialog } from '../common/dialog.js';
+import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
-import { TOPICS, topicTitle } from './info.js';
-import { showValues } from './dialog.js';
-import { length } from './format.js';
+import { LIVE, TOPICS, topicBody, topicTitle } from './info.js';
+import { length } from '../common/format.js';
 import { PS_PER_SECOND, camera, controls, follow, pixels, render, run, setup, sim } from './molecules.js';
-import { TEXT_MODE_KEY, app } from './state.js';
+import { app } from './state.js';
 import { tx } from './texts.js';
 import * as zoom from './zoom.js';
 
@@ -19,9 +20,6 @@ let ready = false;
 let state = null; // what zoom.frame() returned
 let phase = ''; // near: molecules at the steel | tip: molecules at the front of thick ice | way: between them and the tray | tray
 const atMolecules = () => phase === 'near' || phase === 'tip';
-const show = (el, html) => {
-  if (el.innerHTML !== html) el.innerHTML = html;
-};
 
 function refreshLabels() {
   const t = tx();
@@ -106,11 +104,7 @@ function readout(s) {
   show($('like'), s.held !== undefined ? t.calculating(Math.round(100 * s.held)) : phase === 'way' && zoom.rewinding() ? t.rewind : phase === 'way' && like ? t.like[like[2]] : '');
   show($('rate'), phase === 'tray' ? t.farSpeed(s.rate) : t.perSecond(s.rate));
   show($('count'), atMolecules() ? t.nearCount(sim, phase === 'near') : phase === 'way' ? t.wayCount(s) : t.trayCount(s));
-  // scale bar
-  const len = 10 ** Math.floor(Math.log10(110 / s.px));
-  const nice = [5, 2, 1].find((k) => k * len * s.px <= 110) * len;
-  show($('scaleText'), length(nice, 1));
-  $('scaleBar').style.width = `${nice * s.px}px`;
+  showScale(s.px);
 }
 let last = performance.now();
 function animate(now) {
@@ -124,19 +118,15 @@ function animate(now) {
 }
 
 function applyTextMode() {
-  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
+  fillTexts(tx(), app.textMode);
   document.title = tx().title;
-  $('topicList').innerHTML = TOPICS.map((t) => `<li><button type="button" data-info="${t[0]}">${topicTitle(t)}</button></li>`).join('');
-  for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.textMode);
+  dialog.listTopics();
   refreshLabels();
 }
-for (const b of document.querySelectorAll('#textMode button')) {
-  b.addEventListener('click', () => {
-    app.textMode = b.dataset.mode;
-    localStorage.setItem(TEXT_MODE_KEY, app.textMode);
-    applyTextMode();
-  });
-}
+onTextMode((mode) => {
+  app.textMode = mode;
+  applyTextMode();
+});
 for (const b of document.querySelectorAll('#viewMode button')) b.addEventListener('click', () => setView(b.dataset.view));
 $('out').addEventListener('click', () => {
   if (!ready) return;
@@ -190,7 +180,10 @@ function togglePause() {
 $('pause').addEventListener('click', togglePause);
 $('reset').addEventListener('click', restart);
 addEventListener('resize', zoom.resize);
-showValues(() => ({ sim, state, h: state?.h ?? sim.thick, steelC: app.steelC[app.view] }));
+// what the page shows now, for the values in the explanations
+const shownNow = () => ({ sim, state, h: state?.h ?? sim.thick, steelC: app.steelC[app.view] });
+const live = Object.fromEntries(Object.entries(LIVE).map(([key, html]) => [key, () => html(shownNow())]));
+const dialog = makeDialog({ topics: TOPICS, title: topicTitle, body: topicBody, live });
 
 phase = app.view === 'tray' ? 'tray' : 'near';
 applyTextMode();
