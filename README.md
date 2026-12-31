@@ -67,7 +67,7 @@ http://localhost:8000/ を開く。
 | `page.js` | 「くわしい」「やさしい」の選択と文言の書き込み、内容が変わったときだけ書き換える `show`、縮尺の線。`air_molecules.html` と 4 つのフォルダーが使う |
 | `dialog.js` | 解説の窓と話題の一覧。`circuit/`・`water/`・`ice/`・`magnet/` が使う。話題・題名・本文と、開いている間に更新する値を渡す |
 | `format.js` | 数値・長さ・時間の書式 |
-| `dialog.css` | ⓘ・話題の一覧・出典・解説の窓の見た目。`dialog.js` を使う 4 ページが読み込む |
+| `dialog.css` | ⓘ・話題の一覧・解説の窓の見た目。`dialog.js` を使う 4 ページが読み込む |
 | `stage.css` | 題名・操作欄・3D の枠・画面の数値の見た目。`water/`・`ice/`・`magnet/` のページが読み込む |
 
 各フォルダーの `style.css` には、そのページだけの見た目を書く。`common/` の CSS より後に読み込むので、同じ要素を上書きできる。
@@ -216,7 +216,7 @@ magnet.html
 
 詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js`、magnet.html では `magnet/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
-論文や資料の値を使ったページには、ページの下の「参考文献」（`#refs`）にリンクを載せる。
+論文や資料の値を使ったら、「くわしい」の解説の関連する箇所に出典（`class="src"`）のリンクを載せる。画面に常に見える参考文献の欄は作らない。
 
 ## 教材の追加手順
 
