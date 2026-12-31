@@ -114,15 +114,6 @@
 [hidden] {
   display: none !important;
 }
-.stageText button.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #1a5fb4;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
 .checks {
   display: flex;
   flex-wrap: wrap;

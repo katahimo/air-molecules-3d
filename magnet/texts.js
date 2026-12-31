@@ -11,7 +11,6 @@ const GENSHI = r('原子', 'げんし');
 const DENSHI = r('電子', 'でんし');
 const TETSU = r('鉄', 'てつ');
 const JIKU = r('磁区', 'じく');
-const toIron = (label) => `<button type="button" class="link" data-view="iron">${label}</button>`;
 const LINES = r('磁力線', 'じりょくせん');
 
 const TEXTS = {
@@ -86,7 +85,6 @@ const TEXTS = {
       ]),
       domains: li([
         '矢印 1 本は、その場所にある非常に多くの原子の磁石をまとめた向き。磁石の中では、向きがそろっている。',
-        `ふつうの鉄の中にも小さな磁石があるが、向きがそろっていない。${toIron('鉄と磁石の違いを見る')}`,
       ]),
       atoms: li([
         `球は鉄の原子、矢印は原子 1 個の磁石の向き。1 個 1 個が小さな磁石になっている。${infoIcon('align')}`,
@@ -179,7 +177,6 @@ const TEXTS = {
       ]),
       domains: li([
         `矢じるしは、中の 小さな ${JISHAKU}の 向き。みんな 同じ 向きだね。`,
-        `ふつうの ${TETSU}の 中は どう なって いるかな？ ${toIron('見て みよう')}`,
       ]),
       atoms: li([
         `玉は ${TETSU}の ${GENSHI}。1こ 1こが 小さな ${JISHAKU}だよ。${infoIcon('align')}`,

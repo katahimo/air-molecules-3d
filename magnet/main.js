@@ -140,8 +140,7 @@ function look(view, iron = app.iron) {
   Object.assign(app, { view, iron, auto: false, paused: false });
   refreshLabels();
 }
-// the tabs, and the links to the other view in the text
-$('magnet').addEventListener('click', (e) => {
+$('views').addEventListener('click', (e) => {
   const b = e.target.closest('[data-view]');
   if (b) look(b.dataset.view);
 });
