@@ -797,7 +797,7 @@
               <li><b>剛体分子</b>：結合距離・結合角を固定。分子振動は扱わない。振動の特性温度は N${MOLS} 約 3,400 K、O${MOLS} 約 2,300 K で、
               300 K では振動はほぼ励起されない。CO${MOLS} の変角振動は約 960 K と低く、300 K でも一部励起されるが、省略する。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
               <li><b>分子間力</b>：原子どうしに Lennard-Jones 型の力（近距離の斥力と遠距離の引力）を働かせる。引力の深さ ε/k<sub>B</sub> は N 37 K、O 49 K、Ar 120 K。
-              CO${MOLS} と H${MOLS}O は電荷による力も加える（TraPPE、TIP3P の値）。N${MOLS} と O${MOLS} の弱い電荷の偏りは省略する。引力があるため、冷やすと液体・固体になる。</li>
+              CO${MOLS} と H${MOLS}O は電荷による力も加える（<a href="https://doi.org/10.1002/aic.690470719" target="_blank" rel="noopener">TraPPE</a>、<a href="https://doi.org/10.1063/1.445869" target="_blank" rel="noopener">TIP3P</a> の値）。N${MOLS} と O${MOLS} の弱い電荷の偏りは省略する。引力があるため、冷やすと液体・固体になる。</li>
               <li><b>並進と回転のエネルギー交換</b>：分子が非球形のため、分子どうしの衝突でも壁との衝突でも、重心から外れた点に力が働き、
               並進と回転の間でエネルギーが移る。Ar は単原子の球で、回転のエネルギーをもたない。</li>
               <li><b>壁</b>：触れた原子を押し返すだけの平らな壁。引力はなく、熱もやり取りしない。</li>
@@ -809,7 +809,7 @@
           molecule: `
             <h3>分子の形と大きさ</h3>
             <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。結合した原子の球は互いに重なる。</p>
-            <h4>原子の van der Waals 半径（Bondi, 1964）</h4>
+            <h4>原子の van der Waals 半径（<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">Bondi, 1964</a>）</h4>
             <table>
               <tr><th>元素</th><th>半径</th><th>直径</th><th>表示上の半径</th><th>原子量</th></tr>
               <tr><td>O</td><td>1.52 Å</td><td>3.04 Å</td><td>1.52 cm</td><td>15.999</td></tr>
