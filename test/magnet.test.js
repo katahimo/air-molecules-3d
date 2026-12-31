@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
 import { ATOM, ATOMS, SHELLS, atomsAt, domains, lattice } from '../magnet/steps.js';
 
-const bar = { x: 0, half: 2, side: 0.5 };
-const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), half: 1, side: 0.5 }));
+const bar = { x: 0, y: 0, z: 0, half: 2, side: 0.5 };
+const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), y: 0, z: 0, half: 1, side: 0.5 }));
 const near = (a, b, tolerance, what) => assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a}, expected ${b}`);
 
 test('far away, a bar has the field of a point magnet of the same strength', () => {
@@ -47,6 +47,13 @@ test('two halves that touch have the field of the uncut magnet, and a gap opens 
   assert.ok(fieldAt(halves(4), left.x + 1.05, 0.7, 0)[1] > 0, 'and spreads out from it');
 });
 
+test('a bar split lengthwise into 4 parts that touch keeps its field', () => {
+  const parts = [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ x: 0, y: y / 4, z: z / 4, half: 2, side: 0.25 })));
+  const p = [1.4, 0.9, 0.3];
+  fieldAt(parts, ...p).forEach((b, i) => near(b, fieldAt([bar], ...p)[i], 1e-9, 'component'));
+  assert.equal(barLines(parts).filter((l) => l[0][0] === 0).length, barLines([bar]).filter((l) => l[0][0] === 0).length, 'as many lines');
+});
+
 test('field lines close: they leave at N, come back at S and go on inside', () => {
   const lines = barLines([bar]);
   const closed = lines.filter((l) => l[0][0] === 0 && l.at(-1)[0] === 0);
@@ -61,6 +68,11 @@ test('field lines close: they leave at N, come back at S and go on inside', () =
 test('26 halvings lead from 4 cm to one atom of iron, and the drawn atoms agree with the number', () => {
   near(atomsAt(0), (4 * 7.874 * 6.022e23) / 55.845, 0.01e23, 'atoms in 4 cm³');
   near(atomsAt(ATOM), 1, 0.2, 'atoms after the last cut');
+  // each cut makes 8 parts with the same number of atoms
+  for (let n = ATOMS; n < ATOM; n++) {
+    const { places } = lattice(n);
+    for (let c = 0; c < 8; c++) assert.equal(places.filter((p) => p.every((x, i) => x > 0 === Boolean((c >> i) & 1))).length, places.length / 8);
+  }
   for (let n = ATOMS; n < ATOM; n++) near(lattice(n).places.length / atomsAt(n), 1, 0.15, `atoms after ${n} cuts`);
 });
 

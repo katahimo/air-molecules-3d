@@ -545,6 +545,9 @@ rt {
   left: 50%;
   bottom: 74px;
   transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 94%;
   padding: 6px 18px;
   border-radius: 999px;
   background: #fff;

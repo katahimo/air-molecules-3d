@@ -1,8 +1,8 @@
-// The picture and the way from one step to the next: the piece breaks, one half comes closer, and its inside appears.
+// The picture and the way from one step to the next: the piece breaks, the half splits lengthwise into 4, and one of them comes closer.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { barLines, fieldAt, inside, pointLines } from './field.js';
-import { Bar, Compasses, LONE, contentsOf } from './pieces.js';
+import { Bar, Compasses, LONE, contentsOf, setOpacity } from './pieces.js';
 import { Ribbons } from './ribbons.js';
 import { app } from './state.js';
 import { ATOM, ATOMS, DOMAINS, ELECTRON } from './steps.js';
@@ -20,17 +20,22 @@ sun.position.set(3, 6, 8);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8090b0, 1.7), sun);
 
 const world = new THREE.Group(); // grows while the camera "comes closer"
-const whole = new Bar(4);
-const left = new Bar(2);
-const right = new Bar(2);
-world.add(whole, left, right);
+const whole = new Bar(4, 1);
+const left = new Bar(2, 1);
+const right = new Bar(2, 1);
+const SIDES = [[1, 1], [1, -1], [-1, 1], [-1, -1]]; // signs of y and z; the first one is looked at next
+const quarters = SIDES.map(() => new Bar(2, 0.5));
+const bars = [whole, left, right, ...quarters];
+world.add(...bars);
 const ribbons = new Ribbons();
 const compasses = new Compasses();
 scene.add(world, ribbons.mesh, compasses.mesh);
 
 const GAP = 1.1;
-// seconds: the piece breaks, both halves stay in view, one half comes closer
-const PACE = { careful: [1.1, 1.5, 1.4], quick: [0.45, 0.1, 0.5] };
+const SPREAD = 0.65; // between the 4 long parts
+// seconds: the piece breaks in half, both halves stay in view, one leaves, the other splits lengthwise, the 4 parts stay in view, one comes closer
+const PACE = { first: [1.1, 1.5, 0.8, 1.1, 1.3, 1.5], usual: [0.8, 0.8, 0.5, 0.8, 0.7, 1.1], quick: [0.35, 0.05, 0.1, 0.3, 0.05, 0.4] };
+const PHASES = ['half', 'half', 'half', 'quarter', 'quarter', 'zoom'];
 const CLOSER = 2.2; // s, from the atom to its electron
 const JUMP = 0.5; // s, to another stage
 
@@ -41,8 +46,11 @@ let time = 0;
 let shown = null; // what the field lines were computed for
 const smooth = (x) => THREE.MathUtils.smoothstep(x, 0, 1);
 
-const BAR = [{ x: 0, half: 2, side: 0.5 }];
-const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), half: 1, side: 0.5 }));
+const BAR = [{ x: 0, y: 0, z: 0, half: 2, side: 0.5 }];
+const HALF = [{ x: 0, y: 0, z: 0, half: 1, side: 0.5 }];
+const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), y: 0, z: 0, half: 1, side: 0.5 }));
+const quartersAt = (gap) => SIDES.map(([y, z]) => ({ x: 0, y: y * (0.25 + gap / 2), z: z * (0.25 + gap / 2), half: 1, side: 0.25 }));
+let seen = false; // the first cut takes its time
 function setLines(name, make, hidden = () => false) {
   if (name === shown) return;
   shown = name;
@@ -60,19 +68,16 @@ function show(contents, a, parent, x = 0, scale = 1) {
   contents.group.position.set(x, 0, 0);
   contents.group.scale.setScalar(scale);
   contents.opacity(a);
-  if (contents.left) {
-    contents.left.position.x = contents.right.position.x = 0;
-    contents.left.visible = contents.right.visible = true;
-  }
+  for (const part of contents.parts ?? []) part.position.set(0, 0, 0);
   contents.frame(time, plain);
 }
 
 function draw() {
-  for (const g of world.children.filter((c) => ![whole, left, right].includes(c))) world.remove(g);
+  for (const g of world.children.filter((c) => !bars.includes(c))) world.remove(g);
   world.scale.setScalar(1);
   world.position.set(0, 0, 0);
   ribbons.mesh.position.set(0, 0, 0);
-  for (const bar of [whole, left, right]) bar.visible = false;
+  for (const bar of bars) bar.visible = false;
   let magnets = step < ATOM ? BAR : null; // what the compasses feel
   let lineOpacity = 1;
 
@@ -99,36 +104,64 @@ function draw() {
     if (p >= 0.5) ribbons.mesh.position.copy(LONE).multiplyScalar(s * (1 - p)); // where the electron is now
     lineOpacity = p < 0.5 ? 1 - smooth(p * 4) : b;
   } else {
-    const [split, hold, zoom] = move.pace;
-    const gap = GAP * smooth(move.t / split);
-    const p = smooth((move.t - split - hold) / zoom);
+    // how far each part of the cut has come, 0..1
+    let rest = move.t;
+    const [split, , leave, spread, , zoom] = move.pace.map((d) => {
+      const x = smooth(rest / d);
+      rest -= d;
+      return x;
+    });
+    const gap = GAP * split;
+    const across = SPREAD * spread;
     const centre = 1 + gap / 2;
-    const s = 1 + p;
+    const side = 0.25 + across / 2;
+    const s = 1 + zoom;
+    // what comes to the middle of the picture: first the right half, then one of its 4 parts
     world.scale.setScalar(s);
-    world.position.x = -centre * s * p;
+    world.position.set(centre * leave, side * zoom, side * zoom).multiplyScalar(-s);
+    const glass = solidity(step);
     left.position.x = -centre;
     right.position.x = centre;
-    right.scale.set(1, 1 - p / 2, 1 - p / 2); // as thin as the shape of the next piece asks for
-    left.opacity(1 - smooth(p * 2.5), solidity(step));
-    right.opacity(step + 1 === ATOM ? 1 - p : 1, THREE.MathUtils.lerp(solidity(step), solidity(step + 1), p));
+    if (leave < 1) left.opacity(1 - leave, glass);
+    if (spread === 0) right.opacity(1, glass);
+    else
+      quarters.forEach((bar, i) => {
+        const [y, z] = SIDES[i];
+        bar.position.set(centre, y * side, z * side);
+        if (i) bar.opacity(1 - smooth(zoom * 2), glass);
+        else bar.opacity(step + 1 === ATOM ? 1 - zoom : 1, THREE.MathUtils.lerp(glass, solidity(step + 1), zoom));
+      });
     const now = contentsOf(step);
     const next = contentsOf(step + 1);
-    show(now, 1 - smooth(p * 1.5), world);
+    show(now, 1, world);
     if (now) {
-      now.left.position.x = -gap / 2;
-      now.right.position.x = gap / 2;
-      now.left.visible = p < 0.4;
+      for (const part of now.parts) {
+        const [x, y, z] = part.userData.corner;
+        part.position.set((x * gap) / 2, (y * across) / 2, (z * across) / 2);
+        const chosen = x === 1 && y === SIDES[0][0] && z === SIDES[0][1];
+        setOpacity(part, x < 0 ? 1 - leave : chosen ? 1 - smooth(zoom * 2 - 1) : 1 - smooth(zoom * 2));
+      }
+      now.group.visible = true;
     }
-    // the same kind of picture may be shown twice: then the old one simply changes into the new one at the end
-    if (next !== now) show(next, smooth(p * 1.5 - 0.5), world, centre, 0.5);
-    else if (now) now.opacity(p < 0.5 ? 1 - smooth(p * 2) : 0);
-    if (p < 0.6) {
+    if (next !== now) {
+      show(next, smooth(zoom * 2 - 1), world, centre, 0.5);
+      if (next) next.group.position.set(centre, side, side);
+    }
+
+    if (leave < 0.5) {
       setBarLines(`gap${gap.toFixed(2)}`, halves(gap), step);
-      lineOpacity = 1 - smooth(p * 3);
-      magnets = p === 0 ? halves(gap) : BAR;
+      ribbons.mesh.position.x = world.position.x;
+      lineOpacity = 1 - smooth(leave * 2);
+      magnets = leave === 0 ? halves(gap) : HALF;
+    } else if (zoom < 0.5) {
+      if (spread === 0) setBarLines('one half', HALF, step);
+      else setBarLines(`quarters${across.toFixed(2)}`, quartersAt(across), step);
+      ribbons.mesh.position.x = centre * (1 - leave);
+      lineOpacity = smooth(leave * 2 - 1) * (1 - smooth(zoom * 4));
+      magnets = spread === 0 ? HALF : quartersAt(across);
     } else {
       linesOf(step + 1);
-      lineOpacity = smooth((p - 0.6) / 0.4);
+      lineOpacity = smooth(zoom * 2 - 1);
       magnets = step + 1 < ATOM ? BAR : null;
     }
   }
@@ -138,7 +171,13 @@ function draw() {
   return magnets;
 }
 
-export const position = () => ({ step, moving: move?.kind ?? null, to: move?.to ?? step, plain, broken: move?.kind === 'cut' && move.t > 0.2 && move.t < move.pace[0] + move.pace[1] });
+// phase of a cut: half | quarter | zoom, or null
+function phase() {
+  if (move?.kind !== 'cut' || move.t < 0.2 * move.pace[0]) return null;
+  let rest = move.t;
+  return PHASES[move.pace.findIndex((d) => (rest -= d) < 0)] ?? null;
+}
+export const position = () => ({ step, moving: move?.kind ?? null, to: move?.to ?? step, phase: phase() });
 function finish() {
   if (move) step = move.to;
   move = null;
@@ -148,7 +187,8 @@ export function deeper(quick) {
   finish();
   if (step >= ELECTRON) return;
   plain = 0;
-  move = { kind: step === ATOM ? 'closer' : 'cut', to: step + 1, t: 0, pace: quick ? PACE.quick : PACE.careful };
+  move = { kind: step === ATOM ? 'closer' : 'cut', to: step + 1, t: 0, pace: quick ? PACE.quick : seen ? PACE.usual : PACE.first };
+  seen = true;
 }
 export function jump(to) {
   finish();
@@ -170,7 +210,7 @@ export function frame(dt) {
   const magnets = draw();
   ribbons.uniforms.width.value = 0.042 * THREE.MathUtils.clamp(camera.position.length() / 10.5, 0.5, 1.6);
   if (compasses.mesh.visible) {
-    const within = (x, y) => magnets.some((m) => Math.abs(x - m.x) < m.half + 0.2 && Math.abs(y) < m.side + 0.15);
+    const within = (x, y) => magnets.some((m) => Math.abs(x - m.x) < m.half + 0.2 && Math.abs(y - m.y) < m.side + 0.15);
     compasses.frame(dt, (x, y, z) => fieldAt(magnets, x, y, z), within);
   }
   renderer.render(scene, camera);
@@ -183,6 +223,6 @@ export function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  if (!placed) camera.position.set(0.16, 0.3, 1).setLength(Math.max(10.5, 14 / camera.aspect));
+  if (!placed) camera.position.set(0.42, 0.58, 1).setLength(Math.max(10.5, 14 / camera.aspect));
   placed = true;
 }
