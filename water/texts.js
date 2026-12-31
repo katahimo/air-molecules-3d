@@ -1,4 +1,5 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
+import { CLEAR_TEXT } from '../common/atoms.js';
 import { DENSE_MAX_PS, app, tooFast } from './state.js';
 import { fmt, formatJaNumber } from './format.js';
 
@@ -108,6 +109,7 @@ const TEXTS = {
       '氷は格子点へのばね、水は Lennard-Jones 力、水蒸気は反発力だけで計算し、0 ℃ と 100 ℃ で 1 分子ずつ切り替える。液体の分子には箱の底へ集める弱い力を加えている。',
     speedLbl: '再生速度',
     smallLbl: '原子を縮小表示（配置を見る）',
+    clearLbl: CLEAR_TEXT.detail,
     reset: 'リセット',
     hint: 'ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
     iceTitle: '氷 Ih（−10 ℃）',
@@ -230,6 +232,7 @@ const TEXTS = {
     morphNote: '床の ますめは、どの ときも 同じ 大きさ（10 cm）。ますめが 小さく 見えるほど、遠くから 見ている。本当に とけたり ふっとうしたり する 時間は、もっと 長い。',
     speedLbl: 'スローモーション',
     smallLbl: 'つぶを 小さく して ならび方を 見る',
+    clearLbl: CLEAR_TEXT.easy,
     reset: 'はじめから',
     hint: 'マウスで ドラッグすると 回せます / ホイールで 近づく・はなれる / スペースキーで とめる',
     iceTitle: '氷（−10 ℃）',

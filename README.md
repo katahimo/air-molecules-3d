@@ -59,6 +59,12 @@ http://localhost:8000/ を開く。
 - ライブラリは import map で unpkg から読み込む
 - air_quiz.html は 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/`、magnet.html は `magnet/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
 
+### common/ の構成
+
+| ファイル | 内容 |
+|---|---|
+| `atoms.js` | 原子の球の材質と「分子を透明にする」スイッチ（説明文を含む）。`air_molecules.html`・`water/`・`ice/` が使う。スイッチの選択は localStorage（キー `airModelClear`）に保存され、3 ページで共有される。`?look=clear` で透明、`?look=solid` で不透明 |
+
 ### water/ の構成
 
 | ファイル | 内容 |
@@ -121,7 +127,7 @@ http://localhost:8000/ を開く。
 
 `ice/format.js`・`water/physics.js` も使う。
 
-`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+`common/`・`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 

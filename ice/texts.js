@@ -1,4 +1,5 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
+import { CLEAR_TEXT } from '../common/atoms.js';
 import { fmt } from '../water/format.js';
 import { app } from './state.js';
 import { clock, degrees, duration } from './format.js';
@@ -37,6 +38,7 @@ const TEXTS = {
     sizeLbl: '分子の数',
     size: (n) => `約 ${n}`,
     smallLbl: '原子を縮小表示',
+    clearLbl: CLEAR_TEXT.detail,
     markLbl: '氷の分子の目印',
     mark: (on) => (on ? '光らせる' : 'なし'),
     pause: (p) => (p ? '再開' : '一時停止'),
@@ -109,6 +111,7 @@ const TEXTS = {
     sizeLbl: 'つぶの 数',
     size: (n) => `やく ${n}`,
     smallLbl: 'つぶを 小さく',
+    clearLbl: CLEAR_TEXT.easy,
     markLbl: '氷の つぶの しるし',
     mark: (on) => (on ? '光らせる' : 'なし'),
     pause: (p) => (p ? 'うごかす' : 'とめる'),

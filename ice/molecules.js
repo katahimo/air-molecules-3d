@@ -1,6 +1,7 @@
 // The wall of molecules: drawing and camera. The motion is in wall.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BEHIND_ATOMS, atomMaterial, atomMesh, isClear } from '../common/atoms.js';
 import { R_H, R_O } from '../water/physics.js';
 import { app } from './state.js';
 import { makeSteel } from './steel.js';
@@ -30,12 +31,13 @@ export const render = () => renderer.render(scene, camera);
 export const pixels = (dist) => canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist);
 
 const sphere = new THREE.SphereGeometry(1, 12, 8);
-const COLORS = { o: 0xd42020, h: 0xf4f4f4 };
 // The colour stays that of the atom. With the mark on, `mark` (0 water, 1 ice, more: just frozen) changes only how the light plays on it.
 const marked = { value: 0 };
 function material(color) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  const m = atomMaterial({ color });
+  const ball = m.onBeforeCompile;
   m.onBeforeCompile = (shader) => {
+    ball(shader);
     shader.uniforms.marked = marked;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float mark;\nvarying float vMark;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = mark;');
     shader.fragmentShader = shader.fragmentShader
@@ -43,11 +45,13 @@ function material(color) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.9, 0.16, min(vMark, 1.0)), marked);')
       .replace('#include <opaque_fragment>', `
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
-        outgoingLight += marked * vMark * (0.3 * diffuseColor.rgb + 0.3 * rim);
+        outgoingLight += marked * vMark * (0.3 + 0.3 * clearBall) * (diffuseColor.rgb + rim);
         #include <opaque_fragment>`);
   };
   return m;
 }
+const matO = material(0xd42020);
+const matH = material(0xf4f4f4);
 export const PS_PER_SECOND = 2; // motion of the molecules: ps per second on the screen
 let steelTime = 0; // ps
 export let sim, view;
@@ -65,24 +69,22 @@ export function setup(base = 0) {
   for (const m of [meshO, meshH, plate, water, inner]) if (m) scene.remove(m);
   for (const m of [meshO, meshH]) {
     m?.geometry.dispose();
-    m?.material.dispose();
     m?.dispose();
   }
   plate?.dispose();
   sim = new WallSim(app.size, app.steelC.zoom, base, base ? sim : null);
   sim.fast = app.fast * sim.boost;
-  const make = (n, color) => {
-    const m = new THREE.InstancedMesh(sphere.clone(), material(color), n);
+  const make = (n, material) => {
+    const m = atomMesh(sphere.clone(), material, n);
     m.instanceMatrix.array.fill(0);
     for (let k = 0; k < n; k++) m.instanceMatrix.array[16 * k + 15] = 1;
     m.geometry.setAttribute('mark', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false;
     scene.add(m);
     return m;
   };
-  meshO = make(sim.cap, COLORS.o);
-  meshH = make(2 * sim.cap, COLORS.h);
+  meshO = make(sim.cap, matO);
+  meshH = make(2 * sim.cap, matH);
   const { y, z } = frame();
   plate = makeSteel(y, z);
   plate.visible = !base;
@@ -90,14 +92,13 @@ export function setup(base = 0) {
   // drawn before the molecules, behind them: nothing may lie over them and change their colours
   const box = (color, opacity) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1, y + 0.8, z + 0.8), new THREE.MeshBasicMaterial({ color, opacity, blending: THREE.CustomBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.renderOrder = -1;
+    m.renderOrder = BEHIND_ATOMS;
     return m;
   };
   water = box(0x3d8fe0, 0.1);
   inner = box(0xa8e4ff, 0.16); // the ice that goes on towards the steel
   inner.scale.x = 12;
   inner.position.set(-6.2, y / 2, z / 2);
-  inner.visible = base > 0;
   scene.add(water, inner);
   view = fit();
   controls.target.copy(view.target);
@@ -172,8 +173,10 @@ function draw(ran) {
     m.instanceMatrix.needsUpdate = m.geometry.attributes.mark.needsUpdate = true;
   }
   // the water that is there but not drawn as molecules
-  const x0 = sim.front / 10;
-  const x1 = Math.max(sim.size[0] / 10 + 2.5, x0 + 2);
+  // behind clear molecules it reaches back over the ice too: a change of background would look like a change of the molecules
+  const x0 = !isClear() ? sim.front / 10 : plate.visible ? 0 : -12;
+  inner.visible = !plate.visible && !isClear();
+  const x1 = Math.max(sim.size[0] / 10 + 2.5, sim.front / 10 + 2);
   water.scale.x = x1 - x0;
   water.position.set((x0 + x1) / 2, sim.size[1] / 20, sim.size[2] / 20);
   steelTime += ran;

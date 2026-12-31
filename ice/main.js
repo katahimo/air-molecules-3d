@@ -1,4 +1,5 @@
 // Entry point: controls, readouts and the animation loop.
+import { clearSwitch } from '../common/atoms.js';
 import { TOPICS, topicTitle } from './info.js';
 import { showValues } from './dialog.js';
 import { length } from './format.js';
@@ -38,7 +39,7 @@ function refreshLabels() {
   $('stageNote').innerHTML = t.note[phase];
   for (const el of document.querySelectorAll('[data-fast]')) el.textContent = t.times(app.fast * (sim?.boost ?? 1));
   $('out').hidden = app.view === 'tray';
-  $('markRow').hidden = $('sizeCtl').hidden = $('smallCtl').hidden = !near;
+  $('markRow').hidden = $('sizeCtl').hidden = $('smallCtl').hidden = $('clearCtl').hidden = !near;
   $('seekRow').hidden = phase !== 'tray';
 }
 function setPhase(next) {
@@ -160,13 +161,16 @@ $('size').addEventListener('change', () => {
   app.size = $('size').value.split(',').map(Number);
   restart();
 });
+// show a change in the picture that stands still
+const redraw = () => app.paused && !zoom.isOpen() && run(0, 0);
 $('mark').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mark]');
   if (!b) return;
   app.mark = Boolean(b.dataset.mark);
-  if (app.paused && !zoom.isOpen()) run(0, 0); // show it in the picture that stands still
+  redraw();
   refreshLabels();
 });
+clearSwitch($('clear'), redraw);
 $('small').addEventListener('change', () => {
   app.small = $('small').checked;
 });

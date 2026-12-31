@@ -12,9 +12,10 @@ export const PAGES = { 'air_molecules.html': 'air', 'circuit.html': 'circuit', '
 
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 export const current = (page) => read(page);
-// the scripts of a folder and the ones they import from other folders
-function scriptsOf(folder) {
+// the scripts of a folder, and the ones that the page and they import from other folders
+function scriptsOf(folder, page) {
   const found = new Set(readdirSync(new URL(`${folder}/`, root)).filter((f) => f.endsWith('.js')).map((f) => `${folder}/${f}`));
+  for (const [, from] of read(page).matchAll(/from '\.\/([\w./-]+\.js)'/g)) found.add(from);
   for (const path of found) // grows while it is read
     for (const [, from] of read(path).matchAll(/from '(\.\.?\/[\w./-]+\.js)'/g)) found.add(new URL(from, new URL(path, root)).href.slice(root.href.length));
   return [...found].sort();
@@ -26,7 +27,7 @@ export function stamped(page) {
     // the import map also renames what the scripts import from each other
     .replace(/(<script type="importmap">)([\s\S]*?)(<\/script>)/, (_, open, json, close) => {
       const imports = Object.fromEntries(Object.entries(JSON.parse(json).imports).filter(([key]) => !key.startsWith('./')));
-      for (const path of scriptsOf(folder)) imports[`./${path}`] = `./${address(path)}`;
+      for (const path of scriptsOf(folder, page)) imports[`./${path}`] = `./${address(path)}`;
       return `${open}\n${JSON.stringify({ imports }, null, 2).replace(/^/gm, '      ')}\n    ${close}`;
     })
     .replace(new RegExp(`((?:href|src)=")(${folder}/[\\w-]+\\.(?:css|js))(?:\\?v=\\w+)?"`, 'g'), (_, attr, path) => `${attr}${address(path)}"`);
