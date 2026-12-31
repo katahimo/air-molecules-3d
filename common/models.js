@@ -146,9 +146,10 @@ function yen1(renderer) {
   return thing('yen1', [body, face], -0.5, rock(-0.25, 0.4));
 }
 
-// a piece of a hair with its overlapping scales
+// a piece of a hair with its overlapping scales. It leans to the viewer, so that the cut end shows what is inside.
 function hair(renderer) {
-  const LONG = 3.2;
+  const LONG = 3.4;
+  const LEAN = 0.5;
   const SCALE = 0.13; // from edge to edge along the hair
   const g = new THREE.CylinderGeometry(0.5, 0.5, LONG, 180, 420, true);
   g.deleteAttribute('uv');
@@ -159,19 +160,64 @@ function hair(renderer) {
     const k = p.y / SCALE + 1.7 * wave;
     return k - Math.floor(k); // 0 below an edge, 1 at the edge
   };
-  const mesh = new THREE.Mesh(
-    shaped(
-      g,
-      (p) => {
-        const e = edge(p);
-        const out = 0.974 + 0.026 * e * smoothstep(1 - e, 0, 0.09) + 0.006 * noise(20 * p.x, 4 * p.y, 20 * p.z);
-        return p.set(p.x * out, p.y, p.z * out);
-      },
-      (p) => mix(0x2a1509, 0x6b4024, 0.25 + 0.5 * edge(p) + 0.35 * (noise(6 * p.x, 2 * p.y, 6 * p.z) - 0.5))
-    ),
+  const outside = (p) => {
+    const e = edge(p);
+    const out = 0.974 + 0.026 * e * smoothstep(1 - e, 0, 0.09) + 0.006 * noise(20 * p.x, 4 * p.y, 20 * p.z);
+    return p.set(p.x * out, p.y, p.z * out);
+  };
+  const side = new THREE.Mesh(
+    shaped(g, outside, (p) => mix(0x2a1509, 0x6b4024, 0.25 + 0.5 * edge(p) + 0.35 * (noise(6 * p.x, 2 * p.y, 6 * p.z) - 0.5))),
     surface(renderer, { vertexColors: true, roughness: 0.42, envMapIntensity: 0.6 })
   );
-  return thing('hair', [mesh], -LONG / 2, (o, time) => (o.rotation.y = 0.15 * time));
+  // the cut end reaches exactly to the scales
+  const end = new THREE.CircleGeometry(0.5, 180).rotateX(-Math.PI / 2).translate(0, LONG / 2, 0);
+  shaped(end, (p) => (Math.hypot(p.x, p.z) > 0.4 ? outside(p) : p));
+  const map = new THREE.CanvasTexture(hairSection());
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const cut = new THREE.Mesh(end, surface(renderer, { map, bumpMap: map, bumpScale: 1.5, roughness: 0.7, envMapIntensity: 0.6 }));
+  const turning = new THREE.Group();
+  turning.add(side, cut);
+  // the far rim of the cut end is the highest point
+  return thing('hair', [turning], -(LONG / 2) * Math.cos(LEAN) - 0.5 * Math.sin(LEAN), (o, time) => {
+    o.rotation.x = LEAN;
+    o.position.z = -(LONG / 2) * Math.sin(LEAN); // the cut end stays at the depth of the line that measures it
+    turning.rotation.y = 0.15 * time;
+  });
+}
+// the cut end of a hair: the thin scales in layers around it, the cortex with its grains of pigment, the loose medulla in the middle
+function hairSection() {
+  const N = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const g = canvas.getContext('2d');
+  const image = g.createImageData(N, N);
+  const [light, dark, pale, core] = [0x7d4c2b, 0x54301a, 0xb98f66, 0x1c0d06].map((c) => new THREE.Color(c));
+  const c = new THREE.Color();
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const [x, y] = [(2 * i) / N - 1, (2 * j) / N - 1];
+      const r = Math.hypot(x, y);
+      if (r > 1.01) continue;
+      const uneven = noise(4 * x + 9, 4 * y, 2) - 0.5;
+      c.copy(dark).lerp(light, smoothstep(noise(38 * x, 38 * y, 1), 0.2, 0.8)); // bundles of fibres
+      const layer = (r + 0.012 * uneven - 0.9) / 0.0165; // 6 layers of scales
+      if (layer > 0) c.copy(pale).multiplyScalar(layer % 1 < 0.28 ? 0.35 : 0.9);
+      const inner = r + 0.09 * uneven + 0.05 * (noise(14 * x, 14 * y, 7) - 0.5);
+      c.lerp(core, (1 - smoothstep(inner, 0.13, 0.17)) * (0.55 + 0.45 * smoothstep(noise(28 * x, 28 * y, 5), 0.35, 0.6)));
+      const rgb = c.getHex();
+      image.data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], 4 * (j * N + i));
+    }
+  g.putImageData(image, 0, 0);
+  g.fillStyle = 'rgba(18,8,3,0.8)';
+  for (let i = 0; i < 1500; i++) {
+    const r = 0.18 + 0.69 * Math.sqrt(hash(i, 1, 3)); // more of them towards the outside
+    const a = TAU * hash(i, 2, 3);
+    g.beginPath();
+    g.ellipse((N / 2) * (1 + r * Math.cos(a)), (N / 2) * (1 + r * Math.sin(a)), 1 + 1.2 * hash(i, 4, 3), 1 + 0.8 * hash(i, 5, 3), a, 0, TAU);
+    g.fill();
+  }
+  return canvas;
 }
 
 function sandGrain(renderer) {
