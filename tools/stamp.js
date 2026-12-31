@@ -30,7 +30,7 @@ export function stamped(page) {
       for (const path of scriptsOf(folder, page)) imports[`./${path}`] = `./${address(path)}`;
       return `${open}\n${JSON.stringify({ imports }, null, 2).replace(/^/gm, '      ')}\n    ${close}`;
     })
-    .replace(new RegExp(`((?:href|src)=")(${folder}/[\\w-]+\\.(?:css|js))(?:\\?v=\\w+)?"`, 'g'), (_, attr, path) => `${attr}${address(path)}"`);
+    .replace(new RegExp(`((?:href|src)=")((?:common|${folder})/[\\w-]+\\.(?:css|js))(?:\\?v=\\w+)?"`, 'g'), (_, attr, path) => `${attr}${address(path)}"`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const page of Object.keys(PAGES)) writeFileSync(new URL(page, root), stamped(page));
