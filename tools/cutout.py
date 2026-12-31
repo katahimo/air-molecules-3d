@@ -1,4 +1,4 @@
-"""Cuts the pictures for magnet/things/ out of the ones of katahimo/weight-ranking, which were made on white.
+"""Cuts the pictures for common/things/ out of the ones of katahimo/weight-ranking, which were made on white.
 
     python tools/cutout.py <folder of weight-ranking>/public/img/items
 
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 SOURCE = Path(sys.argv[1])
-TARGET = Path(__file__).parent.parent / 'magnet' / 'things'
+TARGET = Path(__file__).parent.parent / 'common' / 'things'
 
 # white: pixels whose darkest channel is above this are background, where they touch the outside or fill `least` pixels
 # dark: pixels of the thing itself are darker than this; brighter ones near the outline are mixed with white

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
-import { ATOM, ATOMS, SHELLS, atomsAt, domains, lengthAt, lattice } from '../magnet/steps.js';
-import { THINGS, thingFor } from '../magnet/things.js';
+import { ATOM, ATOMS, SHELLS, atomsAt, domains, lengthAt, lattice, thingFor } from '../magnet/steps.js';
+import { LARGEST, THINGS, THING_NAMES, thingLike } from '../common/things.js';
 
 const bar = { x: 0, y: 0, z: 0, half: 2, side: 0.5 };
 const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), y: 0, z: 0, half: 1, side: 0.5 }));
@@ -93,7 +93,16 @@ test('until one atom is left, something of a known size fits next to the magnet,
     last = size;
     const ratio = size / lengthAt(n);
     assert.ok(ratio > 0.04 && ratio <= 1.65, `${name} is ${ratio} times as large as the magnet`);
-    if (!thread && !model) assert.ok(existsSync(new URL(`../magnet/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
+    if (!thread && !model) assert.ok(existsSync(new URL(`../common/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
   }
   assert.equal(thingFor(ATOM), null);
+});
+
+test('at every scale from molecules to an ice tray there is a thing to compare with, never too large', () => {
+  for (let length = 4e-10; length < 0.05; length *= 1.1) {
+    const name = thingLike(length);
+    assert.ok(THINGS[name].size <= LARGEST * length, `${name} at ${length} m`);
+    for (const mode of ['detail', 'easy']) assert.ok(THING_NAMES[mode][name]);
+  }
+  assert.equal(thingLike(1e-10), null);
 });

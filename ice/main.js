@@ -1,4 +1,5 @@
 // Entry point: controls, readouts and the animation loop.
+import { makeCompare } from '../common/compare.js';
 import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
@@ -16,6 +17,7 @@ const SIZES = [['12,4,7', '2,700'], ['22,5,11', '1 万'], ['44,5,11', '2 万']];
 const STEEL = { zoom: [-10, -5, -2], tray: [-18, -10, -5, -2] }; // °C
 const LIKE = [[3e-4, 8e-4, 'lead'], [5e-5, 1.5e-4, 'hair'], [5e-6, 1.2e-5, 'cell'], [7e-7, 3e-6, 'germ'], [6e-8, 2e-7, 'virus']]; // m
 
+const compare = makeCompare($('thing'));
 let ready = false;
 let state = null; // what zoom.frame() returned
 let phase = ''; // near: molecules at the steel | tip: molecules at the front of thick ice | way: between them and the tray | tray
@@ -105,6 +107,7 @@ function readout(s) {
   show($('rate'), phase === 'tray' ? t.farSpeed(s.rate) : t.perSecond(s.rate));
   show($('count'), atMolecules() ? t.nearCount(sim, phase === 'near') : phase === 'way' ? t.wayCount(s) : t.trayCount(s));
   showScale(s.px);
+  compare(app.compare ? s.px : 0, app.textMode);
 }
 let last = performance.now();
 function animate(now) {
@@ -161,6 +164,8 @@ $('mark').addEventListener('click', (e) => {
   refreshLabels();
 });
 clearSwitch($('clear'), redraw);
+$('compare').checked = app.compare;
+$('compare').addEventListener('change', () => (app.compare = $('compare').checked));
 $('small').addEventListener('change', () => {
   app.small = $('small').checked;
 });

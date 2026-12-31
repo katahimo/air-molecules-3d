@@ -67,6 +67,8 @@ http://localhost:8000/ を開く。
 | `page.js` | 「くわしい」「やさしい」の選択と文言の書き込み、内容が変わったときだけ書き換える `show`、縮尺の線。`air_molecules.html` と 4 つのフォルダーが使う |
 | `dialog.js` | 解説の窓と話題の一覧。`circuit/`・`water/`・`ice/`・`magnet/` が使う。話題・題名・本文と、開いている間に更新する値を渡す |
 | `format.js` | 数値・長さ・時間の書式 |
+| `things.js`・`things/` | 大きさを比べる身近なものの寸法・名前・選び方と絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。`ice/`・`magnet/` が使う |
+| `compare.js` | 縮尺の線の上に、身近なものを画面と同じ倍率で出す。`ice/` が使う |
 | `dialog.css` | ⓘ・話題の一覧・解説の窓の見た目。`dialog.js` を使う 4 ページが読み込む |
 | `stage.css` | 題名・操作欄・3D の枠・画面の数値の見た目。`water/`・`ice/`・`magnet/` のページが読み込む |
 
@@ -128,7 +130,7 @@ http://localhost:8000/ を開く。
 | `steps.js` | 割った回数ごとの長さと原子の数、磁区・原子・電子の並び |
 | `scene.js` | 3D 描画の全体、割る・近づく動き |
 | `pieces.js`・`ribbons.js` | 磁石・矢印・原子・電子・方位磁針、磁力線の帯 |
-| `things.js`・`ruler.js`・`things/` | 大きさを比べるものの寸法と選び方、寸法線の描画、絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。水の分子は `water/physics.js` の値で作る 3D モデル |
+| `ruler.js` | 磁石の下に比べるものと寸法線を描く。水の分子は `water/physics.js` の値で作る 3D モデル |
 | `texts.js`・`info.js` | 画面の文言、解説文 |
 | `state.js`・`main.js`・`style.css` | 画面の状態、入口、見た目 |
 

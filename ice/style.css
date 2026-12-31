@@ -110,7 +110,7 @@
     top: 50px;
   }
   .hudBL {
-    max-width: 52%;
+    max-width: calc(100% - 184px); /* beside the thing to compare with */
   }
   .stage {
     height: 560px;

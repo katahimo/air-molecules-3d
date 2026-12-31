@@ -96,9 +96,7 @@ export function setup(base = 0) {
     return m;
   };
   water = box(0x3d8fe0, 0.1);
-  inner = box(0xa8e4ff, 0.16); // the ice that goes on towards the steel
-  inner.scale.x = 12;
-  inner.position.set(-6.2, y / 2, z / 2);
+  inner = box(0xa8e4ff, 0.16); // the ice, also where it goes on towards the steel
   scene.add(water, inner);
   view = fit();
   controls.target.copy(view.target);
@@ -174,8 +172,12 @@ function draw(ran) {
   }
   // the water that is there but not drawn as molecules
   // behind clear molecules it reaches back over the ice too: a change of background would look like a change of the molecules
-  const x0 = !isClear() ? sim.front / 10 : plate.visible ? 0 : -12;
-  inner.visible = !plate.visible && !isClear();
+  const start = plate.visible ? 0 : -12;
+  const front = sim.front / 10;
+  const x0 = isClear() ? start : front;
+  inner.visible = !isClear();
+  inner.scale.x = Math.max(front - start, 1e-3);
+  inner.position.set((start + front) / 2, sim.size[1] / 20, sim.size[2] / 20);
   const x1 = Math.max(sim.size[0] / 10 + 2.5, sim.front / 10 + 2);
   water.scale.x = x1 - x0;
   water.position.set((x0 + x1) / 2, sim.size[1] / 20, sim.size[2] / 20);
