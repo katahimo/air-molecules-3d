@@ -5,6 +5,7 @@ import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
 import { ATOM, ATOMS, SHELLS, atomsAt, lengthAt, lattice, thingFor } from '../magnet/steps.js';
 import { GRAINS, alignment, borderDir, domainAt } from '../magnet/domains.js';
+import { HYDROGEN_BONDS, PARTNER, RISE, bondsOf, distance, pairOf } from '../common/dna.js';
 import { MODELS } from '../common/models.js';
 import { LARGEST, THINGS, THING_NAMES, thingLike } from '../common/things.js';
 
@@ -120,4 +121,23 @@ test('at every scale from molecules to an ice tray there is a thing to compare w
     for (const mode of ['detail', 'easy']) assert.ok(THING_NAMES[mode][name]);
   }
   assert.equal(thingLike(1e-10), null);
+});
+
+test('the DNA model has the distances of real DNA, and its strands are right-handed', () => {
+  for (const base of Object.keys(PARTNER)) {
+    const pair = pairOf(base, 0);
+    for (const [a, b] of HYDROGEN_BONDS[base]) near(distance(pair[0][a], pair[1][b]), 2.9, 0.12, `hydrogen bond ${base} ${a}–${b}`);
+    for (const next of Object.keys(PARTNER)) {
+      const below = pairOf(next, 1);
+      near(distance(below[0]["O3'"], pair[0].P), 1.6, 0.03, 'link of the first strand');
+      near(distance(pair[1]["O3'"], below[1].P), 1.6, 0.03, 'link of the second strand');
+    }
+    // purines have two rings of 9 atoms, pyrimidines one of 6
+    const atoms = Object.keys(pair[0]).length;
+    near(bondsOf(pair[0]).length - atoms, 'AG'.includes(base) ? 2 : 1, 0, 'rings, less one');
+  }
+  const [top, below] = [pairOf('A', 0)[0].P, pairOf('A', 1)[0].P];
+  near(top[1] - below[1], RISE, 1e-9, 'rise');
+  // going up, a right-handed strand turns from z towards x (counterclockwise seen from above)
+  assert.ok(below[2] * top[0] - below[0] * top[2] > 0, 'right-handed');
 });
