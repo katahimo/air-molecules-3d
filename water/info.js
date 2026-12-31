@@ -30,12 +30,14 @@ export const INFO = {
       <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。</p>
       <div class="tbl"><table>
         <tr><th>量</th><th>値</th><th>表示上</th></tr>
-        <tr><td>O の半径（<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">Bondi, 1964</a>）</td><td>1.52 Å</td><td>1.52 cm</td></tr>
+        <tr><td>O の半径（van der Waals 半径）</td><td>1.52 Å</td><td>1.52 cm</td></tr>
         <tr><td>H の半径（同上）</td><td>1.20 Å</td><td>1.20 cm</td></tr>
         <tr><td>O–H 結合距離</td><td>0.957 Å</td><td>0.957 cm</td></tr>
         <tr><td>∠HOH</td><td>104.5°</td><td>104.5°</td></tr>
         <tr><td>分子量</td><td>18.015</td><td>—</td></tr>
       </table></div>
+      <p>van der Waals 半径は、結合していない原子どうしが接するときの、原子の中心の間の距離の半分。</p>
+      <p class="src">出典：Bondi（1964）<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">van der Waals Volumes and Radii</a>, Journal of Physical Chemistry</p>
       <h4>極性</h4>
       ${FIG.bond}
       <p>O は H より電子を引きつけるため、O 側が負、H 側が正に帯電する。分子が折れ線形なので両者は打ち消し合わず、
@@ -135,8 +137,9 @@ export const INFO = {
       <p>0 ℃ の水は 1.00 g/cm<sup>3</sup>。このため氷は水に浮く。</p>
       <h4>水素の配置（氷の規則）</h4>
       <p>O…O の間に H は 1 個、各 O の近くに H は 2 個（Bernal–Fowler 則）。この条件を満たす配置は多数あり、
-      H の向きは結晶全体では不規則。<a href="https://doi.org/10.1021/ja01315a102" target="_blank" rel="noopener">Pauling（1935）</a>はその数から残余エントロピー R ln(3/2) = 3.37 J/(mol·K) を求め、実測とほぼ一致した。
+      H の向きは結晶全体では不規則。Pauling（1935）はその数から残余エントロピー R ln(3/2) = 3.37 J/(mol·K) を求め、実測とほぼ一致した。
       本モデルも規則を満たす配置の 1 つを作って使う。</p>
+      <p class="src">出典：Pauling（1935）<a href="https://doi.org/10.1021/ja01315a102" target="_blank" rel="noopener">The Structure and Entropy of Ice and of Other Crystals with Some Randomness of Atomic Arrangement</a>, Journal of the American Chemical Society</p>
       <h4>熱振動</h4>
       <p>分子は格子点のまわりで振動する。ばねの力 F = −kx では、エネルギー等分配則から</p>
       <div class="eq">½k⟨x<sup>2</sup>⟩ = ½${kT}　→　√⟨x<sup>2</sup>⟩ = √(${kT}/k) ∝ √T</div>

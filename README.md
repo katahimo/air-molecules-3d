@@ -210,7 +210,7 @@ magnet.html
 
 詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js`、magnet.html では `magnet/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
-論文や資料の値を使ったページには、ページの下の「参考文献」（`#refs`）にリンクを載せる。
+論文や資料の値を使ったら、「くわしい」の解説の関連する箇所に出典（`class="src"`）のリンクを載せる。画面に常に見える参考文献の欄は作らない。
 
 ## 教材の追加手順
 
