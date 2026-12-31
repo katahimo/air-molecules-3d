@@ -408,16 +408,27 @@ input[type="checkbox"] {
   border-color: #333;
   color: #fff;
 }
-#topics {
+#topics,
+#refs {
   margin: 0 18px 18px;
   padding: 12px 16px;
   background: #fff;
   border: 1px solid #ccc;
   border-radius: 8px;
 }
-#topics h2 {
+#topics h2,
+#refs h2 {
   margin: 0 0 8px;
   font-size: 17px;
+}
+#refs ul {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 14px;
+  line-height: 1.7;
+}
+#refs li {
+  overflow-wrap: anywhere;
 }
 #topicList {
   display: grid;
@@ -509,7 +520,8 @@ input[type="checkbox"] {
   padding-bottom: 12px;
 }
 @media (max-width: 900px) {
-  #topics {
+  #topics,
+  #refs {
     margin: 0 10px 14px;
   }
   main {
