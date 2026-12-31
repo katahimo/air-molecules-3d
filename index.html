@@ -5,131 +5,231 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>分子モデル教材</title>
     <style>
-      html,
+      :root {
+        --paper: #f4f2ec;
+        --ink: #1d2433;
+        --soft: #565b66;
+        --line: #dcd8cd;
+        --night: #0a1a33; /* the background of the 3D models */
+        --accent: #b8470e;
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
-        background: #f4f2ec;
-        font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
-        color: #222;
+        background: var(--paper);
+        font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Segoe UI", sans-serif;
+        color: var(--ink);
       }
       main {
-        max-width: 960px;
+        max-width: 1200px;
         margin: 0 auto;
-        padding: 28px 20px 40px;
+        padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 40px) 48px;
       }
       header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 16px;
-        flex-wrap: wrap;
-        margin-bottom: 8px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px 24px;
+        align-items: start;
+        margin-bottom: clamp(24px, 4vw, 40px);
       }
       h1 {
-        font-size: 24px;
-        margin: 0 0 6px;
+        font-size: clamp(30px, 5vw, 48px);
+        line-height: 1.25;
+        letter-spacing: 0.02em;
+        margin: 0;
       }
       rt {
-        font-size: 10px;
+        font-size: 0.55em;
+        font-weight: normal;
       }
       #lead {
-        margin: 0 0 20px;
-        line-height: 1.7;
-        color: #444;
-        font-size: 14px;
+        grid-column: 1 / -1;
+        max-width: 44em;
+        margin: 0;
+        line-height: 1.9;
+        color: var(--soft);
+        font-size: 15px;
       }
       #textMode {
         display: flex;
-        flex-shrink: 0;
-        border: 1px solid #888;
-        border-radius: 4px;
-        overflow: hidden;
+        margin-top: 8px;
+        padding: 3px;
+        border-radius: 999px;
+        background: #e4e0d5;
       }
-      #textMode button {
-        padding: 4px 12px;
+      button {
+        font: inherit;
         font-size: 13px;
+        padding: 7px 16px;
         border: none;
-        background: #fff;
-        color: #333;
+        border-radius: 999px;
+        background: none;
+        color: var(--ink);
         cursor: pointer;
+        white-space: nowrap;
       }
-      #textMode button.active {
-        background: #333;
+      button[aria-pressed="true"] {
+        background: var(--ink);
         color: #fff;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      #topics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+      #topics:empty {
+        display: none;
+      }
+      #topics button[aria-pressed="false"] {
+        background: #e4e0d5;
       }
       #pages {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+        gap: clamp(28px, 4vw, 44px) clamp(16px, 2.6vw, 32px);
+      }
+      /* from the fifth page on: smaller pictures, three in a row */
+      #pages.many {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
       }
       .card {
         display: flex;
         flex-direction: column;
+        overflow: hidden;
         background: #fff;
-        border: 1px solid #ccc;
-        border-radius: 8px;
-        padding: 16px 18px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 2px 0 var(--line), 0 6px 18px #1d243314;
         color: inherit;
         text-decoration: none;
         transition:
-          border-color 0.15s,
-          box-shadow 0.15s;
+          transform 0.18s,
+          box-shadow 0.18s,
+          border-color 0.18s;
       }
-      .card:hover,
-      .card:focus-visible {
-        border-color: #333;
-        box-shadow: 0 4px 14px #0002;
-        outline: none;
+      .card:is(:hover, :focus-visible) {
+        transform: translateY(-4px);
+        border-color: var(--accent);
+        box-shadow: 0 2px 0 var(--accent), 0 16px 36px #1d243330;
       }
-      .atoms {
+      .card:active {
+        transform: translateY(1px);
+        box-shadow: 0 2px 8px #1d243326;
+      }
+      .about {
         display: flex;
-        gap: 3px;
-        margin-bottom: 10px;
-        height: 18px;
-        align-items: center;
+        flex-direction: column;
+        flex: 1;
+        padding: 16px 16px 16px 20px;
       }
-      .atoms i {
-        display: inline-block;
-        width: 16px;
-        height: 16px;
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 12px;
+        margin-top: auto;
+      }
+      /* the whole card is the link; the arrow only shows that it leads somewhere */
+      .arrow {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        padding: 9px;
         border-radius: 50%;
-        border: 1px solid #0003;
+        background: #f7e9e0;
+        color: var(--accent);
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transition:
+          background 0.18s,
+          color 0.18s;
       }
-      .atoms i.gap {
-        width: 8px;
-        border: none;
+      .card:is(:hover, :focus-visible) .arrow {
+        background: var(--accent);
+        color: #fff;
+      }
+      .shot {
+        position: relative;
+        aspect-ratio: 8 / 5;
+        background: var(--night);
+        border-bottom: 1px solid var(--line);
+      }
+      .shot img,
+      .shot video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .shot video {
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+      .shot.playing video {
+        opacity: 1;
       }
       .card h2 {
-        font-size: 17px;
-        margin: 0 0 6px;
+        font-size: 20px;
+        line-height: 1.5;
+        margin: 0 0 4px;
       }
       .card p {
         margin: 0 0 10px;
-        font-size: 13.5px;
-        line-height: 1.7;
-        color: #444;
-        flex: 1;
+        font-size: 14px;
+        line-height: 1.8;
+        color: var(--soft);
       }
       .tags {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 2px 14px;
+        padding-bottom: 2px;
+        font-size: 12.5px;
+        color: var(--soft);
       }
-      .tags span {
-        font-size: 12px;
-        padding: 1px 8px;
-        border-radius: 10px;
-        background: #eeece6;
-        color: #555;
+      .tags span::before {
+        content: "#";
+        opacity: 0.6;
       }
       footer {
-        margin-top: 28px;
+        margin-top: 56px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
         font-size: 12.5px;
-        color: #666;
-        line-height: 1.7;
+        color: var(--soft);
+        line-height: 1.9;
       }
       footer a {
-        color: #2050d8;
+        color: #1d49bd;
+      }
+      @media (max-width: 560px) {
+        header {
+          grid-template-columns: 1fr;
+        }
+        #textMode {
+          grid-row: 1;
+          justify-self: end;
+          margin: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+        .card {
+          transform: none !important;
+        }
       }
     </style>
   </head>
@@ -138,58 +238,63 @@
       <header>
         <h1 data-t="title"></h1>
         <div id="textMode">
-          <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
+          <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
         </div>
+        <p id="lead" data-t="lead"></p>
       </header>
-      <p id="lead" data-t="lead"></p>
+      <div id="topics"></div>
       <div id="pages"></div>
       <footer data-t="footer"></footer>
     </main>
 
     <script>
-      // atom colours used by the models (CPK)
-      const O = '#d42020';
-      const N = '#2050d8';
-      const H = '#f4f4f4';
-      const GAP = null;
+      // subjects, for the buttons that narrow down the list
+      const TOPICS = {
+        air: { detail: '空気', easy: '空気' },
+        water: { detail: '水', easy: '水' },
+        electricity: { detail: '電気', easy: '電気' },
+        magnet: { detail: '磁石', easy: '<ruby>磁石<rt>じしゃく</rt></ruby>' },
+      };
+      const TOPICS_FROM = 7; // pages: with fewer, the list is short enough without the buttons
 
-      // teaching pages, in the suggested order; add an entry here when a new page is added
+      // teaching pages, in the suggested order. For a new page, add an entry here and one in tools/shots.js,
+      // then run `npm run shots -- <name>` for its moving picture (shots/<name>.webp and .mp4)
       // (air_quiz.html is left out on purpose: it opens by its direct link only)
       const PAGES = [
         {
           href: 'air_molecules.html',
-          atoms: [N, N, GAP, O, O, GAP, H, O, H],
+          topic: 'air',
           detail: {
             title: '空気分子モデル 3D',
-            text: '窒素 22・酸素 5・水 1 分子を長さ 1 億倍で表示する空間充填モデル。箱を 2 m × 2 m に広げるとアルゴンが 1 個入り、二酸化炭素も加えられる。温度・再生速度・分子の大きさを変えられる。速さの分布をマクスウェル・ボルツマン分布と比較する。',
+            text: '飛び回る窒素・酸素・水の分子を観察し、速さの分布を理論と比較する。絶対零度まで冷やすと、分子が引き合って液体・固体のかたまりになる。',
             tags: ['空気', '気体分子運動論', 'マクスウェル分布'],
           },
           easy: {
             title: '空気の つぶの 動き',
-            text: '空気の つぶを 1億倍に 大きくして、飛び回る ようすを 見よう。温度を 変えると つぶの 速さが 変わるよ。',
+            text: '空気の つぶを 1億倍に 大きくして、飛び回る ようすを 見よう。温度を 変えると つぶの 速さが 変わるよ。うんと 冷やすと くっついて かたまるよ。',
             tags: ['空気', '温度と 速さ'],
           },
         },
         {
           href: 'water_states.html',
-          atoms: [H, O, H, GAP, H, O, H],
+          topic: 'water',
           detail: {
             title: '氷・水・水蒸気の分子モデル 3D',
-            text: '氷 Ih（−10 ℃）、液体の水（25 ℃）、水蒸気（100 ℃・1 気圧）の分子の配置と運動を並べて比較する。水素結合による氷の結晶構造、液体の拡散、気体の体積を扱う。温度スライダーで同じ 240 分子を氷から水蒸気まで連続して変化させるモードと、常温の水が空気中で蒸発するモード、過冷却水が一気に凍るモードもある。',
+            text: '分子の並び方と動き方を 3 つの状態で比較する。同じ 240 分子を氷から水蒸気まで温度で変化させるモードのほか、蒸発と過冷却のモードもある。',
             tags: ['水', '状態変化', '水素結合'],
           },
           easy: {
             title: '氷・水・水蒸気の つぶ',
-            text: '氷も 水も 水蒸気も、同じ 水の つぶで できているよ。つぶの ならび方や 動き方の ちがいを くらべよう。温度を かえて、氷が 水蒸気に なるまでを つづけて 見たり、水が 空気の 中で かわく ようすや、つめたい 水が 一気に こおる ようすを 見たり できるよ。',
+            text: '氷も 水も 水蒸気も、同じ 水の つぶで できているよ。つぶの ならび方や 動き方の ちがいを くらべよう。温度を かえて、氷が 水蒸気に なるまでを つづけて 見られるよ。',
             tags: ['水', 'すがたの 変化'],
           },
         },
         {
           href: 'ice_growth.html',
-          atoms: ['#8d9299', '#8d9299', GAP, H, O, H, GAP, H, O, H],
+          topic: 'water',
           detail: {
             title: '水が凍るしくみ 3D',
-            text: '冷たいステンレスに触れた水が、分子 1 個ずつ凍っていく様子から、約 300 万倍まで引いて、製氷皿の 1 マスが凍る様子までを 1 本につなぐ。凍る速さと時間は熱の計算で求める。体積の増加による盛り上がりや、中心が白くなる理由も扱う。',
+            text: '分子が 1 個ずつ凍る様子から、約 300 万倍まで引いて、製氷皿の 1 マスが凍る様子までを 1 本につなぐ。氷の中央が盛り上がる理由も扱う。',
             tags: ['水', '凝固', '熱の伝わり方'],
           },
           easy: {
@@ -200,10 +305,10 @@
         },
         {
           href: 'circuit.html',
-          atoms: ['#4aa8ff', '#4aa8ff', '#4aa8ff', GAP, '#d98a4e', '#d98a4e'],
+          topic: 'electricity',
           detail: {
             title: '自由電子が見える回路 3D（試作）',
-            text: '電池・豆電球・スイッチで回路を組み、導線の中の自由電子の流れと、導線のまわりの電磁場を通るエネルギーの流れを観察する。自由電子の実際の速さと、スイッチを入れた直後の変化も扱う。',
+            text: '電池・豆電球・スイッチで回路を組み、導線の中の自由電子の流れと、導線のまわりを通るエネルギーの流れを観察する。',
             tags: ['電気回路', '自由電子', 'エネルギー'],
           },
           easy: {
@@ -212,19 +317,35 @@
             tags: ['電気', 'エネルギー'],
           },
         },
+        {
+          href: 'magnet.html',
+          topic: 'magnet',
+          detail: {
+            title: '磁石を割っていくと 3D',
+            text: '棒磁石を半分に割り続け、磁区・鉄の原子を経て、最小の磁石である電子のスピンまで拡大する。割るたびに変わる磁力線も計算して描く。',
+            tags: ['磁石', '磁力線', '磁区', 'スピン'],
+          },
+          easy: {
+            title: '<ruby>磁石<rt>じしゃく</rt></ruby>を どんどん わると どうなる？',
+            text: '<ruby>磁石<rt>じしゃく</rt></ruby>を 半分に、また 半分に。26回 わると、<ruby>鉄<rt>てつ</rt></ruby>の つぶが 1こに なるよ。いちばん 小さい <ruby>磁石<rt>じしゃく</rt></ruby>は 何かな。',
+            tags: ['<ruby>磁石<rt>じしゃく</rt></ruby>', '目に 見えない 力'],
+          },
+        },
       ];
 
       const TEXTS = {
         detail: {
           title: '分子モデル教材',
+          all: 'すべて',
           lead:
             '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。どのページも、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。',
           footer:
-            '動作環境：WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）。three.js と Rapier を CDN から読み込むため、インターネット接続が必要。<br />' +
+            '動作環境：WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）。three.js を CDN から読み込むため、インターネット接続が必要。<br />' +
             '<a href="https://katahimo.com/kyoiku/">かたひもの学習ツール一覧</a>　ソースコード：<a href="https://github.com/katahimo/air-molecules-3d">GitHub</a>',
         },
         easy: {
           title: '分子の もけい',
+          all: 'ぜんぶ',
           lead:
             '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。',
           footer:
@@ -237,23 +358,74 @@
       const TEXT_MODE_KEY = 'airModelTextMode';
       let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
 
+      let topic = null; // null: every subject
+
+      // ---- moving pictures ----
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+      function play(card) {
+        if (still.matches) return;
+        card.querySelector('video').play().catch(() => {}); // stopped before it began, or not allowed: the still picture stays
+      }
+      function stop(card) {
+        const video = card.querySelector('video');
+        card.querySelector('.shot').classList.remove('playing');
+        video.pause();
+        video.currentTime = 0;
+      }
+      // without a mouse: the pictures move while they cross the middle of the screen
+      const inMiddle = matchMedia('(hover: none)').matches
+        ? new IntersectionObserver((seen) => seen.forEach((e) => (e.isIntersecting ? play : stop)(e.target)), { rootMargin: '-49% 0px -50% 0px' })
+        : null;
+      function watch(card) {
+        const video = card.querySelector('video');
+        video.addEventListener('playing', () => card.querySelector('.shot').classList.add('playing'));
+        inMiddle?.observe(card);
+        card.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && play(card));
+        card.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && stop(card));
+        card.addEventListener('focus', () => card.matches(':focus-visible') && play(card));
+        card.addEventListener('blur', () => stop(card));
+      }
+
+      function cardOf(p) {
+        const c = p[textMode];
+        const shot = `shots/${p.href.replace('.html', '')}`;
+        return (
+          `<a class="card" href="${p.href}?mode=${textMode}">` +
+          `<div class="shot"><img loading="lazy" src="${shot}.webp" alt="" width="800" height="500" />` +
+          `<video src="${shot}.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>` +
+          `<div class="about"><h2>${c.title}</h2><p>${c.text}</p>` +
+          `<div class="foot"><div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div>` +
+          `<svg class="arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14M10 3l6 6-6 6" /></svg></div></div></a>`
+        );
+      }
+
+      function renderPages() {
+        inMiddle?.disconnect();
+        const pages = document.getElementById('pages');
+        pages.innerHTML = PAGES.filter((p) => topic === null || p.topic === topic).map(cardOf).join('');
+        for (const card of pages.children) watch(card);
+        for (const b of document.querySelectorAll('#topics button')) b.setAttribute('aria-pressed', (b.dataset.topic || null) === topic);
+      }
+
       function render() {
         const t = TEXTS[textMode];
         for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t[el.dataset.t];
-        document.title = textMode === 'easy' ? '分子の もけい' : '分子モデル教材';
-        for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
-        document.getElementById('pages').innerHTML = PAGES.map((p) => {
-          const c = p[textMode];
-          const atoms = p.atoms.map((col) => (col ? `<i style="background:${col}"></i>` : '<i class="gap"></i>')).join('');
-          return (
-            `<a class="card" href="${p.href}?mode=${textMode}">` +
-            `<div class="atoms">${atoms}</div>` +
-            `<h2>${c.title}</h2><p>${c.text}</p>` +
-            `<div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div></a>`
-          );
-        }).join('');
+        document.title = t.title;
+        for (const b of document.querySelectorAll('#textMode button')) b.setAttribute('aria-pressed', b.dataset.mode === textMode);
+        if (PAGES.length >= TOPICS_FROM) {
+          const buttons = [['', t.all], ...Object.entries(TOPICS).map(([key, names]) => [key, names[textMode]])];
+          document.getElementById('topics').innerHTML = buttons.map(([key, name]) => `<button type="button" data-topic="${key}">${name}</button>`).join('');
+        }
+        document.getElementById('pages').classList.toggle('many', PAGES.length > 4);
+        renderPages();
       }
 
+      document.getElementById('topics').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        topic = b.dataset.topic || null;
+        renderPages();
+      });
       for (const b of document.querySelectorAll('#textMode button')) {
         b.addEventListener('click', () => {
           textMode = b.dataset.mode;

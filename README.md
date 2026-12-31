@@ -13,8 +13,17 @@
 | [water_states.html](water_states.html) | 氷・水・水蒸気の分子モデル 3D。氷 Ih（−10 ℃）、液体の水（25 ℃）、水蒸気（100 ℃・1 気圧）の分子の配置と運動を比較する。「温度で変化させる」モードでは、同じ 240 分子を温度スライダー（−273.15〜200 ℃）で氷・水・水蒸気へ連続して変化させる（`?view=morph` で直接開く）。氷の振動は、絶対零度でも零点振動が残る「量子力学」と、完全に止まる「古典力学」を切り替えられる。「空気中で蒸発」モードでは、空気の分子がぶつかる常温の水の蒸発を観察する（`?view=evap`）。「過冷却」モードでは、0 ℃ 以下でも液体の水が、核をきっかけに一気に凍る様子を見る（`?view=cool`） |
 | [ice_growth.html](ice_growth.html) | 水が凍るしくみ 3D。冷たいステンレスの原子に触れた水が凍る様子から、「引いて見る」で製氷皿の 1 マス（4 分の 1 の断面）まで連続して見る。「近づいて見る」で、その時の氷と水の境目の分子まで拡大する。凍る速さと時間、体積の増加による盛り上がりは計算で求める。`?view=tray` で製氷皿だけを開く。氷と水の分子は同じ色で表し、`?mark=ice` で氷の分子を光らせる。`?stats` を付けると fps を表示する |
 | [circuit.html](circuit.html) | 自由電子が見える回路 3D（試作）。電池・豆電球・スイッチ・導線で回路を組み、自由電子の流れと、導線のまわりを通るエネルギーの流れを観察する。「電池の中」では乾電池の化学変化を、「豆電球の中」ではフィラメントが光るしくみを、「電圧と抵抗」では細い銅線の条件を変えたときの自由電子の流れを粒子で表す |
+| [magnet.html](magnet.html) | 磁石を割っていくと 3D。4 cm の棒磁石を半分に割り、縦に 4 本に割って、1 本を拡大することを 26 回くり返し、磁区・鉄の原子の並び・原子 1 個を経て、電子のスピンに着く。磁力線は、割れ目が開く間も計算し直す。消しゴムから水の分子まで 15 種類の身近なものを、寸法線を付けて同じ縮尺で並べる。`?stage=domains`（`magnet`・`atoms`・`atom`・`electron`）または `?cuts=9` で途中から開く |
 
-[index.html](index.html) は教材一覧のページ。
+[index.html](index.html) は教材一覧のページ。カードにマウスを重ねると、3D モデルを撮影した短い動画が動く。タッチ端末では、画面の中央に来たカードが動く。端末で「動きを減らす」を設定していると静止画のまま。
+
+### 教材を一覧に加える
+
+1. `index.html` の `PAGES` に題名・説明・分野（`topic`）を書く。新しい分野は `TOPICS` にも加える
+2. `tools/shots.js` の `SHOTS` に、HTML ファイルと同じ名前で撮影の内容を書く
+3. `npm run shots -- 名前` を実行する。`shots/` に動画（mp4）と静止画（webp）ができる。Playwright（Chromium）と ffmpeg が必要
+
+5 件目から 3 列、7 件目から分野の絞り込みボタンが付く。教材の見た目を変えたときも 3 を実行する。
 
 ## 説明文の切り替え
 
@@ -29,7 +38,7 @@ URL に `?mode=detail` または `?mode=easy` を付けると、その説明文�
 ## 動作環境
 
 - WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）
-- インターネット接続（three.js と Rapier を CDN から読み込むため）
+- インターネット接続（three.js を CDN から読み込むため）
 
 ## ローカルでの実行
 
@@ -45,10 +54,10 @@ http://localhost:8000/ を開く。
 
 - 描画：[three.js](https://threejs.org/) 0.160.0
 - 物理演算
-  - air_molecules.html：[Rapier](https://rapier.rs/) 3D（`@dimforge/rapier3d-compat` 0.14.0）の剛体シミュレーション
+  - air_molecules.html：`air/sim.js` の分子動力学計算（剛体分子、Lennard-Jones 力と電荷、時間刻み 0.004 ps）
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
 - ライブラリは import map で unpkg から読み込む
-- air_molecules.html と air_quiz.html は 1 つの HTML ファイルで完結する。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+- air_quiz.html は 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/`、magnet.html は `magnet/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
 
 ### water/ の構成
 
@@ -98,7 +107,21 @@ http://localhost:8000/ を開く。
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `main.js` | 入口。操作とアニメーションのループ |
 
-`circuit/`・`water/`・`ice/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html`・`water_states.html`・`ice_growth.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+### magnet/ の構成
+
+| ファイル | 内容 |
+|---|---|
+| `field.js` | 棒磁石と点の磁石の磁場、磁力線の計算 |
+| `steps.js` | 割った回数ごとの長さと原子の数、磁区・原子・電子の並び |
+| `scene.js` | 3D 描画の全体、割る・近づく動き |
+| `pieces.js`・`ribbons.js` | 磁石・矢印・原子・電子・方位磁針、磁力線の帯 |
+| `things.js`・`ruler.js`・`things/` | 大きさを比べるものの寸法と選び方、寸法線の描画、絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。水の分子は `water/physics.js` の値で作る 3D モデル |
+| `texts.js`・`info.js`・`dialog.js` | 画面の文言、解説文、解説の窓 |
+| `state.js`・`main.js`・`style.css` | 画面の状態、入口、見た目 |
+
+`ice/format.js`・`water/physics.js` も使う。
+
+`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 
@@ -122,8 +145,12 @@ npm test
 
 air_molecules.html
 
-- 原子は van der Waals 半径（Bondi, 1964）の剛体球。分子は結合距離・結合角を固定した剛体
-- 衝突は反発係数 1・摩擦 0 の完全弾性衝突。分子間引力と重力は扱わない
+- 分子は結合距離・結合角を固定した剛体
+- 分子どうしに Lennard-Jones 力を働かせる。二酸化炭素（TraPPE）と水（TIP3P）は電荷の力も加える。重力は扱わない。表示の球は van der Waals 半径（Bondi, 1964）
+- 温度は 0〜1,500 K。冷やすと計算だけで凝縮する。28 個と少ないため、集まるのは実在の空気（約 82 K）より低い 40 K 前後
+- 状態の表示（`AirSim.state`）は、集まった分子の割合と、隣の分子が入れ替わる速さで決める
+- 固まった分子の零点振動（`zeroPoint`）は、量子力学と古典力学の振れ幅の差を、古典力学の計算結果に足して表示する
+- 見やすさのため、集まるまで早送りし、30 K 未満でも飛んでいる分子の速さは 30 K 相当に保つ
 
 water_states.html
 
@@ -168,7 +195,14 @@ ice_growth.html
 - 式と計算の一致、体積の増加（9.05 %）はテストで確かめる
 - 製氷皿の泡の量と太さ（`ice/bubbles.js`）は、溶けた空気の拡散と泡の成長を別に計算した表。方法と限界は [docs/ice-bubbles.md](docs/ice-bubbles.md)。1 個ずつの位置・光・金属の結晶の粒は絵
 
-詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
+magnet.html
+
+- 磁場は、一様に磁化した 4 : 1 : 1 の四角い棒の式（両端の面に一様な磁荷）で求める。遠くで点の磁石と一致すること、出入りする磁束が等しいことをテストで確かめる
+- 1 回の操作で、長さを半分に割り、断面を 4 つに割って、1 本を 2 倍に拡大する。形は元と同じで、原子の数は 8 分の 1 になり、鉄 4 cm³（約 3.4×10²³ 個）は 26 回で 1 個になる
+- 磁石は鉄だけでできているとする。約 10 nm より小さい粒で熱により向きが変わり続けること（超常磁性）は扱わない
+- 原子の中と電子は模式図。磁力線の上を動く矢印は向きを示す演出
+
+詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js`、magnet.html では `magnet/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
 ## 教材の追加手順
 
