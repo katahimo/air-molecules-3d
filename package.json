@@ -5,7 +5,8 @@
   "scripts": {
     "lint": "eslint air water circuit ice test tools",
     "test": "node --test",
-    "stamp": "node tools/stamp.js"
+    "stamp": "node tools/stamp.js",
+    "shots": "node tools/shots.js"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
