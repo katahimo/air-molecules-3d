@@ -1,7 +1,7 @@
 // Things in the picture: the bar with its poles, arrows, atoms, one atom, one electron, compass needles.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ATOM, ATOMS, DOMAINS, ELECTRON, ORDER, SHELLS, domains, lattice } from './steps.js';
+import { ARROWS, ATOM, ATOMS, DOMAINS, ELECTRON, ORDER, SHELLS, lattice } from './steps.js';
 
 const RED = 0xd8382c;
 const BLUE = 0x2f6bd6;
@@ -18,7 +18,7 @@ function painted(geometry, color) {
   return geometry;
 }
 // length 1 along +x, centred: blue tail (S), red head (N)
-function arrowGeometry(thick, around = 8) {
+export function arrowGeometry(thick, around = 8) {
   const turn = (g, x) => g.rotateZ(-Math.PI / 2).translate(x, 0, 0);
   return mergeGeometries([
     painted(turn(new THREE.CylinderGeometry(thick, thick, 0.5, around), -0.25), BLUE),
@@ -26,7 +26,7 @@ function arrowGeometry(thick, around = 8) {
     painted(turn(new THREE.ConeGeometry(thick * 2.3, 0.32, around), 0.34), RED),
   ]);
 }
-const material = (options) => new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, transparent: true, ...options });
+export const material = (options) => new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, transparent: true, ...options });
 export function setOpacity(object, a) {
   object.visible = a > 0.01;
   object.traverse((o) => {
@@ -80,9 +80,16 @@ export class Bar extends THREE.Group {
       if (!this.parts.includes(c)) c.material.opacity = a * Math.min(0.95, 0.35 + solid);
     });
   }
+  // only N and S, on something else
+  letters(a) {
+    for (const c of this.children) {
+      c.visible = a > 0.01 && !this.parts.includes(c);
+      if (c.visible) c.material.opacity = 0.95 * a;
+    }
+  }
 }
 
-// ---- what is inside the bar; every kind is { group, parts?, opacity(a), frame(t, plain) } ----
+// ---- what is inside the bar; every kind is { group, parts?, opacity(a), frame(t) } ----
 // The 8 parts that one cut makes of a bar: corner = the signs of x, y and z.
 const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z])));
 function inParts(places, build) {
@@ -93,46 +100,21 @@ function inParts(places, build) {
     return g;
   });
 }
-const FACES = { '1,0,0': 0xd8584c, '-1,0,0': 0x4a7fe0, '0,1,0': 0x57b56b, '0,-1,0': 0xc79a3a, '0,0,1': 0x9b6fd0, '0,0,-1': 0x46b3b8 };
 
-// domains, or simply the common direction of very many atoms
+// the common direction of very many atoms
 class Arrows {
-  constructor(blocks) {
+  constructor() {
     const geometry = arrowGeometry(0.035);
-    const box = new THREE.BoxGeometry(0.485, 0.485, 0.485);
-    this.parts = inParts(domains.map((d) => d.place), (list) => {
+    this.parts = inParts(ARROWS, (list) => {
       const arrows = new THREE.InstancedMesh(geometry, material({ vertexColors: true }), list.length);
-      arrows.userData.places = list;
-      if (!blocks) return [arrows];
-      const boxes = new THREE.InstancedMesh(box, material({ depthWrite: false }), list.length);
-      list.forEach((p, i) => boxes.setMatrixAt(i, m4.makeTranslation(...p)));
-      boxes.userData = { places: list, opacity: 0.3 };
-      boxes.renderOrder = 1;
-      return [arrows, boxes];
+      list.forEach((p, i) => arrows.setMatrixAt(i, m4.makeTranslation(...p).scale(new THREE.Vector3(0.42, 1, 1))));
+      return [arrows];
     });
-    this.blocks = blocks;
-    this.plain = 0;
   }
   opacity(a) {
     for (const g of this.parts) setOpacity(g, a);
   }
-  // plain: 0 all along +x | 1 the directions of iron that is no magnet. The change passes through the bar from one end.
-  frame(t, plain) {
-    this.plain = plain;
-    for (const g of this.parts) {
-      const [arrows, boxes] = g.children;
-      arrows.userData.places.forEach((p, i) => {
-        const { dir } = domains.find((d) => d.place === p);
-        const k = this.blocks ? THREE.MathUtils.smoothstep(plain * 1.6 - ((2 - p[0]) / 4) * 0.6, 0, 1) : 0;
-        q.setFromUnitVectors(X, v.set(...dir));
-        const turned = new THREE.Quaternion().slerp(q, k);
-        arrows.setMatrixAt(i, m4.compose(v.set(...p), turned, one).scale(new THREE.Vector3(0.42, 1, 1)));
-        if (boxes) boxes.setColorAt(i, new THREE.Color(FACES['1,0,0']).lerp(new THREE.Color(FACES[dir.join()]), k));
-      });
-      arrows.instanceMatrix.needsUpdate = true;
-      if (boxes) boxes.instanceColor.needsUpdate = true;
-    }
-  }
+  frame() {}
 }
 
 class Atoms {
@@ -259,9 +241,9 @@ class Electron {
 const made = new Map();
 export function contentsOf(n) {
   if (n < DOMAINS) return null;
-  const key = n >= ATOMS ? n : n === DOMAINS ? 'domains' : 'arrows';
+  const key = n >= ATOMS ? n : 'arrows';
   if (!made.has(key)) {
-    const c = n === ELECTRON ? new Electron() : n === ATOM ? new Atom() : n >= ATOMS ? new Atoms(n) : new Arrows(n === DOMAINS);
+    const c = n === ELECTRON ? new Electron() : n === ATOM ? new Atom() : n >= ATOMS ? new Atoms(n) : new Arrows();
     if (!c.group) {
       c.group = new THREE.Group();
       c.group.add(...c.parts);

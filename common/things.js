@@ -1,7 +1,7 @@
 // Things of a known size that a page draws at their true size, to compare with.
 import { H_LOCAL, R_H } from '../water/physics.js';
 
-// size: m | span: the part of the picture's width that `size` measures (a body without its legs) | thread: a long thing, `size` is its thickness | model: atoms in 3D instead of a picture
+// size: m | span: the part of the picture's width that `size` measures (a body without its legs) | thread: a long thing, `size` is its thickness | models.js draws most of them in 3D, the others have a picture
 export const THINGS = {
   eraser: { size: 0.043 },
   yen1: { size: 0.02 },
@@ -17,7 +17,7 @@ export const THINGS = {
   e_coli: { size: 2e-6 },
   coronavirus: { size: 1e-7 },
   dna: { size: 2e-9, thread: true },
-  water_molecule: { size: 2 * (Math.abs(H_LOCAL[0].x) + R_H) * 1e-10, model: true }, // from the outside of one H to that of the other,
+  water_molecule: { size: 2 * (Math.abs(H_LOCAL[0].x) + R_H) * 1e-10 }, // from the outside of one H to that of the other
 };
 export const LARGEST = 1.65; // times the length to compare with: more does not fit into the picture
 const BEST = 0.8;
@@ -71,52 +71,3 @@ export const THING_NAMES = {
 export const COMPARE_TEXT = { detail: '身近なものと大きさを比べる', easy: 'みぢかな ものと 大きさを くらべる' };
 
 export const pictureUrl = (name) => `common/things/${name}.webp`;
-
-// The threads are drawn: one tile, to be repeated along the thread
-export const TILE = 1.7; // length of a tile per width
-function tile(h, draw) {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = h;
-  draw(c.getContext('2d'));
-  return c;
-}
-const hair = () =>
-  tile(256, (g) => {
-    const shade = g.createLinearGradient(0, 0, 128, 0);
-    for (const [at, color] of [[0, '#1c0f08'], [0.3, '#7a4b2c'], [0.42, '#a8754c'], [0.6, '#5a341d'], [1, '#160b05']]) shade.addColorStop(at, color);
-    g.fillStyle = shade;
-    g.fillRect(0, 0, 128, 256);
-    // the scales on the surface of a hair
-    g.strokeStyle = '#1a0d0688';
-    g.lineWidth = 2;
-    for (let y = 0; y < 256; y += 32) {
-      g.beginPath();
-      for (let x = 0; x <= 128; x += 4) g.lineTo(x, y + 9 * Math.sin((x / 128) * Math.PI * 2 + y) * Math.sin((x / 128) * Math.PI) + 12);
-      g.stroke();
-    }
-  });
-// one turn of the double helix
-const dna = () =>
-  tile(220, (g) => {
-    const x = (y, phase) => 64 + 54 * Math.cos((y / 220) * 2 * Math.PI + phase);
-    g.lineWidth = 5;
-    for (let y = 11; y < 220; y += 22) {
-      const [a, b] = [x(y, 0), x(y, 2.4)];
-      for (const [from, to, color] of [[a, (a + b) / 2, '#f0b04a'], [(a + b) / 2, b, '#5fc27a']]) {
-        g.strokeStyle = color;
-        g.beginPath();
-        g.moveTo(from, y);
-        g.lineTo(to, y);
-        g.stroke();
-      }
-    }
-    g.lineWidth = 15;
-    for (const [phase, color] of [[0, '#6fa8ff'], [2.4, '#ff7d8c']]) {
-      g.strokeStyle = color;
-      g.beginPath();
-      for (let y = -10; y <= 230; y += 5) g.lineTo(x(y, phase), y);
-      g.stroke();
-    }
-  });
-export const threadTile = (name) => (name === 'dna' ? dna() : hair());

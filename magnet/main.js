@@ -3,7 +3,9 @@ import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
 import { length } from '../common/format.js';
 import { TOPICS, topicBody, topicTitle } from './info.js';
-import { compared, deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
+import { SCENES } from './iron.js';
+import { UNIT, alignment } from './domains.js';
+import { compared, deeper, frame, ironOrder, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
@@ -19,8 +21,23 @@ function many(n) {
 }
 
 let labelled = -1; // the step that the labels belong to
+const IRON = Object.keys(SCENES);
+function refreshIron(t) {
+  $('iron').innerHTML = IRON.map((k, i) => button('iron', k, `${i + 1}. ${t.iron[k]}`, k === app.iron)).join('');
+  $('nextIron').innerHTML = app.iron === IRON.at(-1) ? t.again : t.next;
+  $('pauseIron').innerHTML = t.pause(app.paused);
+  $('stageText').innerHTML = t.ironText[app.iron];
+  $('stageNote').innerHTML = t.ironNote[app.iron];
+}
 function refreshLabels() {
   const t = tx();
+  const cutting = app.view === 'cut';
+  $('views').innerHTML = ['cut', 'iron'].map((k) => button('view', k, t.views[k], k === app.view)).join('');
+  for (const id of ['cutRow', 'stages', 'compareCtl', 'compassCtl', 'glassCtl', 'left']) $(id).hidden = !cutting;
+  $('ironRow').hidden = cutting;
+  $('lead').innerHTML = cutting ? t.lead : t.ironLead;
+  $('linesCtl').hidden = !cutting && app.iron === 'border';
+  if (!cutting) return refreshIron(t);
   const n = labelled;
   const stage = stageOf(n);
   $('cut').innerHTML = t.cut(n);
@@ -29,21 +46,33 @@ function refreshLabels() {
   $('auto').hidden = n >= ATOM;
   $('back').disabled = n === 0;
   $('pause').innerHTML = t.pause(app.paused);
-  $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, t.stages[k], k === stage)).join('');
-  $('ironRow').hidden = n !== DOMAINS;
-  $('iron').innerHTML = [false, true].map((plain) => button('plain', plain ? 1 : '', t.iron[plain ? 'plain' : 'magnet'], plain === app.plain)).join('');
+  app.seenLast ||= n === ELECTRON;
+  $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, k === 'electron' && !app.seenLast ? '？' : t.stages[k], k === stage)).join('');
   $('compareCtl').hidden = n === ELECTRON;
   $('compassCtl').hidden = n >= ATOM;
   $('glassCtl').hidden = n >= DOMAINS;
-  $('stageText').innerHTML = t.text[stage];
+  $('stageText').innerHTML = t.text[n === 0 ? 'whole' : stage];
   $('stageNote').innerHTML = t.note[stage];
+}
+function readIron(t) {
+  const border = app.iron === 'border';
+  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl);
+  show($('size'), border ? t.borderSize : t.ironSize);
+  show($('note'), border ? t.borderNote : '');
+  show($('cuts'), border ? '' : t.aligned(Math.round(100 * Math.max(0, alignment(ironOrder())))));
+  $('cuts').parentElement.hidden = border;
+  show($('count'), t.colours);
+  $('event').classList.remove('on');
+  $('scale').hidden = border;
+  showScale(pixelsPerUnit() / UNIT);
 }
 function readout() {
   const t = tx();
+  if (app.view === 'iron') return readIron(t);
+  $('cuts').parentElement.hidden = false;
   const { step: n, phase } = position();
   if (n !== labelled) {
     labelled = n;
-    if (n !== DOMAINS) app.plain = false;
     refreshLabels();
   }
   // the numbers follow the cut: half the length first, then a quarter of what is left
@@ -57,7 +86,7 @@ function readout() {
   show($('dimOwn'), t.own(n, size));
   if (thing) show($('dimOther'), t.things[thing]);
   show($('cuts'), t.cuts(Math.min(n, ATOM)));
-  show($('left'), t.leftOver(n));
+  show($('left'), n < STAGES.atoms ? '' : t.leftOver(n)); // where the way leads is not told before the atoms are seen
   show($('count'), t.count(n, many(atoms)));
   if (phase) show($('event'), t.phase[phase]);
   $('event').classList.toggle('on', Boolean(phase) && !app.auto);
@@ -89,17 +118,17 @@ function setPaused(on) {
   refreshLabels();
 }
 function go(to) {
-  app.auto = app.plain = app.paused = false;
+  app.auto = app.paused = false;
   jump(to);
   refreshLabels();
 }
 $('cut').addEventListener('click', () => {
-  app.auto = app.plain = app.paused = false;
+  app.auto = app.paused = false;
   deeper(false);
   refreshLabels();
 });
 $('auto').addEventListener('click', () => {
-  app.paused = app.plain = false;
+  app.paused = false;
   setAuto(!app.auto);
 });
 $('back').addEventListener('click', () => go(Math.max(0, position().to - 1)));
@@ -108,12 +137,20 @@ $('stages').addEventListener('click', (e) => {
   const b = e.target.closest('[data-stage]');
   if (b) go(STAGES[b.dataset.stage]);
 });
-$('iron').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-plain]');
-  if (!b) return;
-  app.plain = Boolean(b.dataset.plain);
+function look(view, iron = app.iron) {
+  Object.assign(app, { view, iron, auto: false, paused: false });
   refreshLabels();
+}
+$('views').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]');
+  if (b) look(b.dataset.view);
 });
+$('iron').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-iron]');
+  if (b) look('iron', b.dataset.iron);
+});
+$('nextIron').addEventListener('click', () => look('iron', IRON[(IRON.indexOf(app.iron) + 1) % IRON.length]));
+$('pauseIron').addEventListener('click', () => setPaused(!app.paused));
 for (const key of ['compare', 'lines', 'compasses', 'glass']) {
   $(key).checked = app[key];
   $(key).addEventListener('change', () => (app[key] = $(key).checked));

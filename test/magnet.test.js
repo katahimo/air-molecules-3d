@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
-import { ATOM, ATOMS, SHELLS, atomsAt, domains, lengthAt, lattice, thingFor } from '../magnet/steps.js';
+import { ATOM, ATOMS, SHELLS, atomsAt, lengthAt, lattice, thingFor } from '../magnet/steps.js';
+import { GRAINS, alignment, borderDir, domainAt } from '../magnet/domains.js';
+import { MODELS } from '../common/models.js';
 import { LARGEST, THINGS, THING_NAMES, thingLike } from '../common/things.js';
 
 const bar = { x: 0, y: 0, z: 0, half: 2, side: 0.5 };
@@ -79,8 +81,21 @@ test('26 halvings lead from 4 cm to one atom of iron, and the drawn atoms agree 
   for (let n = ATOMS; n < ATOM; n++) near(lattice(n).places.length / atomsAt(n), 1, 0.15, `atoms after ${n} cuts`);
 });
 
-test('the domains of plain iron cancel out, and iron has 26 electrons', () => {
-  for (const i of [0, 1, 2]) assert.equal(domains.reduce((s, d) => s + d.dir[i], 0), 0);
+test('the domains of plain iron cancel out, and line up as a magnet comes near', () => {
+  near(alignment(0), 0, 0.05, 'plain iron');
+  near(alignment(1), 1, 0.01, 'magnet');
+  let last = -1;
+  for (let order = 0; order <= 1; order += 0.05) {
+    const now = alignment(order);
+    assert.ok(now >= last - 0.005, `less aligned at ${order}`);
+    last = now;
+  }
+  for (const g of GRAINS) assert.ok(g.axis[0] >= 0, 'the stripes that grow point to +x');
+  near(Math.hypot(...domainAt([0.3, 0.2, 0.7], 0.5).dir), 1, 1e-9, 'length of a direction');
+  assert.ok(borderDir(-4, 0)[1] > 0.99 && borderDir(4, 0)[1] < -0.99, 'opposite directions on both sides of a border');
+});
+
+test('iron has 26 electrons', () => {
   assert.equal(SHELLS.reduce((s, { pairs, single }) => s + 2 * pairs + single, 0), 26);
 });
 
@@ -88,12 +103,12 @@ test('until one atom is left, something of a known size fits next to the magnet,
   let last = Infinity;
   for (let n = 0; n < ATOM; n++) {
     const name = thingFor(n);
-    const { size, thread, model } = THINGS[name];
+    const { size } = THINGS[name];
     assert.ok(size <= last, `${name} after ${n} cuts`);
     last = size;
     const ratio = size / lengthAt(n);
     assert.ok(ratio > 0.04 && ratio <= 1.65, `${name} is ${ratio} times as large as the magnet`);
-    if (!thread && !model) assert.ok(existsSync(new URL(`../common/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
+    assert.ok(name in MODELS || existsSync(new URL(`../common/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
   }
   assert.equal(thingFor(ATOM), null);
 });

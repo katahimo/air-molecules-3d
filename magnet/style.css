@@ -37,7 +37,8 @@
   color: inherit;
   cursor: pointer;
 }
-#cut {
+#cut,
+#nextIron.go {
   padding: 8px 26px;
   border-color: #b9600a;
   background: #c4660c;
@@ -103,8 +104,15 @@
   background: #8a8a8a;
   cursor: default;
 }
-#stages {
+#stages,
+#iron {
   margin-top: 12px;
+}
+#views {
+  margin-bottom: 10px;
+}
+[hidden] {
+  display: none !important;
 }
 .checks {
   display: flex;
