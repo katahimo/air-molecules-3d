@@ -88,12 +88,12 @@ test('until one atom is left, something of a known size fits next to the magnet,
   let last = Infinity;
   for (let n = 0; n < ATOM; n++) {
     const name = thingFor(n);
-    const { size, thread } = THINGS[name];
+    const { size, thread, model } = THINGS[name];
     assert.ok(size <= last, `${name} after ${n} cuts`);
     last = size;
     const ratio = size / lengthAt(n);
     assert.ok(ratio > 0.04 && ratio <= 1.65, `${name} is ${ratio} times as large as the magnet`);
-    if (!thread) assert.ok(existsSync(new URL(`../magnet/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
+    if (!thread && !model) assert.ok(existsSync(new URL(`../magnet/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
   }
   assert.equal(thingFor(ATOM), null);
 });

@@ -1,7 +1,8 @@
 // Things to compare the magnet with, drawn at their true size next to it. No drawing here.
+import { H_LOCAL, R_H } from '../water/physics.js';
 import { ATOM, lengthAt } from './steps.js';
 
-// size: m | span: the part of the picture's width that `size` measures (a body without its legs) | thread: a long thing, `size` is its thickness
+// size: m | span: the part of the picture's width that `size` measures (a body without its legs) | thread: a long thing, `size` is its thickness | model: atoms in 3D instead of a picture
 export const THINGS = {
   eraser: { size: 0.043 },
   yen1: { size: 0.02 },
@@ -17,7 +18,7 @@ export const THINGS = {
   e_coli: { size: 2e-6 },
   coronavirus: { size: 1e-7 },
   dna: { size: 2e-9, thread: true },
-  water_molecule: { size: 3e-10 },
+  water_molecule: { size: 2 * (Math.abs(H_LOCAL[0].x) + R_H) * 1e-10, model: true }, // from the outside of one H to that of the other,
 };
 const LARGEST = 1.65; // times the length of the magnet: more does not fit into the picture
 const BEST = 0.8;

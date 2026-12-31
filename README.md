@@ -115,11 +115,11 @@ http://localhost:8000/ を開く。
 | `steps.js` | 割った回数ごとの長さと原子の数、磁区・原子・電子の並び |
 | `scene.js` | 3D 描画の全体、割る・近づく動き |
 | `pieces.js`・`ribbons.js` | 磁石・矢印・原子・電子・方位磁針、磁力線の帯 |
-| `things.js`・`ruler.js`・`things/` | 大きさを比べるものの寸法と選び方、寸法線の描画、絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を切り抜いて横向きにしたもの） |
+| `things.js`・`ruler.js`・`things/` | 大きさを比べるものの寸法と選び方、寸法線の描画、絵（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。水の分子は `water/physics.js` の値で作る 3D モデル |
 | `texts.js`・`info.js`・`dialog.js` | 画面の文言、解説文、解説の窓 |
 | `state.js`・`main.js`・`style.css` | 画面の状態、入口、見た目 |
 
-`ice/format.js` も使う。
+`ice/format.js`・`water/physics.js` も使う。
 
 `air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
