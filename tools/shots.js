@@ -71,6 +71,15 @@ export const SHOTS = {
     seconds: 6,
     pace: () => 1,
   },
+  magnet: {
+    page: 'magnet.html',
+    stage: '#magnet .stage',
+    before: ({ run }) => run(1),
+    // two cuts, then the atoms and the electron
+    seconds: 13,
+    pace: () => 1,
+    cues: { 1: press('#cut'), 5: press('[data-stage="atoms"]'), 7: press('[data-stage="atom"]'), 8.5: press('#cut') },
+  },
 };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
