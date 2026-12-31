@@ -643,6 +643,7 @@
           meanLabel: (v) => ` 平均 ${v.toFixed(0)} m/s `,
           tempMeasured: (T) => `測定温度 ${T.toFixed(0)} K`,
           tempSet: (T) => `設定 ${T} K`,
+          tempNoZero: '（零点振動を除く）',
           distNote: ({ windowSec, ps, nSnap, mean, theory, overflow, vMax }) =>
             (windowSec ? `直近 ${windowSec} 秒（実時間 ${windowSec * ps} ps）の ${nSnap} 回分を平均。` : '') +
             `実測平均 ${mean.toFixed(0)} m/s / 理論平均 ${theory.toFixed(0)} m/s` +
@@ -708,6 +709,7 @@
           meanLabel: (v) => ` 平均 秒速 ${v.toFixed(0)} m `,
           tempMeasured: (T) => `いまの 温度 ${celsius(T)} ℃`,
           tempSet: (T) => `目標 ${celsius(T)} ℃`,
+          tempNoZero: '（量子の ふるえは 数えない）',
           distNote: ({ windowSec, mean }) => {
             const kmh = mean * 3.6;
             const average = windowSec ? `${windowSec}秒間の ようすを 平均しています。` : '';
@@ -849,6 +851,7 @@
             ${DRIFT_T} K 未満では、飛んでいる分子の速さを ${DRIFT_T} K 相当に保つ（理由は「モデルの状態」の ⓘ）。</p>
             <h4>測定温度（グラフ右上）</h4>
             <p>T = Σ m<sub>i</sub>v<sub>i</sub><sup>2</sup> / (3N k<sub>B</sub>)。並進運動のみから算出し、回転のエネルギーは含めない。
+            「量子力学」を選んだ ${COLD_T} K 以下では、零点振動の分も除く（理由は「固まった分子の振動」の ⓘ）。
             N = ${moleculeCount()} のため瞬時値は揺らぐ（カノニカル分布での相対標準偏差 √(2/3N) ≈ ${fmt(100 * Math.sqrt(2 / (3 * moleculeCount())))} %）。</p>
             <h4>温度範囲</h4>
             <p>0〜1,500 K（−273.15〜1,227 ℃）。0 K（絶対零度）が温度の下限。</p>`,
@@ -894,6 +897,11 @@
                 <tr><td>Ar</td><td>69 K</td><td>${fmt(amp('Ar', 69), 2)} Å</td></tr>
               </table>
               <p>隣の分子との間隔は約 4 Å で、N${MOLS} の振れ幅はその約 5 %。ω は固体のデバイ温度から見積もった概算値。</p>
+              <h4>震えていても 0 K である理由</h4>
+              <p>0 K は、それ以上エネルギーを取り出せない状態を指し、動きがないという意味ではない。零点振動のエネルギーは取り出せないため、温度には数えない。
+              速さから温度を求める式 ⟨½mv<sup>2</sup>⟩ = (3/2)k<sub>B</sub>T は古典力学の式で、0 K 近くの固体には使えない。
+              零点振動の速さをこの式に入れると N${MOLS} で約 30 K になるが、実際の温度ではない。</p>
+              <p>このため、グラフの「測定温度」は零点振動を除いて計算する。棒グラフと平均の速さには零点振動を含めるので、0 K でも平均の速さは 0 にならない。</p>
               <h4>計算方法</h4>
               <p>分子の動きは古典力学で計算し、量子力学の振れ幅との差を、くっついた分子の表示と速さのグラフに足す。温度が上がると差は小さくなる。
               向きの揺れも同じ方法で足す。気体の分子には足さない。箱の中を自由に飛ぶ N${MOLS} の 0 K での速さは約 1 m/s で、止まって見えるため。</p>`;
@@ -1045,7 +1053,10 @@
             <h3>いちばん 低い 温度の ふるえ</h3>
             <p>むかしは、−273 ℃ に すると つぶは ぴたっと 止まると 考えられて いました。これが「古典」です。</p>
             <p>いまは、いちばん 低い 温度でも、つぶは ぶるぶる ふるえ続ける ことが 分かって います。これが「量子」です。</p>
-            <p>−273 ℃ に して、つぶが かたまったら、2つの ボタンを 切りかえて くらべて みましょう。</p>`,
+            <p>−273 ℃ に して、つぶが かたまったら、2つの ボタンを 切りかえて くらべて みましょう。</p>
+            <h4>ふるえて いるのに、どうして −273 ℃ なの？</h4>
+            <p>−273 ℃ は「これ以上 熱を 取り出せない」という 温度です。「動きが ない」という 意味では ありません。</p>
+            <p>量子の ふるえは、どんなに 冷やしても 取り出せません。だから 温度には 数えません。グラフの 速さには 入れて います。</p>`,
           speed: () => `
             <h3>スローモーション</h3>
             <p>つぶは とても 速いので、そのままでは 見えません。だから すごい スローモーションに しています。いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さです。</p>
@@ -1717,7 +1728,8 @@
         }
         const measuredMean = sum / n;
         // translational temperature: <m v^2> = 3 k T, without the zero-point motion
-        const measuredT = quantum && T <= COLD_T ? sim.measuredTemperature() : sumMv2 / (3 * KB * n);
+        const withoutZeroPoint = quantum && T <= COLD_T;
+        const measuredT = withoutZeroPoint ? sim.measuredTemperature() : sumMv2 / (3 * KB * n);
 
         // expected molecules per bin from the Maxwell distribution of every molecule; zero-point motion widens
         // that of a held molecule. 1 K stands in for absolute zero, where the curve would be a spike.
@@ -1833,6 +1845,7 @@
         ctx.font = '11px "Segoe UI", "Yu Gothic UI", sans-serif';
         ctx.fillStyle = '#555';
         ctx.fillText(tx().tempSet(T), w - right - 2, top + 20);
+        if (withoutZeroPoint) ctx.fillText(tx().tempNoZero, w - right - 2, top + 34);
 
         distNote.textContent = tx().distNote({
           windowSec,
