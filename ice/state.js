@@ -11,6 +11,7 @@ export const app = {
   speed: { zoom: 1, tray: 30 }, // times reality, once the camera has arrived
   small: false, // small atoms
   mark: params.get('mark') === 'ice', // make the molecules of the ice shine (?mark=ice). Off: freezing changes only the arrangement
+  compare: true, // a thing of a known size beside the scale bar
   paused: false,
   textMode: firstTextMode(), // detail | easy
   stats: params.has('stats'), // frames per second for tests on real devices

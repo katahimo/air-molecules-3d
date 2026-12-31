@@ -1,5 +1,6 @@
 // The way from a magnet in the hand to one electron: how large, how many atoms, what is inside. No drawing here.
 // Each cut halves the length, and then splits the piece lengthwise into 4, so every piece has the shape 4 : 1 : 1.
+import { thingLike } from '../common/things.js';
 
 export const LENGTH = 0.04; // m, before the first cut
 export const DOMAINS = 9; // cuts: the piece is as large as some magnetic domains of iron
@@ -11,6 +12,8 @@ export const stageOf = (n) => (n < DOMAINS ? 'magnet' : n < ATOMS - 1 ? 'domains
 
 const CELL = 2.866e-10; // m, edge of the cube with 2 atoms that iron repeats
 export const lengthAt = (n) => LENGTH / 2 ** n;
+// the thing to compare with after n cuts; null: the magnet is one atom or less
+export const thingFor = (n) => (n >= ATOM ? null : thingLike(lengthAt(n)));
 export const atomsAt = (n) => (2 * lengthAt(n) ** 3) / 16 / CELL ** 3;
 
 // Places of the atoms in a bar of 4 × 1 × 1, and the edge of their cubes. The number of cubes is rounded to a power of 2.

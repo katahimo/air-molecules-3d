@@ -1,4 +1,5 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
+import { COMPARE_TEXT, THING_NAMES } from '../common/things.js';
 import { app } from './state.js';
 import { ATOM } from './steps.js';
 
@@ -35,9 +36,9 @@ const TEXTS = {
     leftOver: (n) => (n < ATOM ? `あと ${ATOM - n} 回で原子 1 個` : n === ATOM ? '原子 1 個に到達' : '最小の磁石に到達'),
     count: (n, atoms) => (n < ATOM ? `鉄の原子 約 ${atoms} 個` : n === ATOM ? '電子 26 個<br />打ち消し合う 22 個・残る 4 個' : '電子 1 個'),
     phase: { half: '① 半分に割る：切り口に新しい N 極と S 極', quarter: '② 縦に 4 本に割る：どれも N 極と S 極を持つ', zoom: '③ 1 本を 2 倍に拡大' },
-    compareLbl: '身近なものと大きさを比べる',
+    compareLbl: COMPARE_TEXT.detail,
     own: (n, size) => `${n < ATOM ? '磁石' : '鉄の原子'} ${size}`,
-    things: { eraser: '消しゴム 約 4.3 cm', yen1: '1 円玉 2 cm', ladybug: 'テントウムシ 約 7 mm', ant: 'アリ 約 5 mm', flea: 'ノミ 約 2.5 mm', daphnia: 'ミジンコ 約 1.5 mm', sand_grain: '砂粒 約 0.5 mm', paramecium: 'ゾウリムシ 約 0.2 mm', hair: '髪の毛の太さ 約 80 µm', pollen: '花粉 約 30 µm', red_blood_cell: '赤血球 約 8 µm', e_coli: '大腸菌 約 2 µm', coronavirus: 'コロナウイルス 約 0.1 µm', dna: 'DNA の太さ 約 2 nm', water_molecule: '水の分子 約 0.4 nm' },
+    things: THING_NAMES.detail,
     text: {
       magnet: li([
         `磁力線は N 極から出て S 極に入り、磁石の中を通って一周する。矢印の動きは向きを示す演出で、何かが流れているわけではない。${infoIcon('lines')}`,
@@ -96,9 +97,9 @@ const TEXTS = {
     leftOver: (n) => (n < ATOM ? `あと ${ATOM - n}回で ${GENSHI} 1こ` : n === ATOM ? `${GENSHI} 1こに なった！` : `いちばん 小さい ${JISHAKU}！`),
     count: (n, atoms) => (n < ATOM ? `${TETSU}の ${GENSHI} やく ${atoms}こ` : n === ATOM ? `${DENSHI} 26こ<br />光って いるのは 4こ` : `${DENSHI} 1こ`),
     phase: { half: '① 半分に わる：新しい Nと Sが できた！', quarter: `② たてに 4本に わる：どれも ${JISHAKU}だよ`, zoom: '③ 1本を 2ばいに 大きく 見る' },
-    compareLbl: 'みぢかな ものと 大きさを くらべる',
+    compareLbl: COMPARE_TEXT.easy,
     own: (n, size) => `${n < ATOM ? JISHAKU : `${TETSU}の ${GENSHI}`} ${size}`,
-    things: { eraser: '消しゴム やく4.3 cm', yen1: '1円玉 2 cm', ladybug: 'テントウムシ やく7 mm', ant: 'アリ やく5 mm', flea: 'ノミ やく2.5 mm', daphnia: 'ミジンコ やく1.5 mm', sand_grain: 'すなつぶ やく0.5 mm', paramecium: 'ゾウリムシ やく0.2 mm', hair: 'かみの毛の 太さ', pollen: `${r('花粉', 'かふん')}の つぶ`, red_blood_cell: `${r('赤血球', 'せっけっきゅう')}`, e_coli: 'ばいきん（大ちょうきん）', coronavirus: 'コロナウイルス', dna: 'DNAの 太さ', water_molecule: `水の つぶ（${r('分子', 'ぶんし')}）` },
+    things: THING_NAMES.easy,
     text: {
       magnet: li([
         `線は ${LINES}。${JISHAKU}の 力の 向きを あらわす 線だよ。Nから 出て Sに 入る。${infoIcon('lines')}`,
