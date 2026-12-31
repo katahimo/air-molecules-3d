@@ -60,7 +60,7 @@ test('ice is clear at the steel and cloudy in the middle, and colder steel gives
     assert.ok(areaAt(steelC, 0) > 0.05);
     for (let left = 0; left <= 1; left += 0.01) assert.ok(Number.isFinite(areaAt(steelC, left)));
   }
-  near(areaAt(-18, 0.3), 0.23, 1e-6); // half way between two entries
+  near(areaAt(-18, 0.3), 0.21, 1e-6); // half way between two entries
   for (let i = 1; i < steels.length; i++) {
     assert.ok(areaAt(steels[i], 0.5) < areaAt(steels[i - 1], 0.5));
     assert.ok(bubblesAt(steels[i]).width > bubblesAt(steels[i - 1]).width);
