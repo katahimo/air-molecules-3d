@@ -25,8 +25,9 @@ export const SCENES = {
   near: { magnet: 0, near: 1, close: 0 },
   away: { magnet: 0, near: 0, close: 0 },
 };
-export const METALS = ['soft', 'steel']; // in the scenes near and away: soft iron goes back, steel stays a magnet
-export const hasMetal = (scene) => scene === 'near' || scene === 'away';
+export const METALS = ['steel', 'soft']; // after the magnet has left: steel stays a magnet, soft iron goes back
+// the scenes where the metal is seen next to the magnet, so that a change of it has to be shown
+const hasMetal = (scene) => scene === 'near' || scene === 'away';
 const SECONDS = { magnet: 2.4, near: 4.5, close: 1.8, swap: 0.9 };
 const KEPT = 0.53; // the order that stays in steel: about half of the directions add up
 const OTHER = 1.5; // half the length of the magnet that comes near
