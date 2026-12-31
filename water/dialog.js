@@ -1,17 +1,15 @@
 // Explanation dialog, including the values computed from the running models.
-import { termList } from './terms.js';
+import { makeDialog } from '../common/dialog.js';
 import { C0, ICE_OMEGA, KB, MASS, SIGMA, vMean } from './physics.js';
 import { app } from './state.js';
-import { fmt, formatC, range } from './format.js';
+import { fmt, formatC, range } from '../common/format.js';
 import { tx } from './texts.js';
 import { plot } from './figures.js';
-import { INFO, TOPICS, topicTitle } from './info.js';
+import { TOPICS, topicBody, topicTitle } from './info.js';
 import { C_WATER, FUSION, barrierKT, criticalRadius, moleculesIn } from './cool-sim.js';
 import { N_AIR } from './evap-sim.js';
 import { phaseSim, sims } from './models.js';
 
-export const info = Object.fromEntries(['Dlg', 'Topic', 'Title', 'Body', 'Prev', 'Next', 'Close'].map((k) => [k, document.getElementById(`info${k}`)]));
-let topic = 0;
 let speeds = []; // recent snapshots of the vapour speeds, m/s
 
 const liveTable = (rows) => `<div class="tbl"><table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>`;
@@ -129,32 +127,14 @@ const LIVE = {
     );
   },
 };
-function refreshLive() {
-  for (const el of info.Body.querySelectorAll('[data-live]')) el.innerHTML = `<h4>いまの分子で計算</h4>${LIVE[el.dataset.live]()}`;
-}
+const live = Object.fromEntries(Object.entries(LIVE).map(([key, html]) => [key, () => `<h4>いまの分子で計算</h4>${html()}`]));
 
-function showTopic(i) {
-  topic = (i + TOPICS.length) % TOPICS.length;
-  const [key] = TOPICS[topic];
-  info.Topic.innerHTML = TOPICS.map((t, k) => `<option value="${k}"${k === topic ? ' selected' : ''}>${topicTitle(t)}</option>`).join('');
-  info.Title.textContent = topicTitle(TOPICS[topic]);
-  const entry = INFO[app.textMode][key];
-  info.Body.innerHTML = (typeof entry === 'function' ? entry() : entry) + (app.textMode === 'detail' ? termList(key) : '');
-  speeds = [];
-  refreshLive();
-  info.Dlg.scrollTop = 0;
-}
-document.addEventListener('click', (e) => {
-  const opener = e.target.closest('[data-info]');
-  if (opener) {
-    if (!info.Dlg.open) info.Dlg.showModal();
-    showTopic(TOPICS.findIndex(([key]) => key === opener.dataset.info));
-  } else if (e.target === info.Dlg) info.Dlg.close(); // backdrop
+export const dialog = makeDialog({
+  topics: TOPICS,
+  title: topicTitle,
+  body(key) {
+    speeds = [];
+    return topicBody(key);
+  },
+  live,
 });
-info.Topic.addEventListener('change', () => showTopic(Number(info.Topic.value)));
-info.Prev.addEventListener('click', () => showTopic(topic - 1));
-info.Next.addEventListener('click', () => showTopic(topic + 1));
-info.Close.addEventListener('click', () => info.Dlg.close());
-setInterval(() => {
-  if (info.Dlg.open) refreshLive();
-}, 500);

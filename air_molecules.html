@@ -363,7 +363,9 @@
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./air/sim.js": "./air/sim.js?v=4e13b6eb",
-          "./common/atoms.js": "./common/atoms.js?v=0bb63410"
+          "./common/atoms.js": "./common/atoms.js?v=0bb63410",
+          "./common/format.js": "./common/format.js?v=de67bd8e",
+          "./common/page.js": "./common/page.js?v=c7c036ac"
         }
       }
     </script>
@@ -498,6 +500,7 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { CLEAR_NOTE, CLEAR_TEXT, atomMaterial, clearSwitch, showFront } from './common/atoms.js';
+      import { fillTexts, firstTextMode, onTextMode } from './common/page.js';
       import { AirSim, DRIFT_T, DT, KB as KB_SIM, quantumExcess } from './air/sim.js';
 
       // ---- physical constants ----
@@ -1371,11 +1374,7 @@
       sideToggle.addEventListener('click', () => setSideCollapsed(!sidePanel.classList.contains('collapsed')));
       setSideCollapsed(isNarrow || innerHeight <= 500); // short = phone held sideways
 
-      const TEXT_MODE_KEY = 'airModelTextMode';
-      // ?mode=easy|detail (e.g. linked from air_quiz.html) overrides the remembered choice
-      const urlMode = urlParams.get('mode');
-      if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
-      let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
+      let textMode = firstTextMode();
       const tx = () => TEXTS[textMode];
 
       let quantum = true;
@@ -1389,27 +1388,20 @@
       }
 
       function applyTextMode() {
-        for (const el of document.querySelectorAll('[data-t]')) {
-          const text = tx()[el.dataset.t];
-          el.innerHTML = typeof text === 'function' ? text() : text;
-        }
+        fillTexts(tx(), textMode);
         for (const el of document.querySelectorAll('[data-species]')) el.hidden = countOf(el.dataset.species) === 0;
         for (const b of document.querySelectorAll('#boxMode button')) b.classList.toggle('active', b.dataset.box === boxMode);
         ui.co2.checked = withCO2;
-        for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === textMode);
         document.title = textMode === 'easy' ? '空気の つぶの 動き' : '空気分子モデル 3D（1 億倍スケール）';
         refreshLabels();
       }
-      for (const b of document.querySelectorAll('#textMode button')) {
-        b.addEventListener('click', () => {
-          textMode = b.dataset.mode;
-          hideInfo();
-          localStorage.setItem(TEXT_MODE_KEY, textMode);
-          applyTextMode();
-          drawDistribution();
-          refreshState();
-        });
-      }
+      onTextMode((mode) => {
+        textMode = mode;
+        hideInfo();
+        applyTextMode();
+        drawDistribution();
+        refreshState();
+      });
       applyTextMode();
 
       // ---- three.js ----

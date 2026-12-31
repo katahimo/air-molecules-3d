@@ -1,6 +1,6 @@
 // Symbols and words used by each explanation of the detailed version, listed at its end.
 // The same letter can mean different things in different topics, so every topic has its own list.
-import { kT } from './format.js';
+import { kT } from '../common/format.js';
 
 const A = ['Å（オングストローム）', '長さの単位。1 Å = 0.1 nm = 1000 万分の 1 mm'];
 const NM = ['nm（ナノメートル）', '100 万分の 1 mm'];

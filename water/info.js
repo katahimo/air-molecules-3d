@@ -16,15 +16,16 @@ import {
   vMean,
 } from './physics.js';
 import { DENSE_MAX_PS, app, tooFast } from './state.js';
-import { fmt, formatJaNumber, kT } from './format.js';
+import { fmt, formatJaNumber, kT } from '../common/format.js';
 import { FIG } from './figures.js';
+import { termList } from './terms.js';
 import { CONDENSE_RATE, segOf } from './phase-sim.js';
 import { barrierKT, criticalRadius, moleculesIn } from './cool-sim.js';
 import { phaseSim } from './models.js';
 
 const live = (kind) => `<section class="live" data-live="${kind}"></section>`;
 
-export const INFO = {
+const INFO = {
   detail: {
     molecule: `
       <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。</p>
@@ -577,21 +578,26 @@ export const INFO = {
   },
 };
 
-// order of the topics in the dialog: [key, title in detail mode, title in easy mode]
-export const TOPICS = [
-  ['molecule', '水分子の形と水素結合', '水の つぶの 形'],
-  ['ice', '氷 Ih の構造と熱振動', '氷の つぶの ならび方'],
-  ['zero', '絶対零度と零点振動', 'いちばん つめたい 温度'],
-  ['melt', '融解と凝固', '氷が とける とき'],
-  ['water', '液体の水：分子間力と拡散', '水の つぶの 動き'],
-  ['evap', '常温での蒸発と空気の役割', '空気と 蒸発'],
-  ['cool', '過冷却と核生成', 'いっしゅんで こおる 水'],
-  ['boil', '沸騰と凝縮', 'ふっとうする とき'],
-  ['vapor', '水蒸気：圧力と速さの分布', '水蒸気の つぶ'],
-  ['heat', '加熱曲線・潜熱・比熱', '熱と 温度の グラフ'],
-  ['volume', '箱の大きさとふた（定圧変化）', '箱が 大きく なる わけ'],
-  ['model', '計算方法と簡略化', 'この モデルの きまり'],
-  ['scale', 'スケール（長さの拡大）', 'どれくらい 大きく しているの？'],
-  ['speed', '再生速度（時間の拡大）', 'スローモーション'],
-];
-export const topicTitle = ([, detail, easy]) => (app.textMode === 'easy' ? easy : detail);
+// order of the topics in the dialog: { key: titles }
+const TITLES = {
+  molecule: { detail: '水分子の形と水素結合', easy: '水の つぶの 形' },
+  ice: { detail: '氷 Ih の構造と熱振動', easy: '氷の つぶの ならび方' },
+  zero: { detail: '絶対零度と零点振動', easy: 'いちばん つめたい 温度' },
+  melt: { detail: '融解と凝固', easy: '氷が とける とき' },
+  water: { detail: '液体の水：分子間力と拡散', easy: '水の つぶの 動き' },
+  evap: { detail: '常温での蒸発と空気の役割', easy: '空気と 蒸発' },
+  cool: { detail: '過冷却と核生成', easy: 'いっしゅんで こおる 水' },
+  boil: { detail: '沸騰と凝縮', easy: 'ふっとうする とき' },
+  vapor: { detail: '水蒸気：圧力と速さの分布', easy: '水蒸気の つぶ' },
+  heat: { detail: '加熱曲線・潜熱・比熱', easy: '熱と 温度の グラフ' },
+  volume: { detail: '箱の大きさとふた（定圧変化）', easy: '箱が 大きく なる わけ' },
+  model: { detail: '計算方法と簡略化', easy: 'この モデルの きまり' },
+  scale: { detail: 'スケール（長さの拡大）', easy: 'どれくらい 大きく しているの？' },
+  speed: { detail: '再生速度（時間の拡大）', easy: 'スローモーション' },
+};
+export const TOPICS = Object.keys(TITLES);
+export const topicTitle = (key) => TITLES[key][app.textMode];
+export function topicBody(key) {
+  const entry = INFO[app.textMode][key];
+  return (typeof entry === 'function' ? entry() : entry) + (app.textMode === 'detail' ? termList(key) : '');
+}

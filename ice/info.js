@@ -1,11 +1,11 @@
 // Explanations opened by the ⓘ icons and the topic list: `detail` and `easy` versions.
 import { CLEAR_NOTE } from '../common/atoms.js';
-import { fmt } from '../water/format.js';
+import { degrees, duration, fmt } from '../common/format.js';
 import { FIG } from './figures.js';
-import { degrees, duration } from './format.js';
 import { heatShare, leaveRatio, speedAt, timeTo } from './growth.js';
 import { PS_PER_SECOND, sim } from './molecules.js';
 import { app } from './state.js';
+import { termList } from './terms.js';
 
 const live = (kind) => `<section class="live" data-live="${kind}"></section>`;
 const table = (head, rows) => `<div class="tbl"><table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -14,7 +14,7 @@ const gist = (s) => `<p class="gist"><b>ひとことで言うと</b>${s}</p>`;
 const TIMES = [[1e-8, '10 nm'], [1e-6, '1 µm'], [1e-3, '1 mm'], [1e-2, '1 cm'], [0.1, '10 cm'], [1, '1 m']];
 const perSecond = () => duration(sim.fast * PS_PER_SECOND * 1e-12);
 
-export const INFO = {
+const INFO = {
   detail: {
     growth: () => `
       ${gist('氷は、分子が一方的に積もって育つのではない。くっつく分子が、離れる分子よりわずかに多いことで育つ。')}
@@ -374,17 +374,22 @@ export const LIVE = {
       : '<h4>いまの画面の値</h4><p>製氷皿の場面を開くと、ここに数値を表示。</p>',
 };
 
-// order of the topics in the dialog: [key, title in detail mode, title in easy mode]
-export const TOPICS = [
-  ['growth', '氷が育つしくみ', '氷が 大きく なる しくみ'],
-  ['tip', '氷と水の境目で起きていること', '氷と 水の さかい目'],
-  ['steel', 'ステンレスの原子', 'ステンレスの つぶ'],
-  ['heat', '熱の逃げ方と凍る速さ', '熱と こおる 速さ'],
-  ['tray', '製氷皿の凍り方', 'お皿の 氷は どこから こおる？'],
-  ['swell', '体積の増加と盛り上がり', 'まん中が もり上がる わけ'],
-  ['cloud', '白い濁りと透明な氷', '氷の まん中が 白い わけ'],
-  ['time', '再生速度と氷ができる時間', '時間の 進み方'],
-  ['scale', 'スケール（引いていく大きさ）', 'どれくらい 大きく なるの？'],
-  ['model', '計算方法と簡略化', 'この モデルの きまり'],
-];
-export const topicTitle = ([, detail, easy]) => (app.textMode === 'easy' ? easy : detail);
+// order of the topics in the dialog: { key: titles }
+const TITLES = {
+  growth: { detail: '氷が育つしくみ', easy: '氷が 大きく なる しくみ' },
+  tip: { detail: '氷と水の境目で起きていること', easy: '氷と 水の さかい目' },
+  steel: { detail: 'ステンレスの原子', easy: 'ステンレスの つぶ' },
+  heat: { detail: '熱の逃げ方と凍る速さ', easy: '熱と こおる 速さ' },
+  tray: { detail: '製氷皿の凍り方', easy: 'お皿の 氷は どこから こおる？' },
+  swell: { detail: '体積の増加と盛り上がり', easy: 'まん中が もり上がる わけ' },
+  cloud: { detail: '白い濁りと透明な氷', easy: '氷の まん中が 白い わけ' },
+  time: { detail: '再生速度と氷ができる時間', easy: '時間の 進み方' },
+  scale: { detail: 'スケール（引いていく大きさ）', easy: 'どれくらい 大きく なるの？' },
+  model: { detail: '計算方法と簡略化', easy: 'この モデルの きまり' },
+};
+export const TOPICS = Object.keys(TITLES);
+export const topicTitle = (key) => TITLES[key][app.textMode];
+export function topicBody(key) {
+  const entry = INFO[app.textMode][key];
+  return (typeof entry === 'function' ? entry() : entry) + (app.textMode === 'detail' ? termList(key) : '');
+}

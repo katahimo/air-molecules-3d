@@ -1,18 +1,18 @@
 // Entry point: controls, readouts and the animation loop.
 import * as THREE from 'three';
+import { fillTexts, onTextMode, show } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
-import { DENSE_MAX_PS, TEXT_MODE_KEY, app } from './state.js';
-import { formatC } from './format.js';
+import { DENSE_MAX_PS, app } from './state.js';
+import { formatC } from '../common/format.js';
 import { tx } from './texts.js';
-import { TOPICS, topicTitle } from './info.js';
 import { Sim } from './sim.js';
 import { CURVE, H_MAX, START_C, segOf } from './phase-sim.js';
 import { COOL_BATH_C, CoolSim, criticalRadius } from './cool-sim.js';
 import { EVAP_START_C, EvapSim, N_AIR_1ATM, N_FILM } from './evap-sim.js';
 import { makeCoolStage, makeEvapStage, makeStage, makeView } from './scene.js';
 import { phaseSim, sims } from './models.js';
-import { info } from './dialog.js';
+import { dialog } from './dialog.js';
 
 const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
 const SPEED_MAX_INDEX = { compare: 6, morph: 6, evap: 5, cool: 3 }; // the last two always contain liquid
@@ -59,13 +59,6 @@ function refreshLabels() {
   ui.iceView.textContent = tx().iceView(iceTop);
   ui.lead.innerHTML = tx()[{ compare: 'lead', morph: 'morphLead', evap: 'evapLead', cool: 'coolLead' }[app.view]];
   ui.targetVal.textContent = formatC(phaseSim.targetC);
-}
-// write to the page only when the content has changed
-const shown = new Map();
-function show(el, html) {
-  if (shown.get(el) === html) return;
-  shown.set(el, html);
-  el.innerHTML = html;
 }
 const curveX = (h) => (190 * h) / H_MAX;
 const curveY = (t) => 62 - (56 * (t - ABS_ZERO_C)) / (200 - ABS_ZERO_C);
@@ -262,18 +255,14 @@ for (const b of document.querySelectorAll('#viewMode button')) {
   });
 }
 function applyTextMode() {
-  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = tx()[el.dataset.t];
-  document.getElementById('topicList').innerHTML = TOPICS.map((t) => `<li><button type="button" data-info="${t[0]}">${topicTitle(t)}</button></li>`).join('');
-  for (const b of document.querySelectorAll('#textMode button')) b.classList.toggle('active', b.dataset.mode === app.textMode);
+  fillTexts(tx(), app.textMode);
+  dialog.listTopics();
   refreshLabels();
 }
-for (const b of document.querySelectorAll('#textMode button')) {
-  b.addEventListener('click', () => {
-    app.textMode = b.dataset.mode;
-    localStorage.setItem(TEXT_MODE_KEY, app.textMode);
-    applyTextMode();
-  });
-}
+onTextMode((mode) => {
+  app.textMode = mode;
+  applyTextMode();
+});
 applyTextMode();
 setView(app.view);
 setTarget(START_C);
@@ -309,7 +298,7 @@ ui.iceView.addEventListener('click', () => {
   refreshLabels();
 });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !info.Dlg.open) {
+  if (e.code === 'Space' && !dialog.isOpen()) {
     e.preventDefault();
     togglePause();
   }

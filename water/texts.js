@@ -1,7 +1,7 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
 import { CLEAR_TEXT } from '../common/atoms.js';
 import { DENSE_MAX_PS, app, tooFast } from './state.js';
-import { fmt, formatJaNumber } from './format.js';
+import { fmt, formatJaNumber } from '../common/format.js';
 
 const infoIcon = (key) => `<button type="button" class="info" data-info="${key}" aria-label="解説"></button>`;
 const li = (items) => items.map((s) => `<li>${s}</li>`).join('');

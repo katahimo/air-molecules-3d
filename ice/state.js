@@ -1,9 +1,7 @@
 // Settings of the page that several modules read.
+import { firstTextMode } from '../common/page.js';
 
-export const TEXT_MODE_KEY = 'airModelTextMode'; // shared with the other pages
 const params = new URLSearchParams(location.search);
-const urlMode = params.get('mode');
-if (urlMode === 'easy' || urlMode === 'detail') localStorage.setItem(TEXT_MODE_KEY, urlMode);
 
 export const app = {
   view: params.get('view') === 'tray' ? 'tray' : 'zoom', // zoom: from the molecules outwards | tray: the ice tray only
@@ -14,6 +12,6 @@ export const app = {
   small: false, // small atoms
   mark: params.get('mark') === 'ice', // make the molecules of the ice shine (?mark=ice). Off: freezing changes only the arrangement
   paused: false,
-  textMode: localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail', // detail | easy
+  textMode: firstTextMode(), // detail | easy
   stats: params.has('stats'), // frames per second for tests on real devices
 };

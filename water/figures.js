@@ -1,6 +1,6 @@
 // SVG figures of the explanations.
 import { C0, D_OH, R_H, R_O } from './physics.js';
-import { fmt, range } from './format.js';
+import { fmt, range } from '../common/format.js';
 import { FUSION_VOL, GAMMA_SL, criticalRadius } from './cool-sim.js';
 
 // line plot in a 320 x 170 frame; `lines` are arrays of [x, y] in data units
