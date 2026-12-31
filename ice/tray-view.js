@@ -1,5 +1,6 @@
 // Picture of the freezing cell of tray.js: the quarter is cut free, so the two faces towards the viewer pass through the middle of the ice cube.
 import * as THREE from 'three';
+import { areaAt, bubblesAt } from './bubbles.js';
 import { makeLayer } from './layer.js';
 import { FILL, HALF, NX, NY, ROUND, early } from './tray.js';
 
@@ -7,10 +8,12 @@ const RIM = 21.5; // mm, height of the steel
 const FRAG = `
 precision highp float; precision highp sampler3D;
 uniform vec2 res; uniform vec3 ro; uniform mat3 cam; uniform float tanHalf;
-uniform sampler3D field;   // r: time of freezing (0..1), g: share of the water still liquid then
+uniform sampler3D field;   // r: time of freezing (0..1), g: area of the bubbles there, mm2 per mm3
 uniform sampler2D surf;    // final height above FILL
 uniform float early;       // near the steel, time = early * distance^2
 uniform float now, rise;   // time (0..1), height of the liquid surface now
+uniform vec2 egg;          // width of a bubble (mm), length per width
+const float DEEP=1.8; const int SHEETS=4; // mm behind the cut in which single bubbles are drawn
 const float L=${HALF.toFixed(2)},F=${FILL.toFixed(2)},R=${ROUND.toFixed(2)},TOP=${RIM.toFixed(2)},W=1.1,LIP=5.;
 out vec4 outColor;
 
@@ -22,6 +25,7 @@ float noise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 float top(vec2 q){ return F+min(texture(surf,q/L).r,rise); }
 float wall(vec3 p){ vec3 q=R-p; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-R; }
 vec2 cell(vec3 p){ vec2 c=texture(field,vec3(p.x/L,p.z/L,p.y/F)).rg; float d=max(-wall(p),0.); return vec2(mix(early*d*d,c.r,smoothstep(.6,1.3,d)),c.g); }
+vec3 growth(vec3 p,float e){ vec2 h=vec2(e,0); return normalize(vec3(cell(p+h.xyy).r-cell(p-h.xyy).r,cell(p+h.yxy).r-cell(p-h.yxy).r,cell(p+h.yyx).r-cell(p-h.yyx).r)+1e-5); }
 float cut(vec3 p){ return max(p.x-L,p.z-L); }
 float steel(vec3 p){ float d=wall(p); float shell=max(max(-d,d-W),p.y-TOP);
   float up=min(p.x,p.z); float lip=max(max(-d,-up-LIP),abs(p.y-TOP+W*.5)-W*.5);
@@ -49,7 +53,7 @@ vec3 metal(vec3 p,vec3 d,float wet){ vec3 n=grad(p); bool sawn=max(p.x,p.z)>L-.0
   return (c/3.*vec3(.74,.77,.80)+vec3(.045,.05,.055)+vec3(.05)*max(n.y,0.))*(inner*(1.+g*.22))*mix(1.,.85,wet); }
 
 // from p inside the ice and water along d
-vec3 inside(vec3 p,vec3 d,float jit){
+vec3 inside(vec3 p,vec3 d,float jit,float near){
   vec3 sum=vec3(0); float tr=1.; const int N=60; float s=.02,ds=.62; vec3 q=p; float was=cell(p).r-now;
   vec3 warm=vec3(1);
   for(int i=0;i<N;i++){
@@ -63,13 +67,28 @@ vec3 inside(vec3 p,vec3 d,float jit){
       float fr=pow(1.-abs(dot(n,d)),3.); sum+=tr*(room(reflect(d,n))*(.05+.30*fr)+vec3(.10,.17,.21)*(.5+.5*abs(n.y))); tr*=.93; } // the front, drawn stronger than it is
     was=f;
     float dens=.004; vec3 lit=vec3(.70,.86,.95);
-    if(f<0.){ dens=.022; float w=smoothstep(.34,.02,c.g);
-      if(w>.01){ vec3 e=vec3(.7,0,0); vec3 n=normalize(vec3(cell(q+e.xyy).r-cell(q-e.xyy).r,cell(q+e.yxy).r-cell(q-e.yxy).r,cell(q+e.yyx).r-cell(q-e.yyx).r)+1e-5);
-        vec3 a=q-n*dot(q,n)*.86; // bubbles drawn out along the growth
-        float b=noise(a*2.6+n*2.)*.6+noise(a*6.1+n*4.)*.4; dens+=w*(.04+.45*smoothstep(.45,.75,b)); lit=vec3(.93,.96,.98); } }
+    if(f<0.){ // the haze of all bubbles; those near the cut are drawn one by one
+      float w=c.g*(.8+.4*noise(q*.8)); dens=.015+w*mix(1.,smoothstep(0.,DEEP,s),near); lit=mix(lit,vec3(.93,.96,.98),smoothstep(0.,.04,w)); }
     else { warm*=exp(-vec3(.075,.022,.008)*ds); lit=vec3(.05,.25,.42); dens=.035; }
     float k=exp(-dens*ds); lit*=.55+.5*smoothstep(0.,F,q.y); sum+=tr*warm*(1.-k)*lit; tr*=k; if(tr<.03) return sum; s+=ds; }
   return sum+tr*warm*vec3(.3,.36,.4); }
+
+// Single bubbles just behind a cut face with the normal n: they lie on a few sheets, long along the growth of the ice, the end that froze last pointed.
+// px: size of a picture pixel in mm. rgb: light, a: share covered
+vec4 eggs(vec3 p,vec3 d,vec3 n,float px){ vec3 sum=vec3(0); float open=1.,s=.6*egg.x*egg.y; vec3 side=vec3(n.z,0,-n.x);
+  for(int k=0;k<SHEETS;k++){ vec3 q=p+d*(DEEP*(float(k)+.5)/float(SHEETS))/max(-dot(d,n),.2); vec2 c=cell(q); if(c.r>now||wall(q)>-.1||q.y>top(q.xz)) continue;
+    float many=c.g*DEEP/float(SHEETS)*s*s/(.75*egg.x*egg.x*egg.y); if(many<.002) continue;
+    vec3 g=growth(q,.5); vec2 u=vec2(dot(g,side),g.y); float flat_=length(u); u/=max(flat_,1e-3); float len=egg.x*mix(1.,egg.y,flat_); // seen from the end it is round
+    vec2 a=vec2(dot(q,side),q.y)/s,i=floor(a);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 h=vec3(i+vec2(x,y),float(k)*9.+n.x*4.); if(hash(h+3.7)>many) continue;
+      vec2 v=(i+vec2(x,y)+vec2(hash(h+11.3),hash(h+23.9))-a)*-s; float z=.6+.8*hash(h+31.1);
+      float l=dot(v,u)/(len*.5*z),w=dot(v,vec2(-u.y,u.x))/(egg.x*.5*z*(1.-.35*l)); float m=sqrt(l*l+w*w); float edge=px/(egg.x*z);
+      float in_=1.-smoothstep(1.-edge,1.+edge,m); if(in_<=0.) continue;
+      // light bends at the rim; the middle lets the ice behind shine through
+      float up=clamp(w*u.x*sign(u.x+1e-4)+l*u.y,-1.,1.); float rim=smoothstep(.25,.95,m); float cover=in_*(.35+.6*rim);
+      vec3 lit=mix(vec3(.22,.27,.32),vec3(1.05,1.1,1.12),.5+.5*up)*mix(.8,1.,rim)+vec3(1.4)*smoothstep(.35,.1,length(vec2(l,w)-vec2(0,.45*sign(u.x+1e-4))));
+      sum+=open*cover*lit; open*=1.-cover; } }
+  return vec4(sum,1.-open); }
 
 vec3 bodyNormal(vec3 p){ if(p.x>L-.03) return vec3(1,0,0); if(p.z>L-.03) return vec3(0,0,1);
   float e=.35; float a=top(p.xz+vec2(e,0))-top(p.xz-vec2(e,0)),b=top(p.xz+vec2(0,e))-top(p.xz-vec2(0,e)); return normalize(vec3(-a,2.*e,-b)); }
@@ -85,7 +104,9 @@ void main(){
   else { vec3 n=bodyNormal(p); vec2 c=cell(p); bool ice=c.r<now; bool sawn=n.y<.5;
     vec3 nn=n; if(ice&&!sawn) nn=normalize(n+.10*(vec3(noise(p*1.1),0,noise(p*1.1+9.))-.5)); 
     float cs=max(dot(-d,nn),0.),fr=.02+.98*pow(1.-cs,5.);
-    col=inside(p,refract(d,nn,1./1.32),jit);
+    float px=t*2.*tanHalf/res.y,near=sawn&&ice?1.-smoothstep(.6,1.6,px/egg.x):0.; // bubbles smaller than a pixel only show as haze
+    vec3 e=refract(d,nn,1./1.32); col=inside(p,e,jit,near);
+    if(near>0.){ vec4 b=eggs(p,e,n,px)*near; col=col*(1.-b.a)+b.rgb; }
     if(sawn){ if(ice) col=col*.90+vec3(.055,.075,.085); // the sawn face of the ice
       float w=fwidth(c.r); col+=vec3(.45,.62,.70)*.55*(1.-smoothstep(.5,1.8,abs(c.r-now)/max(w,1e-5)))*step(.0005,now)*step(now,.999); fr*=ice?.5:.35;
       float along=p.x>L-.03?p.z:p.x; col=mix(col,vec3(1.1,.42,.08),.85*step(.5,fract(along*.8))*(1.-smoothstep(.07,.13,abs(p.y-F)))*step(.15,rise)); } // where the water stood at first
@@ -109,7 +130,7 @@ export function limit(controls, on) {
 export const stepAt = (r, t) => Math.min(r.times.length - 1, Math.round((t / r.total) * (r.times.length - 1)));
 
 export function makeTray(canvas) {
-  const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 } };
+  const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 }, egg: { value: new THREE.Vector2() } };
   const layer = makeLayer(canvas, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   let ice = null;
   const half = THREE.DataUtils.toHalfFloat;
@@ -123,7 +144,7 @@ export function makeTray(canvas) {
       const data = new Uint16Array(2 * r.when.length);
       r.when.forEach((w, c) => {
         data[2 * c] = half(w / r.total);
-        data[2 * c + 1] = half(w ? r.left[c] : 1);
+        data[2 * c + 1] = half(w ? areaAt(steelC, r.left[c]) : 0);
       });
       const field = new THREE.Data3DTexture(data, NX, NX, NY);
       field.format = THREE.RGFormat;
@@ -136,6 +157,8 @@ export function makeTray(canvas) {
       uniforms.field.value = field;
       uniforms.surf.value = surf;
       uniforms.early.value = early(steelC) / r.total;
+      const { width, long } = bubblesAt(steelC);
+      uniforms.egg.value.set(width, long);
     },
     // t: s; eye: place of the camera in mm; camera: direction and angle of view
     render(t, eye, camera) {

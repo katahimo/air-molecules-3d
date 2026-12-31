@@ -15,7 +15,7 @@ uniform float HX;     // front of the ice: H - X, exact also where both are huge
 uniform float W;      // thickness of the steel
 uniform float grain;  // camera distance in grains of the metal
 uniform vec2 zoom;    // whole and fractional part of log2(camera distance)
-uniform float cloudy; // how fast the ice froze at a distance of one thickness: fast ice holds more bubbles
+uniform float cloudy; // strength of the pattern in the ice; it only shows that the camera moves, bubbles do not form this close to the steel
 
 float hash(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float noise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -60,7 +60,7 @@ vec3 inside(vec3 p,vec3 d,float jit){
   if(n1>n0){ const int N=18; float dt=(n1-n0)/float(N),tr=1.; vec3 sum=vec3(0);
     for(int i=0;i<N;i++){ vec3 q=p+d*(n0+dt*(float(i)+jit));
       float x=max(q.x+X,0.)/H; float fast=1./(x+.12);           // the ice near the plate froze fastest
-      float streak=detail(vec3(q.x*.22,q.yz*1.5));            // bubbles drawn out along the growth
+      float streak=detail(vec3(q.x*.22,q.yz*1.5));            // drawn out along the growth
       float white=smoothstep(.50,.80,streak)*fast*cloudy;
       float dens=2.3+white*1.2;
       float k=exp(-dens*dt); vec3 lit=mix(vec3(.28,.52,.70),vec3(.80,.90,.96),clamp(white*.6,0.,1.))*(.62+.55*smoothstep(-.6,.6,q.y/1.));
@@ -102,7 +102,7 @@ export function makeMacro(canvas) {
       uniforms.grain.value = dist / GRAIN;
       const e = Math.log2(dist) + 64;
       u('zoom').set(Math.floor(e), e - Math.floor(e));
-      uniforms.cloudy.value = THREE.MathUtils.clamp(0.9 / (1 + h / 2.5e-3), 0.1, 1);
+      uniforms.cloudy.value = THREE.MathUtils.clamp(0.36 / (1 + h / 2.5e-3), 0.04, 0.4);
       u('ro').copy(target).divideScalar(dist).add(arm);
       layer.draw(camera);
     },

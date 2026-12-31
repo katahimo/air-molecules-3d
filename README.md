@@ -166,7 +166,7 @@ ice_growth.html
 - 厚い氷と水の境目に近づいた場面（`WallSim` の `base`）は、氷のある状態から始め、早回しの倍率を成長が遅い分だけ上げる
 - 製氷皿（`freeze`）は 1 マスの 4 分の 1 をエンタルピー法で計算する。ステンレスは一定の温度、水は 0 ℃ から始まり、上の面は断熱とする
 - 式と計算の一致、体積の増加（9.05 %）はテストで確かめる
-- 泡・光・金属の結晶の粒は絵
+- 製氷皿の泡の量と太さ（`ice/bubbles.js`）は、溶けた空気の拡散と泡の成長を別に計算した表。方法と限界は [docs/ice-bubbles.md](docs/ice-bubbles.md)。1 個ずつの位置・光・金属の結晶の粒は絵
 
 詳細は各ページの ⓘ アイコンの解説を参照。解説文は `INFO`（「くわしい」「やさしい」の 2 種類）。air_molecules.html では HTML ファイルの中、water_states.html では `water/info.js`、ice_growth.html では `ice/info.js` にある。water_states.html は話題一覧と解説画面を持ち、話題の順番は `TOPICS`（`water/info.js`）、動いている分子から計算する値は `LIVE`（`water/dialog.js`）。
 
