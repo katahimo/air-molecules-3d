@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { areaAt, bubblesAt } from '../ice/bubbles.js';
 import { speedAt, thicknessAt, timeTo } from '../ice/growth.js';
 import { FILL, HALF, NX, NY, freeze } from '../ice/tray.js';
 import { WallSim } from '../ice/wall.js';
@@ -50,4 +51,18 @@ test('far from the steel the wall starts with ice and grows at the speed of thic
   for (let i = 0; i < 200; i++) sim.advance(0.1);
   near((sim.front - front) * 1e-10, (sim.real - real) * speedAt(5e-3, -10), 0.1);
   assert.ok(sim.left > 0 && sim.pos.every(Number.isFinite));
+});
+
+test('ice is clear at the steel and cloudy in the middle, and colder steel gives more and finer bubbles', () => {
+  const steels = [-18, -10, -5, -2];
+  for (const steelC of steels) {
+    assert.equal(areaAt(steelC, 1), 0);
+    assert.ok(areaAt(steelC, 0) > 0.05);
+    for (let left = 0; left <= 1; left += 0.01) assert.ok(Number.isFinite(areaAt(steelC, left)));
+  }
+  near(areaAt(-18, 0.3), 0.21, 1e-6); // half way between two entries
+  for (let i = 1; i < steels.length; i++) {
+    assert.ok(areaAt(steels[i], 0.5) < areaAt(steels[i - 1], 0.5));
+    assert.ok(bubblesAt(steels[i]).width > bubblesAt(steels[i - 1]).width);
+  }
 });
