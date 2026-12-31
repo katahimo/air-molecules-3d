@@ -212,7 +212,7 @@ const INFO = {
       <p>泡は、まわりの水から広がってくる空気を吸って育つ。氷のすぐ前は空気が濃いので、泡に入る空気も多い。</p>
       <p class="src">出典：Meijer ほか（2024）<a href="https://arxiv.org/abs/2402.06409" target="_blank" rel="noopener">Enhanced bubble growth near an advancing solidification front</a>, Journal of Fluid Mechanics</p>
       <h4>泡の形は凍る速さで決まる</h4>
-      <p>速く凍ると、泡は卵形になる。長さは太さの約 2 倍で、後から凍った側が細い。ゆっくり凍ると、泡は氷と一緒に伸び続け、太さのほぼそろった細長い糸になる。伸びる向きは氷が育つ向きで、側面の近くでは横、底の近くでは上を向く。実験では、1 秒に約 25 µm より遅いと糸が混ざり始め、約 5 µm より遅いとほぼ糸だけになる。さらに遅いと（1 秒に約 1.5 µm 以下）、泡はできない。</p>
+      <p>速く凍ると、泡は卵形になる。長さは太さの約 2 倍で、後から凍った側が細い。ゆっくり凍ると、泡は氷と一緒に伸び続け、太さのほぼそろった細長い糸になる。伸びる向きは氷が育つ向きで、側面の近くでは横、底の近くでは上を向く。画面では向きを 1 本ずつ少しずらしている。ずれの大きさは仮定で、測った値ではない。実験では、1 秒に約 25 µm より遅いと糸が混ざり始め、約 5 µm より遅いとほぼ糸だけになる。さらに遅いと（1 秒に約 1.5 µm 以下）、泡はできない。</p>
       <p class="src">出典：Bari, Hallett（1974）<a href="https://doi.org/10.3189/S0022143000023248" target="_blank" rel="noopener">Nucleation and Growth of Bubbles at an Ice–Water Interface</a>, Journal of Glaciology</p>
       <p>卵形の泡は、氷に閉じ込められながら細くなり、丸い先で閉じる。計算では、実際の泡の先端で確かめられた形を使った。</p>
       <p class="src">出典：Thiévenaz ほか（2025）<a href="https://doi.org/10.1073/pnas.2415027122" target="_blank" rel="noopener">On the shape of air bubbles trapped in ice</a>, PNAS</p>

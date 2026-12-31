@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { areaAt, bubblesAt } from '../ice/bubbles.js';
 import { speedAt, thicknessAt, timeTo } from '../ice/growth.js';
-import { FILL, HALF, NX, NY, freeze } from '../ice/tray.js';
+import { WIDE, growth, pack, threads } from '../ice/threads.js';
+import { FILL, HALF, NX, NY, freeze, wall } from '../ice/tray.js';
 import { WallSim } from '../ice/wall.js';
 
 const near = (a, b, share) => assert.ok(Math.abs(a / b - 1) < share, `${a} is not within ${100 * share} % of ${b}`);
@@ -65,4 +66,45 @@ test('ice is clear at the steel and cloudy in the middle, and colder steel gives
     assert.ok(areaAt(steels[i], 0.5) < areaAt(steels[i - 1], 0.5));
     assert.ok(bubblesAt(steels[i]).width > bubblesAt(steels[i - 1]).width);
   }
+});
+
+test('long bubbles lie in the ice along its growth and cover the calculated area', () => {
+  const job = freeze(-5);
+  let r;
+  do r = job.next();
+  while (!r.done);
+  const ice = r.value;
+  const list = threads(ice, -5);
+  const cell = HALF / NX;
+  let wanted = 0;
+  for (let j = 0; j < NY + 10; j++)
+    for (let c = 0; c < NX * NX; c++) {
+      const at = c + NX * NX * Math.min(j, NY - 1);
+      if (ice.when[at] && (j + 0.5) * cell < FILL + ice.height[c]) wanted += areaAt(-5, ice.left[at]) * cell ** 3;
+    }
+  let drawn = 0;
+  let turned = 0;
+  for (const { radius, path } of list) {
+    for (const p of path) {
+      assert.ok(wall(...p) < -radius);
+      assert.ok(p[0] <= HALF - radius && p[2] <= HALF - radius);
+    }
+    drawn += 4 * radius * radius;
+    for (let n = 1; n < path.length; n++) drawn += 2 * radius * Math.hypot(...path[n].map((v, a) => v - path[n - 1][a]));
+    if (path.length < 2) continue;
+    const way = path[1].map((v, a) => v - path[0][a]);
+    const along = growth(ice.when, path[0]);
+    if (way.reduce((sum, v, a) => sum + v * along[a], 0) / Math.hypot(...way) < 0.9) turned++;
+  }
+  near(drawn, wanted, 0.1);
+  assert.ok(turned < 0.05 * list.length, `${turned} of ${list.length} lie across the growth`);
+  // every pipe can be found by the shader from the cube its middle lies in
+  const { data, side, across } = pack(list, -5);
+  list.forEach(({ path }, id) => {
+    const [x, y, z] = path[Math.floor(path.length / 2)].map((v) => Math.floor(v / side));
+    const [start, many] = data.subarray(4 * (x + across * (z + across * y)));
+    const ids = Array.from({ length: many }, (_, n) => data[4 * (start + 4 * n + 1) + 3]);
+    assert.ok(ids.includes(id + 1));
+  });
+  assert.equal(data.length % (4 * WIDE), 0);
 });

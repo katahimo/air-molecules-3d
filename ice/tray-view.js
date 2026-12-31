@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { areaAt, bubblesAt } from './bubbles.js';
 import { makeLayer } from './layer.js';
+import { WIDE, isThread, pack, threads } from './threads.js';
 import { FILL, HALF, NX, NY, ROUND, early } from './tray.js';
 
 const RIM = 21.5; // mm, height of the steel
@@ -13,7 +14,11 @@ uniform sampler2D surf;    // final height above FILL
 uniform float early;       // near the steel, time = early * distance^2
 uniform float now, rise;   // time (0..1), height of the liquid surface now
 uniform vec2 egg;          // width of a bubble (mm), length per width
-const float DEEP=1.8; const int SHEETS=4; // mm behind the cut in which single bubbles are drawn
+uniform sampler2D pipes;   // the long bubbles, see pack() in threads.js
+uniform vec3 grid;         // side of a cube in mm, cubes across, cubes up; 0: no long bubbles
+uniform float deep;        // mm behind the surface in which single bubbles are drawn
+const float HAZE=.3; // share of the haze that stays where single bubbles are drawn: light goes from bubble to bubble
+const int SHEETS=4;
 const float L=${HALF.toFixed(2)},F=${FILL.toFixed(2)},R=${ROUND.toFixed(2)},TOP=${RIM.toFixed(2)},W=1.1,LIP=5.;
 out vec4 outColor;
 
@@ -25,7 +30,7 @@ float noise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 float top(vec2 q){ return F+min(texture(surf,q/L).r,rise); }
 float wall(vec3 p){ vec3 q=R-p; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-R; }
 vec2 cell(vec3 p){ vec2 c=texture(field,vec3(p.x/L,p.z/L,p.y/F)).rg; float d=max(-wall(p),0.); return vec2(mix(early*d*d,c.r,smoothstep(.6,1.3,d)),c.g); }
-vec3 growth(vec3 p,float e){ vec2 h=vec2(e,0); return normalize(vec3(cell(p+h.xyy).r-cell(p-h.xyy).r,cell(p+h.yxy).r-cell(p-h.yxy).r,cell(p+h.yyx).r-cell(p-h.yyx).r)+1e-5); }
+vec3 growth(vec3 p){ vec2 h=vec2(.5,0); return normalize(vec3(cell(p+h.xyy).r-cell(p-h.xyy).r,cell(p+h.yxy).r-cell(p-h.yxy).r,cell(p+h.yyx).r-cell(p-h.yyx).r)+1e-5); }
 float cut(vec3 p){ return max(p.x-L,p.z-L); }
 float steel(vec3 p){ float d=wall(p); float shell=max(max(-d,d-W),p.y-TOP);
   float up=min(p.x,p.z); float lip=max(max(-d,-up-LIP),abs(p.y-TOP+W*.5)-W*.5);
@@ -68,30 +73,56 @@ vec3 inside(vec3 p,vec3 d,float jit,float near){
     was=f;
     float dens=.004; vec3 lit=vec3(.70,.86,.95);
     if(f<0.){ // the haze of all bubbles; those near the cut are drawn one by one
-      float w=c.g*(.8+.4*noise(q*.8)); dens=.015+w*mix(1.,smoothstep(0.,DEEP,s),near); lit=mix(lit,vec3(.93,.96,.98),smoothstep(0.,.04,w)); }
+      float w=c.g*(.8+.4*noise(q*.8)); dens=.015+w*mix(1.,max(smoothstep(0.,deep,s),HAZE),near); lit=mix(lit,vec3(.93,.96,.98),smoothstep(0.,.04,w)); }
     else { warm*=exp(-vec3(.075,.022,.008)*ds); lit=vec3(.05,.25,.42); dens=.035; }
     float k=exp(-dens*ds); lit*=.55+.5*smoothstep(0.,F,q.y); sum+=tr*warm*(1.-k)*lit; tr*=k; if(tr<.03) return sum; s+=ds; }
   return sum+tr*warm*vec3(.3,.36,.4); }
 
-// Single bubbles just behind a cut face with the normal n: they lie on a few sheets, long along the growth of the ice, the end that froze last pointed.
+// Short bubbles just behind a cut face with the normal n: they lie on a few sheets, long along the growth of the ice, the end that froze last pointed.
 // px: size of a picture pixel in mm. rgb: light, a: share covered
-vec4 eggs(vec3 p,vec3 d,vec3 n,float px){ vec3 sum=vec3(0); float open=1.,s=.6*egg.x*egg.y; bool thread=egg.y>6.; vec3 side=vec3(n.z,0,-n.x);
-  for(int k=0;k<SHEETS;k++){ vec3 q=p+d*(DEEP*(float(k)+.5)/float(SHEETS))/max(-dot(d,n),.2); vec2 c=cell(q); if(c.r>now||wall(q)>-.1||q.y>top(q.xz)) continue;
-    float many=c.g*DEEP/float(SHEETS)*s*s/((thread?.98:.75)*egg.x*egg.x*egg.y); if(many<.002) continue;
-    vec3 g=growth(q,thread?1.5:.5); vec2 u=vec2(dot(g,side),g.y); float flat_=length(u); u/=max(flat_,1e-3); vec2 along=u; float len=egg.x*mix(1.,egg.y,flat_); // seen from the end it is round
+vec4 eggs(vec3 p,vec3 d,vec3 n,float px){ vec3 sum=vec3(0); float open=1.,s=.6*egg.x*egg.y; vec3 side=vec3(n.z,0,-n.x);
+  for(int k=0;k<SHEETS;k++){ vec3 q=p+d*(deep*(float(k)+.5)/float(SHEETS))/max(-dot(d,n),.2); vec2 c=cell(q); if(c.r>now||wall(q)>-.1||q.y>top(q.xz)) continue;
+    float many=c.g*deep/float(SHEETS)*s*s/(.75*egg.x*egg.x*egg.y); if(many<.002) continue;
+    vec3 g=growth(q); vec2 u=vec2(dot(g,side),g.y); float flat_=length(u); u/=max(flat_,1e-3); float len=egg.x*mix(1.,egg.y,flat_); // seen from the end it is round
     vec2 a=vec2(dot(q,side),q.y)/s,i=floor(a);
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 h=vec3(i+vec2(x,y),float(k)*9.+n.x*4.); if(hash(h+3.7)>many) continue;
       vec2 v=(i+vec2(x,y)+vec2(hash(h+11.3),hash(h+23.9))-a)*-s; float z=.6+.8*hash(h+31.1);
-      if(thread){ float far=length(v); if(far>.5*egg.x*egg.y*z||abs(dot(v,vec2(-along.y,along.x)))>egg.x+.45*far) continue; // cannot reach here
-        g=growth(q-.5*(side*v.x+vec3(0,v.y,0)),1.5); u=vec2(dot(g,side),g.y); flat_=length(u); u/=max(flat_,1e-3); len=egg.x*mix(1.,egg.y,flat_); } // the direction half way to its middle: it bends with the way the ice grew
-      float half_=egg.x*.5*z,l=dot(v,u),w=dot(v,vec2(-u.y,u.x))/half_;
-      if(thread) l=sign(l)*max(abs(l)-max(min(len*.5*z,s)-half_,0.),0.)/half_; // a pipe of even width with round ends
-      else { l/=len*.5*z; w/=1.-.35*l; } float m=sqrt(l*l+w*w); float edge=px/(egg.x*z);
+      float l=dot(v,u)/(len*.5*z),w=dot(v,vec2(-u.y,u.x))/(egg.x*.5*z*(1.-.35*l)); float m=sqrt(l*l+w*w); float edge=px/(egg.x*z);
       float in_=1.-smoothstep(1.-edge,1.+edge,m); if(in_<=0.) continue;
       // light bends at the rim; the middle lets the ice behind shine through
       float up=clamp(w*u.x*sign(u.x+1e-4)+l*u.y,-1.,1.); float rim=smoothstep(.25,.95,m); float cover=in_*(.35+.6*rim);
       vec3 lit=mix(vec3(.22,.27,.32),vec3(1.05,1.1,1.12),.5+.5*up)*mix(.8,1.,rim)+vec3(1.4)*smoothstep(.35,.1,length(vec2(l,w)-vec2(0,.45*sign(u.x+1e-4))));
       sum+=open*cover*lit; open*=1.-cover; } }
+  return vec4(sum,1.-open); }
+
+vec4 texel(int i){ return texelFetch(pipes,ivec2(i%${WIDE},i/${WIDE}),0); }
+// The long bubbles on the way from p along d, from cube to cube of the grid. The haze in front of them (and the water) dims them.
+vec4 pipesOn(vec3 p,vec3 d,float px,float near){ vec3 sum=vec3(0); float open=1.,clear=1.,t=.001,last=0.;
+  vec3 dir=sign(d)+step(abs(d),vec3(0)),inv=1./(abs(d)+1e-6)*dir; vec3 c=min(floor((p+d*t)/grid.x),grid.yzy-1.); // the cut faces lie on the edge of the grid
+  for(int n=0;n<64;n++){
+    if(any(lessThan(c,vec3(0)))||c.x>=grid.y||c.z>=grid.y||c.y>=grid.z||t>deep) break;
+    vec3 far=((c+max(dir,0.))*grid.x-p)*inv; float out_=min(far.x,min(far.y,far.z)); vec3 mid=p+d*.5*(t+out_);
+    if(wall(mid)>.3*grid.x) break;
+    vec4 head=texel(int(c.x+grid.y*(c.z+grid.y*c.y))); int at=int(head.x),many=int(head.y);
+    // the two nearest pipes here; two pieces of the same pipe count once
+    vec4 h1=vec4(1e9,0,0,0),h2=h1; vec3 o1=vec3(0),o2=o1;
+    for(int k=0;k<many;k++){ vec4 a=texel(at+4*k),b=texel(at+4*k+1); vec3 u=b.xyz-a.xyz,w=p-a.xyz; float uu=dot(u,u)+1e-9,ud=dot(u,d),uw=dot(u,w),dw=dot(d,w);
+      vec3 o=w-.5*u; float reach=a.w+px+.5*sqrt(uu); o-=d*dot(o,d); if(dot(o,o)>reach*reach) continue;
+      float v=clamp((uw-ud*dw)/max(uu-ud*ud,1e-6),0.,1.),s=v*ud-dw; if(s<t||s>=out_) continue; // where the ray passes closest
+      o=w+d*s-u*v; float m=length(o)/a.w,edge=px/a.w; if(m>=1.+edge) continue;
+      if(v<=0.&&dot(o,texel(at+4*k+2).xyz-a.xyz)>1e-6||v>=1.&&dot(o,texel(at+4*k+3).xyz-b.xyz)>1e-6) continue; // the neighbouring piece is closer
+      vec4 h=vec4(s,m,edge,b.w);
+      if(h.w==h1.w){ if(m<h1.y){ h1=h; o1=o; } } else if(h.w==h2.w){ if(m<h2.y){ h2=h; o2=o; } }
+      else if(s<h1.x){ h2=h1; o2=o1; h1=h; o1=o; } else if(s<h2.x){ h2=h; o2=o; } }
+    if(h2.x<h1.x){ vec4 h=h1; h1=h2; h2=h; vec3 o=o1; o1=o2; o2=o; }
+    for(int k=0;k<2;k++){ vec4 h=k==0?h1:h2; vec3 o=k==0?o1:o2; if(h.x>1e8||h.w==last) continue; vec3 q=p+d*h.x; if(cell(q).r>now||q.y>top(q.xz)) continue; last=h.w;
+      float m=min(h.y,1.),rim=smoothstep(.25,.95,m),in_=1.-smoothstep(1.-h.z,1.+h.z,h.y); vec3 nn=normalize(o+1e-6)*m-d*sqrt(1.-m*m);
+      float cover=in_*(.35+.6*rim)*clear*(1.-smoothstep(.7,1.,h.x/deep));
+      vec3 lit=mix(vec3(.22,.27,.32),vec3(1.05,1.1,1.12),.5+.5*clamp(o.y/max(length(o),1e-6)*m,-1.,1.))*mix(.8,1.,rim)+vec3(1.4)*smoothstep(.93,.995,dot(nn,normalize(vec3(0,.9,0)-d)));
+      sum+=open*cover*lit; open*=1.-cover; }
+    if(open*clear<.07) break;
+    vec2 f=cell(mid); clear*=exp(-(out_-t)*(f.r<now?.015+f.g*mix(1.,max(smoothstep(0.,deep,t),HAZE),near):.035));
+    t=out_; c+=far.x==out_?vec3(dir.x,0,0):far.y==out_?vec3(0,dir.y,0):vec3(0,0,dir.z); }
   return vec4(sum,1.-open); }
 
 vec3 bodyNormal(vec3 p){ if(p.x>L-.03) return vec3(1,0,0); if(p.z>L-.03) return vec3(0,0,1);
@@ -108,9 +139,9 @@ void main(){
   else { vec3 n=bodyNormal(p); vec2 c=cell(p); bool ice=c.r<now; bool sawn=n.y<.5;
     vec3 nn=n; if(ice&&!sawn) nn=normalize(n+.10*(vec3(noise(p*1.1),0,noise(p*1.1+9.))-.5)); 
     float cs=max(dot(-d,nn),0.),fr=.02+.98*pow(1.-cs,5.);
-    float px=t*2.*tanHalf/res.y,near=sawn&&ice?1.-smoothstep(.6,1.6,px/egg.x):0.; // bubbles smaller than a pixel only show as haze
+    float px=t*2.*tanHalf/res.y,near=grid.x>0.||(sawn&&ice)?1.-smoothstep(.6,1.6,px/egg.x):0.; // bubbles smaller than a pixel only show as haze
     vec3 e=refract(d,nn,1./1.32); col=inside(p,e,jit,near);
-    if(near>0.){ vec4 b=eggs(p,e,n,px)*near; col=col*(1.-b.a)+b.rgb; }
+    if(near>0.){ vec4 b=(grid.x>0.?pipesOn(p,e,px,near):eggs(p,e,n,px))*near; col=col*(1.-b.a)+b.rgb; }
     if(sawn){ if(ice) col=col*.90+vec3(.055,.075,.085); // the sawn face of the ice
       float w=fwidth(c.r); col+=vec3(.45,.62,.70)*.55*(1.-smoothstep(.5,1.8,abs(c.r-now)/max(w,1e-5)))*step(.0005,now)*step(now,.999); fr*=ice?.5:.35;
       float along=p.x>L-.03?p.z:p.x; col=mix(col,vec3(1.1,.42,.08),.85*step(.5,fract(along*.8))*(1.-smoothstep(.07,.13,abs(p.y-F)))*step(.15,rise)); } // where the water stood at first
@@ -134,7 +165,7 @@ export function limit(controls, on) {
 export const stepAt = (r, t) => Math.min(r.times.length - 1, Math.round((t / r.total) * (r.times.length - 1)));
 
 export function makeTray(canvas) {
-  const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 }, egg: { value: new THREE.Vector2() } };
+  const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 }, egg: { value: new THREE.Vector2() }, pipes: { value: null }, grid: { value: new THREE.Vector3() }, deep: { value: 0 } };
   const layer = makeLayer(canvas, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   let ice = null;
   const half = THREE.DataUtils.toHalfFloat;
@@ -161,7 +192,14 @@ export function makeTray(canvas) {
       uniforms.field.value = field;
       uniforms.surf.value = surf;
       uniforms.early.value = early(steelC) / r.total;
-      const { width, long } = bubblesAt(steelC);
+      uniforms.pipes.value?.dispose();
+      const { data: texels, rows, side, across, up } = isThread(steelC) ? pack(threads(r, steelC), steelC) : { data: new Float32Array(4 * WIDE), rows: 1, side: 0, across: 0, up: 0 };
+      const pipes = new THREE.DataTexture(texels, WIDE, rows, THREE.RGBAFormat, THREE.FloatType);
+      pipes.needsUpdate = true;
+      uniforms.pipes.value = pipes;
+      uniforms.grid.value.set(side, across, up);
+      const { width, long, deep } = bubblesAt(steelC);
+      uniforms.deep.value = deep;
       uniforms.egg.value.set(width, long);
     },
     // t: s; eye: place of the camera in mm; camera: direction and angle of view
