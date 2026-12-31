@@ -100,19 +100,64 @@
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
       }
       .card {
-        display: block;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 2px 0 var(--line), 0 6px 18px #1d243314;
         color: inherit;
         text-decoration: none;
-        border-radius: 14px;
+        transition:
+          transform 0.18s,
+          box-shadow 0.18s,
+          border-color 0.18s;
+      }
+      .card:is(:hover, :focus-visible) {
+        transform: translateY(-4px);
+        border-color: var(--accent);
+        box-shadow: 0 2px 0 var(--accent), 0 16px 36px #1d243330;
+      }
+      .card:active {
+        transform: translateY(1px);
+        box-shadow: 0 2px 8px #1d243326;
+      }
+      .about {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        padding: 16px 20px 20px;
+      }
+      .open {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        margin-top: auto;
+        padding: 11px 16px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 15px;
+        font-weight: bold;
+        transition: background 0.18s;
+      }
+      .open::after {
+        content: "→";
+        transition: transform 0.18s;
+      }
+      .card:is(:hover, :focus-visible) .open {
+        background: var(--accent);
+      }
+      .card:is(:hover, :focus-visible) .open::after {
+        transform: translateX(4px);
       }
       .shot {
         position: relative;
         aspect-ratio: 8 / 5;
-        border-radius: 14px;
-        overflow: hidden;
         background: var(--night);
-        box-shadow: 0 0 0 1px #1d243314;
-        transition: box-shadow 0.25s;
+        border-bottom: 1px solid var(--line);
       }
       .shot img,
       .shot video {
@@ -129,32 +174,10 @@
       .shot.playing video {
         opacity: 1;
       }
-      /* play mark: goes away while the picture moves */
-      .shot::after {
-        content: "";
-        position: absolute;
-        right: 12px;
-        bottom: 12px;
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background: #0a1a33b8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M13.5 10.5v13l10.5-6.5z' fill='white'/%3E%3C/svg%3E");
-        transition: opacity 0.25s;
-      }
-      .shot.playing::after {
-        opacity: 0;
-      }
-      .card:is(:hover, :focus-visible) .shot {
-        box-shadow: 0 12px 32px #1d243338;
-      }
-      .card:is(:hover, :focus-visible) h2 {
-        color: var(--accent);
-      }
       .card h2 {
         font-size: 20px;
         line-height: 1.5;
-        margin: 16px 0 4px;
-        transition: color 0.15s;
+        margin: 0 0 4px;
       }
       .card p {
         margin: 0 0 10px;
@@ -166,6 +189,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 2px 14px;
+        margin-bottom: 16px;
         font-size: 12.5px;
         color: var(--soft);
       }
@@ -198,8 +222,8 @@
         * {
           transition: none !important;
         }
-        .shot::after {
-          display: none;
+        .card {
+          transform: none !important;
         }
       }
     </style>
@@ -293,6 +317,7 @@
         detail: {
           title: '分子モデル教材',
           all: 'すべて',
+          open: '3D モデルを開く',
           lead:
             '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。どのページも、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。',
           footer:
@@ -302,6 +327,7 @@
         easy: {
           title: '分子の もけい',
           all: 'ぜんぶ',
+          open: '3Dで 見てみよう',
           lead:
             '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。',
           footer:
@@ -330,7 +356,7 @@
       }
       // without a mouse: the pictures move while they cross the middle of the screen
       const inMiddle = matchMedia('(hover: none)').matches
-        ? new IntersectionObserver((seen) => seen.forEach((e) => (e.isIntersecting ? play : stop)(e.target)), { rootMargin: '-45% 0px -45% 0px' })
+        ? new IntersectionObserver((seen) => seen.forEach((e) => (e.isIntersecting ? play : stop)(e.target)), { rootMargin: '-49% 0px -50% 0px' })
         : null;
       function watch(card) {
         const video = card.querySelector('video');
@@ -349,8 +375,9 @@
           `<a class="card" href="${p.href}?mode=${textMode}">` +
           `<div class="shot"><img loading="lazy" src="${shot}.webp" alt="" width="800" height="500" />` +
           `<video src="${shot}.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>` +
-          `<h2>${c.title}</h2><p>${c.text}</p>` +
-          `<div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div></a>`
+          `<div class="about"><h2>${c.title}</h2><p>${c.text}</p>` +
+          `<div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div>` +
+          `<div class="open">${TEXTS[textMode].open}</div></div></a>`
         );
       }
 
