@@ -33,17 +33,25 @@ const sphere = new THREE.SphereGeometry(1, 12, 8);
 const COLORS = { o: 0xd42020, h: 0xf4f4f4 };
 // The colour stays that of the atom. With the mark on, `mark` (0 water, 1 ice, more: just frozen) changes only how the light plays on it.
 const marked = { value: 0 };
+const glass = { value: 0 };
 function material(color) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.4, transparent: true });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.marked = marked;
+    shader.uniforms.glass = glass;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float mark;\nvarying float vMark;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = mark;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float marked;\nvarying float vMark;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.9, 0.16, min(vMark, 1.0)), marked);')
+      .replace('#include <common>', '#include <common>\nuniform float marked;\nuniform float glass;\nvarying float vMark;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.9, 0.16, min(vMark, 1.0)), marked);\nroughnessFactor = mix(roughnessFactor, 0.12, glass);')
       .replace('#include <opaque_fragment>', `
-        float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
-        outgoingLight += marked * vMark * (0.3 * diffuseColor.rgb + 0.3 * rim);
+        float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+        float rim = edge * edge;
+        // a ball of coloured glass: clearer in the middle, and the light from above gathers at the far side
+        float focus = pow(saturate(0.55 - 0.75 * dot(normal, normalize(vec3(0.35, 0.8, 0.2)))), 2.0) * (1.0 - edge);
+        vec3 ball = diffuseColor.rgb * (0.5 + 0.35 * edge + 0.8 * focus) + 0.25 * rim * edge;
+        outgoingLight = mix(outgoingLight, ball + 1.3 * reflectedLight.directSpecular, glass);
+        diffuseColor.a = mix(1.0, 0.7 + 0.3 * edge, glass);
+        outgoingLight += marked * vMark * (0.3 + 0.3 * glass) * (diffuseColor.rgb + rim);
         #include <opaque_fragment>`);
   };
   return m;
@@ -66,6 +74,7 @@ export function setup(base = 0) {
   for (const m of [meshO, meshH]) {
     m?.geometry.dispose();
     m?.material.dispose();
+    m?.userData.front.material.dispose();
     m?.dispose();
   }
   plate?.dispose();
@@ -78,6 +87,13 @@ export function setup(base = 0) {
     m.geometry.setAttribute('mark', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
+    // glass: first the depth alone, so that only the nearest molecules are drawn and the background shows through them.
+    // Seeing through all of them would add up to a white blur.
+    m.userData.front = new THREE.InstancedMesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), n);
+    m.userData.front.instanceMatrix = m.instanceMatrix;
+    m.userData.front.frustumCulled = false;
+    m.userData.front.renderOrder = 1; // after the steel
+    m.add(m.userData.front);
     scene.add(m);
     return m;
   };
@@ -97,7 +113,6 @@ export function setup(base = 0) {
   inner = box(0xa8e4ff, 0.16); // the ice that goes on towards the steel
   inner.scale.x = 12;
   inner.position.set(-6.2, y / 2, z / 2);
-  inner.visible = base > 0;
   scene.add(water, inner);
   view = fit();
   controls.target.copy(view.target);
@@ -133,6 +148,7 @@ function draw(ran) {
   const co = meshO.geometry.attributes.mark.array;
   const ch = meshH.geometry.attributes.mark.array;
   marked.value = app.mark ? 1 : 0;
+  glass.value = app.glass ? 1 : 0;
   const { pos, off, lib, arm, settle, age, isLiquid } = sim;
   let k = 0;
   for (let i = 0; i < sim.n; i++) {
@@ -168,12 +184,15 @@ function draw(ran) {
     k++;
   }
   for (const [m, n] of [[meshO, k], [meshH, 2 * k]]) {
-    m.count = n;
+    m.count = m.userData.front.count = n;
+    m.userData.front.visible = app.glass;
     m.instanceMatrix.needsUpdate = m.geometry.attributes.mark.needsUpdate = true;
   }
   // the water that is there but not drawn as molecules
-  const x0 = sim.front / 10;
-  const x1 = Math.max(sim.size[0] / 10 + 2.5, x0 + 2);
+  // behind glass it reaches back over the ice too: a change of background would look like a change of the molecules
+  const x0 = !app.glass ? sim.front / 10 : plate.visible ? 0 : -12;
+  inner.visible = !plate.visible && !app.glass;
+  const x1 = Math.max(sim.size[0] / 10 + 2.5, sim.front / 10 + 2);
   water.scale.x = x1 - x0;
   water.position.set((x0 + x1) / 2, sim.size[1] / 20, sim.size[2] / 20);
   steelTime += ran;
