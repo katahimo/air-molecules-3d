@@ -29,7 +29,7 @@ URL に `?mode=detail` または `?mode=easy` を付けると、その説明文�
 ## 動作環境
 
 - WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）
-- インターネット接続（three.js と Rapier を CDN から読み込むため）
+- インターネット接続（three.js を CDN から読み込むため）
 
 ## ローカルでの実行
 
@@ -45,10 +45,10 @@ http://localhost:8000/ を開く。
 
 - 描画：[three.js](https://threejs.org/) 0.160.0
 - 物理演算
-  - air_molecules.html：[Rapier](https://rapier.rs/) 3D（`@dimforge/rapier3d-compat` 0.14.0）の剛体シミュレーション
+  - air_molecules.html：`air/sim.js` の分子動力学計算（剛体分子、Lennard-Jones 力と電荷、時間刻み 0.004 ps）
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
 - ライブラリは import map で unpkg から読み込む
-- air_molecules.html と air_quiz.html は 1 つの HTML ファイルで完結する。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+- air_quiz.html は 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
 
 ### water/ の構成
 
@@ -98,7 +98,7 @@ http://localhost:8000/ を開く。
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `main.js` | 入口。操作とアニメーションのループ |
 
-`circuit/`・`water/`・`ice/` のファイルを変えたら `npm run stamp` を実行する。`circuit.html`・`water_states.html`・`ice_growth.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+`air/`・`circuit/`・`water/`・`ice/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 
@@ -122,8 +122,12 @@ npm test
 
 air_molecules.html
 
-- 原子は van der Waals 半径（Bondi, 1964）の剛体球。分子は結合距離・結合角を固定した剛体
-- 衝突は反発係数 1・摩擦 0 の完全弾性衝突。分子間引力と重力は扱わない
+- 分子は結合距離・結合角を固定した剛体
+- 分子どうしに Lennard-Jones 力を働かせる。二酸化炭素（TraPPE）と水（TIP3P）は電荷の力も加える。重力は扱わない。表示の球は van der Waals 半径（Bondi, 1964）
+- 温度は 0〜1,500 K。冷やすと計算だけで凝縮する。28 個と少ないため、集まるのは実在の空気（約 82 K）より低い 40 K 前後
+- 状態の表示（`AirSim.state`）は、集まった分子の割合と、隣の分子が入れ替わる速さで決める
+- 固まった分子の零点振動（`zeroPoint`）は、量子力学と古典力学の振れ幅の差を、古典力学の計算結果に足して表示する
+- 見やすさのため、集まるまで早送りし、30 K 未満でも飛んでいる分子の速さは 30 K 相当に保つ
 
 water_states.html
 

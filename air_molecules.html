@@ -19,6 +19,7 @@
       }
       #side {
         position: fixed;
+        z-index: 1; /* above the hint */
         top: 12px;
         left: 12px;
         width: 340px;
@@ -88,10 +89,12 @@
         color: #333;
         cursor: pointer;
       }
-      #boxMode {
+      #boxMode,
+      #motion {
         margin-top: 2px;
       }
-      #boxMode button {
+      #boxMode button,
+      #motion button {
         flex: 1;
         padding: 4px 0;
       }
@@ -133,6 +136,19 @@
       }
       .ctrl input[type="range"] {
         width: 100%;
+      }
+      #stateBox {
+        margin-top: 4px;
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        background: #f6f8fa;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #stateNow {
+        font-size: 14px;
+        font-weight: 600;
       }
       .buttons {
         margin-top: 10px;
@@ -203,6 +219,7 @@
       }
       #distTip {
         position: fixed;
+        z-index: 2;
         display: none;
         pointer-events: none;
         padding: 5px 8px;
@@ -328,7 +345,7 @@
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-          "@dimforge/rapier3d-compat": "https://unpkg.com/@dimforge/rapier3d-compat@0.14.0/rapier.es.js"
+          "./air/sim.js": "./air/sim.js?v=4e13b6eb"
         }
       }
     </script>
@@ -375,7 +392,23 @@
           ><span><span data-t="tempLbl"></span><span class="info" data-info="temp" tabindex="0"></span></span
           ><span id="tempVal"></span
         ></label>
-        <input id="temp" type="range" min="50" max="1500" step="10" value="300" />
+        <input id="temp" type="range" min="0" step="1" />
+        <div id="stateBox">
+          <div><span id="stateNow"></span><span class="info" data-info="state" tabindex="0"></span></div>
+          <div id="stateCount"></div>
+          <div id="stateReal"></div>
+        </div>
+      </div>
+      <div id="coldBox">
+        <div class="ctrl">
+          <span><span data-t="motionLbl"></span><span class="info" data-info="quantum" tabindex="0"></span></span>
+          <div id="motion" class="seg">
+            <button data-quantum="1" data-t="quantumLbl"></button><button data-quantum="0" data-t="classicalLbl"></button>
+          </div>
+        </div>
+        <div class="ctrl check">
+          <input id="hurry" type="checkbox" checked /><label for="hurry"><span data-t="hurryLbl"></span></label>
+        </div>
       </div>
       <div class="ctrl">
         <label
@@ -383,6 +416,7 @@
           ><span id="speedVal"></span
         ></label>
         <input id="speed" type="range" min="0" max="6" step="1" value="4" />
+        <div id="pace" class="note"></div>
       </div>
       <div class="ctrl">
         <label
@@ -431,7 +465,7 @@
     <script type="module">
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-      import RAPIER from '@dimforge/rapier3d-compat';
+      import { AirSim, DRIFT_T, DT, KB as KB_SIM, quantumExcess } from './air/sim.js';
 
       // ---- physical constants ----
       const KB = 1.380649e-23; // J/K
@@ -514,6 +548,7 @@
         size: document.getElementById('size'),
         co2: document.getElementById('co2'),
         thermostat: document.getElementById('thermostat'),
+        hurry: document.getElementById('hurry'),
         pause: document.getElementById('pause'),
         reset: document.getElementById('reset'),
         tempVal: document.getElementById('tempVal'),
@@ -521,18 +556,22 @@
         sizeVal: document.getElementById('sizeVal'),
         distMode: document.getElementById('distMode'),
       };
-      let targetT = Number(ui.temp.value);
+      // slider stops in K: fine steps where the air condenses and freezes
+      const steps = (from, to, by) => Array.from({ length: Math.round((to - from) / by) }, (_, i) => from + i * by);
+      const TEMPS = [...steps(0, 100, 5), ...steps(100, 600, 20), ...steps(600, 1501, 50)];
+      const COLD_T = 100; // K, below this the controls for the cold are shown
+      ui.temp.max = TEMPS.length - 1;
+      ui.temp.value = TEMPS.indexOf(300);
+      let targetT = 300;
       // playback presets: picoseconds of real time shown per displayed second
       const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
       let psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
       let sizeFactor = Number(ui.size.value);
       let paused = false;
 
-      // scene velocity = real velocity * velocityScale
-      // (length x1e8, time stretched so that 1 displayed second = psPerSecond picoseconds)
-      const velocityScale = () => LENGTH_SCALE * psPerSecond * 1e-12;
-      // kT expressed in scene units (amu * (scene m/s)^2)
-      const kTScene = (T) => ((KB * T) / AMU) * velocityScale() ** 2;
+      // the simulation counts in Å and ps
+      const SCENE_PER_A = 1e-10 * LENGTH_SCALE;
+      const MS_PER_SPEED = 100; // 1 Å/ps in m/s
 
       // 5e10 -> "500億", 1e12 -> "1兆"
       function formatJaNumber(n) {
@@ -541,7 +580,9 @@
         return n.toLocaleString('ja-JP');
       }
 
-      const celsius = (K) => (K - 273.15).toFixed(0);
+      const celsius = (K) => (K - 273.15).toFixed(0).replace('-', '−');
+      // what a large amount of real air is at 1 atm: it condenses at about 82 K and freezes at about 60 K
+      const realAir = (T) => (T >= 82 ? 'gas' : T >= 60 ? 'liquid' : 'solid');
       const JET_KMH = 900; // cruising speed of a passenger jet, used for comparison in the easy texts
 
       const infoIcon = (key) => `<span class="info" data-info="${key}" tabindex="0"></span>`;
@@ -555,7 +596,7 @@
               ? '2 m × 2 m × 高さ 1 m = 実寸 20 nm × 20 nm × 10 nm（4×10<sup>-24</sup> m<sup>3</sup>）。'
               : '1 m 立方 = 実寸 10 nm 立方（1×10<sup>-24</sup> m<sup>3</sup>）。') +
             `${infoIcon('scale')}<br />` +
-            `原子半径・結合距離は実寸の 1 億倍。空間充填モデル。重力なし、反発係数 1。${infoIcon('physics')}`,
+            `原子半径・結合距離は実寸の 1 億倍。空間充填モデル。分子どうしの引力あり、重力なし。${infoIcon('physics')}`,
           lgO2: () => `酸素 O<sub>2</sub> × ${countOf('O2')}`,
           lgN2: () => `窒素 N<sub>2</sub> × ${countOf('N2')}`,
           lgH2O: () => `水 H<sub>2</sub>O × ${countOf('H2O')}（O 赤・H 白）`,
@@ -568,7 +609,7 @@
           tempLbl: '温度',
           speedLbl: '再生速度',
           sizeLbl: '分子の大きさ（実寸比、変更でリセット）',
-          thermoLbl: '温度を設定値に保持（数値誤差の補正）',
+          thermoLbl: '温度を設定値に保持（出た熱を外へ逃がす）',
           reset: 'リセット',
           distTitle: '全分子の速さの分布（実寸）',
           mode0: '瞬時値',
@@ -584,7 +625,17 @@
           lgTheory: '理論分布',
           hint: '左ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
           pause: (p) => (p ? '再開' : '一時停止'),
-          tempVal: (T) => `${T} K（${celsius(T)} ℃）`,
+          tempVal: (T) => (T === 0 ? '0 K（−273.15 ℃、絶対零度）' : `${T} K（${celsius(T)} ℃）`),
+          state: { gas: '気体', gathering: '気体とかたまりが混在', liquid: '液体のかたまり', solid: '固体のかたまり' },
+          stateNow: (state) => `モデルの状態：${state}`,
+          stateCount: (k, n) => `集まっている分子：${k} / ${n} 個`,
+          stateReal: (state) => `実在の空気（1 気圧）：${{ gas: '気体', liquid: '液体', solid: '固体' }[state]}`,
+          motionLbl: '固まった分子の振動',
+          quantumLbl: '量子力学（現実に近い）',
+          classicalLbl: '古典力学',
+          hurryLbl: '集まるまで早送りする',
+          paceHurry: (ps) => `早送り中（表示 1 秒 = ${ps} ps）`,
+          paceSlow: (ps) => `計算が追いつかないため、表示 1 秒 = ${ps} ps`,
           speedVal: (ps) => `× 1/${formatJaNumber(1e12 / ps)}（表示 1 秒 = ${ps} ps）`,
           sizeVal: (f) => (f === 1 ? '実寸' : `${f} 倍`),
           yLabel: (avg) => (avg ? '平均分子数（個）' : '分子数（個）'),
@@ -605,7 +656,7 @@
           note: () =>
             '目に見えない 空気の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）を <b>1億倍</b>に 大きくして 見ています。' +
             `本当の 箱の ${boxMode === 'wide' ? '高さ' : '大きさ'}は 1 mm の 10万分の1。${infoIcon('scale')} ` +
-            `つぶは 止まらずに 飛び回り、ぶつかると はね返ります。${infoIcon('physics')}`,
+            `つぶは 飛び回り、ぶつかると はね返ります。うんと 冷やすと くっつきます。${infoIcon('physics')}`,
           lgO2: () => `<ruby>酸素<rt>さんそ</rt></ruby> ${countOf('O2')}こ（空気の 約5分の1）`,
           lgN2: () => `<ruby>窒素<rt>ちっそ</rt></ruby> ${countOf('N2')}こ（空気の 約5分の4）`,
           lgH2O: () => `水（<ruby>水蒸気<rt>すいじょうき</rt></ruby>）${countOf('H2O')}こ（赤＝酸素、白＝<ruby>水素<rt>すいそ</rt></ruby>）`,
@@ -634,7 +685,22 @@
           lgTheory: '計算で 出した 形',
           hint: 'マウスの 左ボタンで ぐるっと 回す / ホイールで 近づく・はなれる / 右ボタンで 動かす / スペースキーで とめる',
           pause: (p) => (p ? 'うごかす' : 'とめる'),
-          tempVal: (T) => `${celsius(T)} ℃`,
+          tempVal: (T) => (T === 0 ? '−273 ℃（いちばん 低い 温度）' : `${celsius(T)} ℃`),
+          state: {
+            gas: '<ruby>気体<rt>きたい</rt></ruby>（ばらばら）',
+            gathering: 'あつまって いる とちゅう',
+            liquid: '<ruby>液体<rt>えきたい</rt></ruby>の かたまり',
+            solid: '<ruby>固体<rt>こたい</rt></ruby>の かたまり',
+          },
+          stateNow: (state) => `いまは ${state}`,
+          stateCount: (k, n) => `あつまった つぶ：${n}こ のうち ${k}こ`,
+          stateReal: (state) => `本物の 空気なら：${{ gas: '気体', liquid: '液体', solid: '固体' }[state]}`,
+          motionLbl: 'かたまった つぶの ふるえ',
+          quantumLbl: '本物に 近い（量子）',
+          classicalLbl: 'むかしの 考え方（古典）',
+          hurryLbl: 'あつまるまで 早送り',
+          paceHurry: (ps) => `早送り中（本当の 約${formatJaNumber(Number((1e12 / ps).toPrecision(2)))}分の1 の 速さ）`,
+          paceSlow: (ps) => `計算が 間に合わないので、本当の 約${formatJaNumber(Number((1e12 / ps).toPrecision(2)))}分の1 の 速さ`,
           speedVal: (ps) => `本当の ${formatJaNumber(1e12 / ps)}分の1 の 速さ`,
           sizeVal: (f) => (f === 1 ? '本当の 大きさ' : `本当の ${f}倍`),
           yLabel: (avg) => (avg ? 'つぶの 数（平均）' : 'つぶの 数（こ）'),
@@ -644,8 +710,10 @@
           tempSet: (T) => `目標 ${celsius(T)} ℃`,
           distNote: ({ windowSec, mean }) => {
             const kmh = mean * 3.6;
+            const average = windowSec ? `${windowSec}秒間の ようすを 平均しています。` : '';
+            if (kmh < JET_KMH / 10) return `${average}つぶは ほとんど 止まっています。`;
             return (
-              (windowSec ? `${windowSec}秒間の ようすを 平均しています。` : '') +
+              average +
               `平均の 速さは 秒速 ${mean.toFixed(0)} m（時速 ${Math.round(kmh / 10) * 10} km）。` +
               `ジェット機（時速 約${JET_KMH} km）の 約${(kmh / JET_KMH).toFixed(1)}倍！`
             );
@@ -726,16 +794,15 @@
             <ul>
               <li><b>剛体分子</b>：結合距離・結合角を固定。分子振動は扱わない。振動の特性温度は N${MOLS} 約 3,400 K、O${MOLS} 約 2,300 K で、
               300 K では振動はほぼ励起されない。CO${MOLS} の変角振動は約 960 K と低く、300 K でも一部励起されるが、省略する。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
-              <li><b>衝突</b>：各原子を剛体球とし、反発係数 1・摩擦 0 の完全弾性衝突。実在の分子間力（Lennard-Jones 型の近距離斥力と遠距離の引力）は扱わない。
-              引力がないため凝縮（液化）は起きない。</li>
+              <li><b>分子間力</b>：原子どうしに Lennard-Jones 型の力（近距離の斥力と遠距離の引力）を働かせる。引力の深さ ε/k<sub>B</sub> は N 37 K、O 49 K、Ar 120 K。
+              CO${MOLS} と H${MOLS}O は電荷による力も加える（TraPPE、TIP3P の値）。N${MOLS} と O${MOLS} の弱い電荷の偏りは省略する。引力があるため、冷やすと液体・固体になる。</li>
               <li><b>並進と回転のエネルギー交換</b>：分子が非球形のため、分子どうしの衝突でも壁との衝突でも、重心から外れた点に力が働き、
               並進と回転の間でエネルギーが移る。Ar は単原子の球で、回転のエネルギーをもたない。</li>
-              <li><b>壁</b>：平らで固定、反発係数 1。熱をやり取りしない断熱壁。</li>
+              <li><b>壁</b>：触れた原子を押し返すだけの平らな壁。引力はなく、熱もやり取りしない。</li>
               <li><b>重力</b>：なし。実寸 10 nm の高さの差による位置エネルギー mgh は k<sub>B</sub>T の約 1×10<sup>-12</sup> 倍で無視できる。</li>
-              <li><b>量子効果</b>：なし（古典力学）。300 K の熱的ド・ブロイ波長は N${MOLS} で約 0.02 nm で、分子間距離 3.3 nm より十分短い。
-              N${MOLS} の回転の特性温度は 2.9 K で、回転も古典的に扱える。</li>
-              <li><b>物理エンジン</b>：Rapier 3D（剛体シミュレーション）。1 フレームを最大 60 の部分ステップに分割し、1 ステップの移動量を
-              H 原子半径の 30 % 以下に抑える。連続衝突判定（CCD）を有効化。</li>
+              <li><b>量子効果</b>：気体では無視できる。300 K の熱的ド・ブロイ波長は N${MOLS} で約 0.02 nm で、分子間距離 3.3 nm より十分短い。
+              冷えて固まった分子では大きくなるため、零点振動を「固まった分子の振動」で切り替えられる。</li>
+              <li><b>計算方法</b>：分子動力学。剛体分子の運動方程式を、実時間 ${DT * 1000} fs の刻みで解く。力は約 1 nm 先の分子まで計算する。</li>
             </ul>`,
           molecule: `
             <h3>分子の形と大きさ</h3>
@@ -765,7 +832,7 @@
             H${MOLS}O は重心が O 原子の近くにあり、分子はこの重心のまわりに回転する。</p>
             <h4>実在の分子との違い</h4>
             <p>実在の原子は硬い表面を持たない。電子密度は核からの距離とともに連続的に減少し、van der Waals 半径は
-            「これより近づくと強い斥力が働く距離」の目安。本モデルはこの距離で接触する剛体球として扱う。</p>
+            「これより近づくと強い斥力が働く距離」の目安。計算では連続的に変わる力（Lennard-Jones 型）を使い、球の大きさは表示と壁との接触にだけ使う。</p>
             <p class="src">O・N・H・C は CPK 配色（赤・青・白・黒）。Ar の紫は見分けるために決めた色。</p>`,
           temp: () => `
             <h3>温度と分子の運動</h3>
@@ -778,12 +845,59 @@
             角速度も分散 k<sub>B</sub>T/I の正規分布から抽出（I は原子の質量と位置から求めた簡略化した慣性モーメント）。
             ${moleculeCount()} 個の抽出誤差を除くため、最後に全分子の速度を一律に倍率調整し、測定温度を設定温度に合わせる。</p>
             <h4>温度の変更</h4>
-            <p>スライダー操作時、全分子の速度と角速度を √(T<sub>新</sub> / T<sub>旧</sub>) 倍する。速さの分布は形を保ったまま横軸方向に伸縮する。</p>
+            <p>スライダー操作時、全分子の速度と角速度を √(T<sub>新</sub> / T<sub>旧</sub>) 倍する。気体の速さの分布は形を保ったまま横軸方向に伸縮する。
+            ${DRIFT_T} K 未満では、飛んでいる分子の速さを ${DRIFT_T} K 相当に保つ（理由は「モデルの状態」の ⓘ）。</p>
             <h4>測定温度（グラフ右上）</h4>
             <p>T = Σ m<sub>i</sub>v<sub>i</sub><sup>2</sup> / (3N k<sub>B</sub>)。並進運動のみから算出し、回転のエネルギーは含めない。
             N = ${moleculeCount()} のため瞬時値は揺らぐ（カノニカル分布での相対標準偏差 √(2/3N) ≈ ${fmt(100 * Math.sqrt(2 / (3 * moleculeCount())))} %）。</p>
             <h4>温度範囲</h4>
-            <p>50〜1,500 K（−223〜1,227 ℃）。実在の N${MOLS} は 77 K、Ar は 87 K、O${MOLS} は 90 K で液化し、CO${MOLS} は 195 K で固体（ドライアイス）になるが、本モデルには分子間引力がないため気体のまま。</p>`,
+            <p>0〜1,500 K（−273.15〜1,227 ℃）。0 K（絶対零度）が温度の下限。</p>`,
+          state: () => `
+            <h3>気体・液体・固体</h3>
+            <p>分子どうしは引き合っている。高温では動きが速く、ぶつかっても離れる（気体）。冷えると引力を振り切れなくなり、集まって液体に、さらに冷えると並びが固定して固体になる。
+            このモデルでは、集まる・離れるは力の計算だけで決まる。</p>
+            <h4>実在の空気（1 気圧）</h4>
+            <table>
+              <tr><th>温度</th><th>変化</th></tr>
+              <tr><td>約 27 ℃ 以下</td><td class="l">この箱の H${MOLS}O（約 3.6 %）は飽和し、水や氷になる</td></tr>
+              <tr><td>約 −191 ℃（82 K）</td><td class="l">N${MOLS}・O${MOLS}・Ar が液体になり始める</td></tr>
+              <tr><td>約 −213 ℃（60 K）以下</td><td class="l">固体になっていく</td></tr>
+            </table>
+            <p>単独の融点：N${MOLS} 63 K、O${MOLS} 54 K、Ar 84 K。「実在の空気」の表示は 82 K と 60 K を境にした目安。</p>
+            <h4>モデルの方が低い温度まで気体でいる理由</h4>
+            <p>28 個の箱では 40 K 前後まで下げないと集まらない。小さなかたまりは大部分の分子が表面にあり、引き合う相手が少なく、離れやすい。
+            また、箱の体積が一定なので、冷えると圧力が下がり、さらに集まりにくくなる。</p>
+            <h4>状態の判定</h4>
+            <p>3 個以上でくっついている分子の割合が 30 % 未満なら気体、75 % 以上なら液体か固体。隣どうしの分子が 10 ps のうちに離れる割合が 6 % を超えれば液体とする。
+            判定の境は、このモデル用に決めた値。</p>
+            <h4>見やすさのための調整</h4>
+            <ul>
+              <li>集まるには実時間で数 ns かかる。「集まるまで早送りする」は、40 K 以下で、ほぼ全部の分子が集まるまで再生を 100 ps/秒 に上げる。</li>
+              <li>${DRIFT_T} K 未満では、飛んでいる分子とかたまりの速さを ${DRIFT_T} K 相当に保つ。遅くすると、出会う前に宙で止まってしまうため。ほぼ全部が集まった後は設定温度に従う。</li>
+              <li>くっついた分子からは、出た熱（凝縮熱）を 5 ps ほどの時間で外へ逃がす。実在の気体中より速い。</li>
+            </ul>`,
+          quantum: () => {
+            const amp = (name, theta) => Math.sqrt((3 * 6.3508 ** 2) / (2 * molMass(name) * KB_SIM * theta));
+            return `
+              <h3>絶対零度の振動：量子力学と古典力学</h3>
+              <p>固体の分子は、隣の分子に囲まれた位置のまわりで振動する。</p>
+              <ul>
+                <li><b>古典力学</b>：振幅は絶対温度の平方根に比例し、0 K で完全に止まる。</li>
+                <li><b>量子力学</b>：位置と運動量は同時には決まらない（不確定性原理）。0 K でも最低のエネルギー ½ħω の振動が残る（零点振動）。</li>
+              </ul>
+              <h4>0 K の振れ幅（二乗平均平方根）</h4>
+              <div class="eq">√⟨u<sup>2</sup>⟩ = √(3ħ / 2mω)</div>
+              <table>
+                <tr><th>分子</th><th>ħω/k<sub>B</sub></th><th>振れ幅</th></tr>
+                <tr><td>N${MOLS}</td><td>60 K</td><td>${fmt(amp('N2', 60), 2)} Å</td></tr>
+                <tr><td>O${MOLS}</td><td>75 K</td><td>${fmt(amp('O2', 75), 2)} Å</td></tr>
+                <tr><td>Ar</td><td>69 K</td><td>${fmt(amp('Ar', 69), 2)} Å</td></tr>
+              </table>
+              <p>隣の分子との間隔は約 4 Å で、N${MOLS} の振れ幅はその約 5 %。ω は固体のデバイ温度から見積もった概算値。</p>
+              <h4>計算方法</h4>
+              <p>分子の動きは古典力学で計算し、量子力学の振れ幅との差を、くっついた分子の表示と速さのグラフに足す。温度が上がると差は小さくなる。
+              向きの揺れも同じ方法で足す。気体の分子には足さない。箱の中を自由に飛ぶ N${MOLS} の 0 K での速さは約 1 m/s で、止まって見えるため。</p>`;
+          },
           speed: () => {
             const ps = psPerSecond;
             const v = vMeanOf('N2', 300);
@@ -800,8 +914,8 @@
                 <li>実時間 1 秒の再生に要する表示時間：${fmt(1e12 / ps / 31557600)} 年</li>
               </ul>
               <h4>計算への影響</h4>
-              <p>再生速度を変えても実時間での軌跡は変わらない。変更時は全分子の速度を新旧の t<sub>ps</sub> の比で一律に倍率調整し、
-              表示上の時間刻みと速度を同じ比で変える。</p>
+              <p>再生速度を変えても、計算の時間刻みは変わらない。表示 1 秒あたりに計算する回数だけが変わる。端末の計算が追いつかないときは、
+              実際の再生速度をスライダーの下に表示する。</p>
               <p>参考：実在の空気（1 atm、300 K）の 1 分子あたりの平均衝突間隔は約 150 ps（平均自由行程 70 nm ÷ 476 m/s）。</p>`;
           },
           size: () => {
@@ -822,19 +936,19 @@
               <h4>用途</h4>
               <p>実寸では分子どうしの衝突が少なく、各分子の速さが長時間変わらない。倍率を上げると衝突頻度が増え、
               時間平均のヒストグラムが理論分布に早く近づく。f = 4 では占有率が約 4 % になり、
-              分子の排除体積（van der Waals 状態方程式の b）による理想気体からのずれが生じ始める。</p>`;
+              分子の排除体積（van der Waals 状態方程式の b）による理想気体からのずれが生じ始める。引力の深さは変えず、届く距離を f 倍にするため、
+              倍率を上げると実寸より高い温度で集まる。</p>`;
           },
           thermo: `
-            <h3>温度保持（速度スケーリング熱浴）</h3>
-            <p>完全弾性衝突だけの孤立系では全エネルギーは保存される。実際には物理エンジンの数値誤差（時間の離散化、拘束解法の誤差）で
-            エネルギーが少しずつ増減する。この補正のため、毎フレーム全分子の速度と角速度に一律の倍率 λ を掛ける。</p>
+            <h3>温度の保持（熱浴）</h3>
+            <p>箱の中のエネルギーは、外と熱をやり取りしなければ保存される。分子が集まると引力のエネルギーが熱になり、温度が上がる。
+            設定温度に保つには、熱を外へ逃がす必要がある。</p>
+            <h4>飛んでいる分子</h4>
+            <p>全分子の速度に一律の倍率 λ を掛ける（Berendsen 熱浴と同じ形式）。速さの分布の形は変わらない。</p>
             <div class="eq">λ = √(1 + (Δt / τ)(T<sub>設定</sub> / T<sub>測定</sub> − 1))</div>
-            <p>Δt：フレーム時間（表示秒）。τ = 0.5 表示秒：緩和時間。Berendsen 熱浴と同じ形式。</p>
-            <ul>
-              <li>全分子に同じ倍率を掛けるため、速さの分布の形は変わらない。</li>
-              <li>Berendsen 熱浴は厳密なカノニカル分布を与えず、運動エネルギーの揺らぎを実際より小さくする。</li>
-              <li>オフにすると外部とのエネルギー出入りのない孤立系（ミクロカノニカル、NVE）になり、数値誤差による温度のずれをそのまま観察できる。</li>
-            </ul>`,
+            <h4>くっついた分子</h4>
+            <p>1 個ずつ、弱い抵抗と不規則な力を加える（Langevin 熱浴、緩和時間 5 ps）。凝縮で出た熱はここから逃げる。かたまり全体の動きは変えない。</p>
+            <p>オフにすると外部とのエネルギー出入りのない孤立系（NVE）になる。この場合、冷やしても、集まるときに出る熱で温度が上がり、固まりにくい。</p>`,
           maxwell: () => {
             const T = targetT;
             const row = (name, label) =>
@@ -862,6 +976,8 @@
               <h4>グラフの理論分布（破線）</h4>
               <p>分子数 N<sub>i</sub> で重み付けした、全種類の混合分布に区間幅 Δv を掛けた、区間あたりの期待分子数：</p>
               <div class="eq">n(v) = Σ<sub>i</sub> N<sub>i</sub> f<sub>i</sub>(v) Δv</div>
+              <p>この分布は、古典力学では気体だけでなく液体・固体にも当てはまる。「量子力学」では、くっついた分子に零点振動の分の速さを加える。
+              30 K 未満で分子がまだ飛んでいる間は、実測が理論より速い側にずれる。</p>
               <p>横軸の範囲は N${MOLS} の v<sub>p</sub> の 3.6 倍を 200 m/s 単位で切り上げた値で、16 区間に分割。
               範囲を超えた分子は右端の区間に計上。実線は全分子の実測平均。理論平均は各分子種の ⟨v⟩ の分子数加重平均。</p>
               <h4>ヒストグラムと理論分布の差</h4>
@@ -891,10 +1007,10 @@
           physics: `
             <h3>この モデルの きまり</h3>
             <ul>
-              <li>つぶは かたい ボールの ように ぶつかって、スピードを なくさずに はね返ります。</li>
+              <li>つぶ どうしは、近づくと 少し 引っぱり合い、近づきすぎると 強く おし返します。</li>
+              <li>あたたかい ときは、ぶつかっても はね返ります。うんと 冷やすと、くっついて かたまります。</li>
               <li>つぶが ぶつかると、くるくる 回る 速さも 変わります。</li>
               <li>重力は ありません。つぶが とても 軽いので、重力は ほとんど 効かないからです。</li>
-              <li>本物の つぶは、近づくと 少し 引っぱり合う 力も あります。この モデルでは それを 省いています。</li>
             </ul>`,
           molecule: `
             <h3>つぶの 形と 大きさ</h3>
@@ -913,7 +1029,23 @@
             <h3>温度と つぶの 速さ</h3>
             <p>温度が 高いほど、つぶは 速く 動きます。温度は、つぶが どれだけ 元気に 動いているかを 表しています。</p>
             <p>いまの ${celsius(targetT)} ℃ では、窒素の つぶの 平均の 速さは 秒速 ${fmt(vMeanOf('N2', targetT))} m。</p>
-            <p>−273 ℃ で つぶの 動きは ほぼ 止まります。これより 低い 温度は ありません。</p>`,
+            <p>いちばん 低い 温度は −273 ℃。これより 低い 温度は ありません。</p>`,
+          state: `
+            <h3>気体・液体・固体</h3>
+            <p>つぶ どうしは、少し 引っぱり合って います。</p>
+            <ul>
+              <li><b>気体</b>：つぶが 速いので、引っぱられても はなれて 飛んで いく。</li>
+              <li><b>液体</b>：つぶが 遅く なって くっつく。でも、場所は 入れかわる。</li>
+              <li><b>固体</b>：もっと 冷えて、つぶの 場所が 決まる。</li>
+            </ul>
+            <p>本物の 空気は、−191 ℃ くらいで 液体に なり始め、−213 ℃ より 低いと 固体に なって いきます。</p>
+            <p>この 箱は つぶが 少ないので、本物より もっと 冷やさないと くっつきません。−233 ℃ くらいまで 下げて みましょう。</p>
+            <p>くっつくまで 時間が かかるので、早送りに して います。</p>`,
+          quantum: `
+            <h3>いちばん 低い 温度の ふるえ</h3>
+            <p>むかしは、−273 ℃ に すると つぶは ぴたっと 止まると 考えられて いました。これが「古典」です。</p>
+            <p>いまは、いちばん 低い 温度でも、つぶは ぶるぶる ふるえ続ける ことが 分かって います。これが「量子」です。</p>
+            <p>−273 ℃ に して、つぶが かたまったら、2つの ボタンを 切りかえて くらべて みましょう。</p>`,
           speed: () => `
             <h3>スローモーション</h3>
             <p>つぶは とても 速いので、そのままでは 見えません。だから すごい スローモーションに しています。いまは 本当の ${formatJaNumber(1e12 / psPerSecond)}分の1 の 速さです。</p>
@@ -924,8 +1056,8 @@
             <p>つぶを 大きく すると、ぶつかる 回数が 増えます。大きさを 2倍に すると、ぶつかる 回数は 約 4倍に なります。</p>`,
           thermo: `
             <h3>温度を 同じに たもつ</h3>
-            <p>コンピューターの 計算には ほんの 少し ずれが あり、そのままだと 温度が 少しずつ 変わります。</p>
-            <p>チェックを 入れると、ずれを 少しずつ 直して、温度を 目標の ままに します。</p>`,
+            <p>つぶが くっつくと、熱が 出て 温度が 上がります。</p>
+            <p>チェックを 入れると、その 熱を 外へ にがして、温度を 目標の ままに します。</p>`,
           maxwell: () => `
             <h3>速さの グラフの 見方</h3>
             <p>同じ 温度でも、つぶの 速さは みんな ちがいます。速い つぶも 遅い つぶも いて、まん中くらいの 速さの つぶが いちばん 多く なります。</p>
@@ -985,13 +1117,15 @@
           ['剛体', '力を受けても変形しない物体'],
           ['特性温度', 'その運動（振動や回転）が起こり始める温度の目安。量子力学で決まる'],
           ['励起', 'エネルギーを受け取って、高い状態に移ること'],
-          ['反発係数', 'はね返る速さの割合。1 なら勢いを失わない（完全弾性衝突）'],
           ['Lennard-Jones（レナード・ジョーンズ）型', '近づきすぎると反発し、少し離れると引き合う、分子間の力を表す代表的な式。斥力は反発する力'],
+          ['ε/k<sub>B</sub>', '引き合う強さを温度で表した値。大きいほど、高い温度でも離れにくい'],
+          ['TraPPE、TIP3P', '実測に合うように決められた、分子間の力の値の組'],
           TERM.translation,
           ['mgh', '高さによる位置エネルギー。質量 × 重力加速度 × 高さ'],
           ['ド・ブロイ波長', '粒子がもつ波としての性質の波長。分子の間隔よりずっと短ければ、古典力学（ニュートンの力学）で扱える'],
-          ['部分ステップ', '1 コマの計算を、さらに細かく分けた 1 回分'],
-          ['連続衝突判定', '速い物体が、計算の刻みの間に相手をすり抜けるのを防ぐ方法'],
+          ['分子動力学', '分子に働く力から、すべての分子の動きを少しずつ計算する方法'],
+          ['fs（フェムト秒）', '1000 分の 1 ps'],
+          ['零点振動', '絶対零度でも残る、量子力学の振動'],
           TERM.kB,
           TERM.K,
           TERM.nm,
@@ -1024,6 +1158,23 @@
           TERM.canonical,
           ['相対標準偏差', '平均に対する、ばらつきの大きさの割合'],
         ],
+        state: [
+          ['凝縮熱', '気体の分子が集まるときに出る熱'],
+          ['飽和', '空気が水蒸気をそれ以上含めない状態'],
+          ['融点', '固体が液体になる温度'],
+          TERM.ps,
+          ['ns（ナノ秒）', '10 億分の 1 秒。1 ns = 1000 ps'],
+          TERM.K,
+        ],
+        quantum: [
+          ['ħ（エイチバー）', 'プランク定数を 2π で割ったもの。量子力学の基本の定数'],
+          ['ω（オメガ）', '振動の速さ（角振動数）'],
+          ['m、u', '分子 1 個の質量と、つり合いの位置からのずれ'],
+          ['デバイ温度', '固体の中の振動の速さを温度で表した値'],
+          TERM.mean,
+          TERM.kB,
+          TERM.A,
+        ],
         speed: [TERM.ps, TERM.nm, TERM.K, TERM.path, ['atm', '圧力の単位。1 atm = 1 気圧'], ['軌跡', '分子が通った道すじ']],
         size: [
           ['衝突断面積', '衝突の起こりやすさを、的の広さで表したもの'],
@@ -1042,8 +1193,8 @@
           ['Berendsen（ベレンゼン）熱浴', '速度の倍率を少しずつ調整して温度を保つ、よく使われる方法'],
           ['孤立系', '外とエネルギーや粒子をやり取りしない集まり。NVE（ミクロカノニカル）は、粒子の数 N・体積 V・エネルギー E が一定という意味'],
           TERM.canonical,
-          ['離散化', '連続した時間を、細かい刻みに区切って計算すること'],
-          ['拘束解法', '物体どうしが重ならないなどの条件を満たすように、動きを求める計算'],
+          ['Langevin（ランジュバン）熱浴', '抵抗と不規則な力を加えて温度を保つ方法'],
+          ['凝縮', '気体が液体や固体になること'],
         ],
         maxwell: [
           ['熱平衡', '全体の温度がそろい、変化が止まって見える状態'],
@@ -1165,9 +1316,12 @@
       let textMode = localStorage.getItem(TEXT_MODE_KEY) === 'easy' ? 'easy' : 'detail';
       const tx = () => TEXTS[textMode];
 
+      let quantum = true;
       function refreshLabels() {
         ui.tempVal.textContent = tx().tempVal(targetT);
         ui.speedVal.textContent = tx().speedVal(psPerSecond);
+        document.getElementById('coldBox').hidden = targetT > COLD_T;
+        for (const b of document.querySelectorAll('#motion button')) b.classList.toggle('active', (b.dataset.quantum === '1') === quantum);
         ui.sizeVal.textContent = tx().sizeVal(sizeFactor);
         ui.pause.textContent = tx().pause(paused);
       }
@@ -1191,6 +1345,7 @@
           localStorage.setItem(TEXT_MODE_KEY, textMode);
           applyTextMode();
           drawDistribution();
+          refreshState();
         });
       }
       applyTextMode();
@@ -1283,7 +1438,7 @@
 
       // box: edges + faint faces
       const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-      const boxView = new THREE.Group(); // scaled to the box size by buildBox()
+      const boxView = new THREE.Group(); // scaled to the box size
       scene.add(boxView);
       boxView.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 })));
       boxView.add(
@@ -1298,196 +1453,78 @@
       );
       const unitSphere = new THREE.SphereGeometry(1, 32, 24);
 
-      // ---- physics ----
-      await RAPIER.init();
-      const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
-      // Rapier's defaults (speculative contacts 2 mm ahead, error tolerances sized for 1 m objects)
-      // dissipate up to ~90 % of the kinetic energy in 10 s for centimetre-sized atoms.
-      // Scaling the length unit to the atom size and disabling prediction keeps e = 1 collisions elastic.
-      world.integrationParameters.lengthUnit = 0.01;
-      world.integrationParameters.normalizedPredictionDistance = 0;
-      world.integrationParameters.contact_natural_frequency = 1e6;
-
-      const ELASTIC = RAPIER.CoefficientCombineRule.Max;
-      const FRICTIONLESS = RAPIER.CoefficientCombineRule.Min;
-
-      // six thick walls whose inner faces are the box faces
-      const WALL_T = 0.5;
-      let walls = [];
-      function buildBox() {
-        for (const body of walls) world.removeRigidBody(body);
-        walls = [];
-        boxView.scale.set(...boxSize());
-        for (const axis of [0, 1, 2]) {
-          for (const sign of [-1, 1]) {
-            const half = boxSize().map((edge) => edge / 2 + WALL_T);
-            half[axis] = WALL_T / 2;
-            const pos = [0, 0, 0];
-            pos[axis] = sign * (boxSize()[axis] / 2 + WALL_T / 2);
-            const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...pos));
-            world.createCollider(
-              RAPIER.ColliderDesc.cuboid(...half)
-                .setRestitution(1)
-                .setFriction(0)
-                .setRestitutionCombineRule(ELASTIC)
-                .setFrictionCombineRule(FRICTIONLESS),
-              body
-            );
-            walls.push(body);
-          }
-        }
-      }
-      buildBox();
-
       // ---- molecules ----
-      let molecules = [];
+      const HURRY_T = 40; // K, at or below this the air gathers
+      const HURRY_PS = 100; // ps per displayed second
+      let sim = null;
+      let meshes = [];
+      let condensed = false; // the fast forward is over
       // speed snapshots for the time-averaged distribution: { t: display seconds, speeds: [{ species, v }] }
       const speedSamples = [];
 
-      function gaussian() {
-        let u = 0;
-        while (u === 0) u = Math.random();
-        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
-      }
-
-      function randomQuaternion() {
-        const q = new THREE.Quaternion(gaussian(), gaussian(), gaussian(), gaussian());
-        return q.normalize();
-      }
-
-      function buildMolecule(species, position) {
-        const atoms = species.atoms.map((a) => ({
-          el: a.el,
-          pos: new THREE.Vector3(...a.pos.map((v) => pm(v) * sizeFactor)),
-          radius: ATOMS[a.el].radius * sizeFactor,
-          mass: ATOMS[a.el].mass,
-        }));
-        const totalMass = atoms.reduce((s, a) => s + a.mass, 0);
-        const boundRadius = Math.max(...atoms.map((a) => a.pos.length() + a.radius));
-        // scalar moment of inertia used only to draw a thermal angular velocity
-        const inertia = atoms.reduce((s, a) => s + a.mass * (a.pos.lengthSq() + 0.4 * a.radius ** 2), 0);
-
+      function buildMesh(species) {
         const group = new THREE.Group();
-        for (const a of atoms) {
+        for (const a of species.atoms) {
           const m = new THREE.Mesh(unitSphere, atomMaterials[a.el]);
-          m.scale.setScalar(a.radius);
-          m.position.copy(a.pos);
+          m.scale.setScalar(ATOMS[a.el].radius * sizeFactor);
+          m.position.set(...a.pos.map((v) => pm(v) * sizeFactor));
           group.add(m);
         }
         scene.add(group);
-
-        const q = randomQuaternion();
-        const body = world.createRigidBody(
-          RAPIER.RigidBodyDesc.dynamic()
-            .setTranslation(position.x, position.y, position.z)
-            .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
-            .setLinearDamping(0)
-            .setAngularDamping(0)
-            .setCcdEnabled(true)
-            .setCanSleep(false)
-        );
-        for (const a of atoms) {
-          world.createCollider(
-            RAPIER.ColliderDesc.ball(a.radius)
-              .setTranslation(a.pos.x, a.pos.y, a.pos.z)
-              .setMass(a.mass)
-              .setRestitution(1)
-              .setFriction(0)
-              .setRestitutionCombineRule(ELASTIC)
-              .setFrictionCombineRule(FRICTIONLESS),
-            body
-          );
-        }
-        return { species: species.name, body, mesh: group, mass: totalMass, inertia, boundRadius };
-      }
-
-      // Maxwell-Boltzmann velocity: each component ~ N(0, kT/m)
-      function giveThermalVelocity(mol) {
-        const kT = kTScene(targetT);
-        const s = Math.sqrt(kT / mol.mass);
-        mol.body.setLinvel({ x: gaussian() * s, y: gaussian() * s, z: gaussian() * s }, true);
-        const w = mol.mesh.children.length > 1 ? Math.sqrt(kT / mol.inertia) : 0; // a single atom has no rotational energy
-        mol.body.setAngvel({ x: gaussian() * w, y: gaussian() * w, z: gaussian() * w }, true);
-      }
-
-      function clearMolecules() {
-        for (const m of molecules) {
-          scene.remove(m.mesh);
-          world.removeRigidBody(m.body);
-        }
-        molecules = [];
+        return group;
       }
 
       function populate() {
-        clearMolecules();
-        const placed = [];
-        for (const sp of SPECIES) {
-          for (let i = 0; i < sp.count; i++) {
-            const probe = buildMolecule(sp, new THREE.Vector3(0, 0, 0));
-            const r = probe.boundRadius;
-            let p;
-            for (let tries = 0; tries < 1000; tries++) {
-              p = new THREE.Vector3(...boxSize().map((edge) => (Math.random() * 2 - 1) * (edge / 2 - r - 0.01)));
-              if (placed.every((o) => o.p.distanceTo(p) > o.r + r + 0.01)) break;
-            }
-            placed.push({ p, r });
-            probe.body.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
-            giveThermalVelocity(probe);
-            molecules.push(probe);
-          }
-        }
-        // remove the sampling error of the few draws so the run starts exactly at the set temperature
-        scaleAllVelocities(Math.sqrt(targetT / measuredTemperature()));
+        for (const mesh of meshes) scene.remove(mesh);
+        const species = SPECIES.map((sp) => ({ ...sp, atoms: sp.atoms.map((a) => a.pos.map((v) => v / 100)) })); // pm -> Å
+        sim = new AirSim({ size: boxSize().map((edge) => edge / SCENE_PER_A), species, T: targetT, sizeFactor });
+        sim.thermostat = ui.thermostat.checked;
+        sim.quantum = quantum;
+        meshes = SPECIES.flatMap((sp) => Array.from({ length: sp.count }, () => buildMesh(sp)));
+        boxView.scale.set(...boxSize());
+        condensed = false;
         speedSamples.length = 0;
       }
       populate();
 
-      // ---- energy bookkeeping ----
-      function translationalKE() {
-        let ke = 0;
-        for (const m of molecules) {
-          const v = m.body.linvel();
-          ke += 0.5 * m.mass * (v.x * v.x + v.y * v.y + v.z * v.z);
-        }
-        return ke; // amu * (scene m/s)^2
-      }
-      function rotationalKEApprox() {
-        let ke = 0;
-        for (const m of molecules) {
-          const w = m.body.angvel();
-          ke += 0.5 * m.inertia * (w.x * w.x + w.y * w.y + w.z * w.z);
-        }
-        return ke;
-      }
-      // instantaneous translational temperature: <KE> = 3/2 N k T
-      function measuredTemperature() {
-        const keScene = translationalKE();
-        return (2 * keScene) / (3 * molecules.length * kTScene(1));
-      }
-
-      function scaleAllVelocities(factor) {
-        for (const m of molecules) {
-          const v = m.body.linvel();
-          m.body.setLinvel({ x: v.x * factor, y: v.y * factor, z: v.z * factor }, true);
-          const w = m.body.angvel();
-          m.body.setAngvel({ x: w.x * factor, y: w.y * factor, z: w.z * factor }, true);
-        }
+      const extra = { shift: [0, 0, 0], tilt: [0, 0, 0], speed: [0, 0, 0] };
+      const axes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const bodyAxes = new THREE.Matrix4();
+      const rocking = new THREE.Quaternion();
+      const angles = new THREE.Euler();
+      function moveMeshes() {
+        meshes.forEach((mesh, m) => {
+          sim.zeroPoint(m, extra);
+          mesh.position.set(...extra.shift.map((d, k) => (sim.x[3 * m + k] + d) * SCENE_PER_A));
+          axes.forEach((axis, k) => axis.fromArray(sim.R, 9 * m + 3 * k));
+          mesh.quaternion.setFromRotationMatrix(bodyAxes.makeBasis(...axes)).normalize();
+          mesh.quaternion.multiply(rocking.setFromEuler(angles.set(...extra.tilt)));
+        });
       }
 
       // ---- UI events ----
       ui.temp.addEventListener('input', () => {
-        const next = Number(ui.temp.value);
-        scaleAllVelocities(Math.sqrt(next / targetT));
-        targetT = next;
+        targetT = TEMPS[Number(ui.temp.value)];
+        sim.setTemperature(targetT);
+        condensed = false;
         speedSamples.length = 0;
         refreshLabels();
+        refreshState();
       });
       ui.speed.addEventListener('input', () => {
-        const next = SPEED_PRESETS_PS[Number(ui.speed.value)];
-        scaleAllVelocities(next / psPerSecond);
-        psPerSecond = next;
+        psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
         refreshLabels();
       });
+      ui.thermostat.addEventListener('change', () => {
+        sim.thermostat = ui.thermostat.checked;
+      });
+      for (const b of document.querySelectorAll('#motion button')) {
+        b.addEventListener('click', () => {
+          quantum = sim.quantum = b.dataset.quantum === '1';
+          speedSamples.length = 0;
+          refreshLabels();
+        });
+      }
       ui.size.addEventListener('change', () => {
         sizeFactor = Number(ui.size.value);
         refreshLabels();
@@ -1504,12 +1541,12 @@
         applyTextMode();
         populate();
         drawDistribution();
+        refreshState();
       }
       for (const b of document.querySelectorAll('#boxMode button')) {
         b.addEventListener('click', () => {
           if (b.dataset.box === boxMode) return;
           boxMode = b.dataset.box;
-          buildBox();
           viewChosen = false;
           frameBox();
           changeAir();
@@ -1543,18 +1580,41 @@
       let chartTimer = 0;
       const SAMPLE_INTERVAL = 0.1;
       const MAX_WINDOW = 10;
-      const smallestRadius = () => ATOMS.H.radius * sizeFactor;
+      const FRAME_BUDGET = 11; // ms of calculation per frame
+      let owedPs = 0;
+      let pace = { shown: 0, ps: 0, asked: 0 }; // over the last half second
+
+      // true while cold molecules are still looking for each other
+      function hurrying() {
+        if (!ui.hurry.checked || targetT > HURRY_T || condensed) return false;
+        condensed = sim.settled || (targetT > DRIFT_T && ['liquid', 'solid'].includes(sim.state()));
+        return !condensed;
+      }
 
       function stepPhysics(frameDt) {
-        let vmax = 0;
-        for (const m of molecules) {
-          const v = m.body.linvel();
-          vmax = Math.max(vmax, Math.hypot(v.x, v.y, v.z));
+        const rate = hurrying() ? Math.max(HURRY_PS, psPerSecond) : psPerSecond;
+        sim.bathTau = 0.5 * rate; // half a displayed second
+        owedPs += frameDt * rate;
+        const end = performance.now() + FRAME_BUDGET;
+        let done = 0;
+        while (owedPs >= DT) {
+          sim.step();
+          owedPs -= DT;
+          done += DT;
+          if (performance.now() > end) {
+            owedPs = 0; // too much for this device: time runs slower instead
+            break;
+          }
         }
-        // keep travel per sub-step below 30 % of the smallest atom radius
-        const substeps = THREE.MathUtils.clamp(Math.ceil((frameDt * vmax) / (0.3 * smallestRadius())), 1, 60);
-        world.timestep = frameDt / substeps;
-        for (let i = 0; i < substeps; i++) world.step();
+        pace.shown += frameDt;
+        pace.ps += done;
+        pace.asked += frameDt * rate;
+        if (pace.shown > 0.5) {
+          const actual = Number((pace.ps / pace.shown).toPrecision(2));
+          const late = pace.ps < 0.85 * pace.asked;
+          paceText.textContent = rate > psPerSecond ? tx().paceHurry(late ? actual : rate) : late ? tx().paceSlow(actual) : '';
+          pace = { shown: 0, ps: 0, asked: 0 };
+        }
         simClock += frameDt;
         sampleTimer += frameDt;
         if (sampleTimer >= SAMPLE_INTERVAL) {
@@ -1562,24 +1622,25 @@
           speedSamples.push({ t: simClock, speeds: snapshotSpeeds() });
           while (speedSamples.length && speedSamples[0].t < simClock - MAX_WINDOW) speedSamples.shift();
         }
+      }
 
-        if (ui.thermostat.checked) {
-          // velocity rescaling toward the set temperature (relaxation ~ 0.5 s of display time);
-          // a uniform scale factor leaves the shape of the speed distribution unchanged
-          const T = measuredTemperature();
-          if (T > 0) {
-            const lambda = Math.sqrt(1 + (frameDt / 0.5) * (targetT / T - 1));
-            scaleAllVelocities(lambda);
-          }
-        }
+      const paceText = document.getElementById('pace');
+      const stateTexts = ['stateNow', 'stateCount', 'stateReal'].map((id) => document.getElementById(id));
+      function refreshState() {
+        const t = tx();
+        const lines = [t.stateNow(t.state[sim.state()]), t.stateCount(sim.gathered, sim.n), t.stateReal(realAir(targetT))];
+        lines.forEach((line, i) => {
+          if (stateTexts[i].dataset.shown === line) return;
+          stateTexts[i].dataset.shown = line;
+          stateTexts[i].innerHTML = line;
+        });
       }
 
       // real-scale speeds (m/s) of every molecule right now
       function snapshotSpeeds() {
-        const vs = velocityScale();
-        return molecules.map((m) => {
-          const v = m.body.linvel();
-          return { species: m.species, v: Math.hypot(v.x, v.y, v.z) / vs };
+        return sim.names.map((species, m) => {
+          const { speed } = sim.zeroPoint(m, extra);
+          return { species, v: Math.hypot(...speed.map((u, k) => sim.v[3 * m + k] + u)) * MS_PER_SPEED };
         });
       }
 
@@ -1629,7 +1690,7 @@
       function drawDistribution() {
         const T = targetT;
         // axis range follows the set temperature: 3.6 x most-probable N2 speed, rounded up to 200 m/s
-        const vpN2 = Math.sqrt((2 * KB * T) / (speciesMass.N2 * AMU));
+        const vpN2 = Math.sqrt((2 * KB * Math.max(T, DRIFT_T)) / (speciesMass.N2 * AMU));
         const vMax = Math.ceil((3.6 * vpN2) / 200) * 200;
         const binW = vMax / BIN_COUNT;
 
@@ -1655,17 +1716,21 @@
           }
         }
         const measuredMean = sum / n;
-        // translational temperature: <m v^2> = 3 k T
-        const measuredT = sumMv2 / (3 * KB * n);
+        // translational temperature: <m v^2> = 3 k T, without the zero-point motion
+        const measuredT = quantum && T <= COLD_T ? sim.measuredTemperature() : sumMv2 / (3 * KB * n);
 
-        // expected molecules per bin from the count-weighted Maxwell mixture
-        const expected = (v) =>
-          SPECIES.reduce((s, sp) => s + sp.count * maxwellPdf(v, speciesMass[sp.name], T), 0) * binW;
+        // expected molecules per bin from the Maxwell distribution of every molecule; zero-point motion widens
+        // that of a held molecule. 1 K stands in for absolute zero, where the curve would be a spike.
+        const spread = sim.names.map((name, m) => ({
+          mass: speciesMass[name],
+          T: Math.max(T, 1) + (quantum ? (sim.held[m] ** 2 * sim.shake[m] * quantumExcess(T, sim.shake[m])) / 2 : 0),
+        }));
+        const expected = (v) => Math.min(sim.n, spread.reduce((s, e) => s + maxwellPdf(v, e.mass, e.T), 0) * binW);
         let theoryPeak = 0;
         for (let k = 0; k <= 200; k++) theoryPeak = Math.max(theoryPeak, expected((vMax * k) / 200));
         const stackMax = Math.max(...bins.map(binTotal));
-        const yMax = Math.max(4, Math.ceil(Math.max(theoryPeak * 1.8, stackMax) / 2) * 2);
-        const theoryMixMean = SPECIES.reduce((s, sp) => s + sp.count * theoryMean(speciesMass[sp.name], T), 0) / moleculeCount();
+        const yMax = Math.max(4, Math.ceil(Math.max(Math.min(theoryPeak * 1.8, sim.n), stackMax) / 2) * 2);
+        const theoryMixMean = T === 0 && !quantum ? 0 : spread.reduce((s, e) => s + theoryMean(e.mass, e.T), 0) / sim.n;
 
         const { w, h, left, right, top, bottom } = CHART;
         const pw = w - left - right;
@@ -1823,27 +1888,28 @@
         const frameDt = Math.min(clock.getDelta(), 1 / 30);
         if (!paused) stepPhysics(frameDt);
 
-        for (const m of molecules) {
-          const t = m.body.translation();
-          const r = m.body.rotation();
-          m.mesh.position.set(t.x, t.y, t.z);
-          m.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-        }
+        moveMeshes();
 
         chartTimer += frameDt;
         if (chartTimer > 0.25) {
           chartTimer = 0;
           drawDistribution();
+          refreshState();
         }
 
         controls.update();
         renderer.render(scene, camera);
       }
       drawDistribution();
+      refreshState();
       animate();
 
       // exposed for automated checks
-      window.__sim = { molecules, measuredTemperature, translationalKE, rotationalKEApprox, thermostat: ui.thermostat, get list() { return molecules; } };
+      window.__sim = {
+        get sim() {
+          return sim;
+        },
+      };
     </script>
   </body>
 </html>

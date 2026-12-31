@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint water circuit ice test tools",
+    "lint": "eslint air water circuit ice test tools",
     "test": "node --test",
     "stamp": "node tools/stamp.js"
   },
