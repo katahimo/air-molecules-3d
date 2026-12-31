@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { THINGS, pictureUrl } from '../common/things.js';
 import { H_LOCAL, R_H, R_O } from '../water/physics.js';
-import { DNA, THINGS } from './things.js';
 
+// The usual form of DNA (B). angle: from one strand to the other, seen along the axis; that makes one groove wider.
+const DNA = { radius: THINGS.dna.size / 2, rise: 3.4e-10, perTurn: 10.5, angle: 2.4 }; // m, m from pair to pair, pairs
 const TAU = 2 * Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -132,7 +134,7 @@ function yen1(renderer) {
   const body = new THREE.Mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 128).toNonIndexed(), surface(renderer, metal));
   body.geometry.computeVertexNormals();
   body.rotation.x = Math.PI / 2;
-  const map = new THREE.TextureLoader().load('magnet/things/yen1.webp');
+  const map = new THREE.TextureLoader().load(pictureUrl('yen1'));
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   const face = new THREE.Mesh(new THREE.CircleGeometry(r - 0.03, 96), surface(renderer, { map, bumpMap: map, bumpScale: 1.5, metalness: 0.35, roughness: 0.45, envMapIntensity: 1 }));

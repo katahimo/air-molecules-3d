@@ -1,9 +1,9 @@
 // The things to compare with and the lines that show the sizes, on a plane that hangs below the magnet.
 // The plane tilts up to the camera but keeps the direction of the magnet, so that both are seen equally shortened.
 import * as THREE from 'three';
+import { THINGS, pictureUrl } from '../common/things.js';
 import { MODELS } from './models.js';
-import { lengthAt } from './steps.js';
-import { THINGS, thingFor } from './things.js';
+import { lengthAt, thingFor } from './steps.js';
 
 const OBJECT_LINE = 0.85; // from the line of the magnet down to the line of the thing
 
@@ -14,8 +14,8 @@ const loader = new THREE.TextureLoader();
 // a mesh whose top edge is at y = 0, with the measured part as wide as `size` tells
 function pictureOf(name, renderer) {
   if (pictures.has(name)) return pictures.get(name);
-  const { size, span = [0, 1], model } = THINGS[name];
-  if (model) {
+  const { size, span = [0, 1] } = THINGS[name];
+  if (name in MODELS) {
     pictures.set(name, MODELS[name](renderer));
     return pictures.get(name);
   }
@@ -28,7 +28,7 @@ function pictureOf(name, renderer) {
     mesh.scale.set(wide, wide * picture.ratio, 1);
     mesh.position.x = wide * (0.5 - (span[0] + span[1]) / 2);
   };
-  loader.load(`magnet/things/${name}.webp`, (map) => {
+  loader.load(pictureUrl(name), (map) => {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     Object.assign(mesh.material, { map, visible: true, needsUpdate: true });
