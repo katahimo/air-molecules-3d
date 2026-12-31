@@ -2,7 +2,7 @@
 // The plane tilts up to the camera but keeps the direction of the magnet, so that both are seen equally shortened.
 import * as THREE from 'three';
 import { THINGS, pictureUrl } from '../common/things.js';
-import { MODELS } from './models.js';
+import { MODELS, modelOf, prepareModels } from '../common/models.js';
 import { lengthAt, thingFor } from './steps.js';
 
 const OBJECT_LINE = 0.85; // from the line of the magnet down to the line of the thing
@@ -13,12 +13,9 @@ const pictures = new Map();
 const loader = new THREE.TextureLoader();
 // a mesh whose top edge is at y = 0, with the measured part as wide as `size` tells
 function pictureOf(name, renderer) {
+  if (name in MODELS) return modelOf(name, renderer);
   if (pictures.has(name)) return pictures.get(name);
   const { size, span = [0, 1] } = THINGS[name];
-  if (name in MODELS) {
-    pictures.set(name, MODELS[name](renderer));
-    return pictures.get(name);
-  }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), flat({ visible: false }));
   mesh.renderOrder = 4;
   const picture = { mesh, ratio: 1, opacity: (a) => (mesh.material.opacity = a) };
@@ -69,14 +66,7 @@ export class Ruler {
     this.renderer = renderer;
     this.canvas = renderer.domElement;
     this.group = new THREE.Group();
-    // the things built in 3D take up to some tenths of a second each: made one by one while nothing else is to do
-    const later = window.requestIdleCallback ?? ((f) => window.setTimeout(f, 200));
-    const rest = Object.keys(MODELS);
-    const prepare = () => {
-      pictureOf(rest.shift(), renderer);
-      if (rest.length) later(prepare);
-    };
-    window.setTimeout(() => later(prepare), 800);
+    prepareModels(renderer);
     this.own = new Line(0xffffff); // of the magnet
     this.other = new Line(0xffd45a); // of the thing
     this.group.add(this.own, this.other);

@@ -5,6 +5,7 @@ import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
 import { ATOM, ATOMS, SHELLS, atomsAt, lengthAt, lattice, thingFor } from '../magnet/steps.js';
 import { GRAINS, alignment, borderDir, domainAt } from '../magnet/domains.js';
+import { MODELS } from '../common/models.js';
 import { LARGEST, THINGS, THING_NAMES, thingLike } from '../common/things.js';
 
 const bar = { x: 0, y: 0, z: 0, half: 2, side: 0.5 };
@@ -102,12 +103,12 @@ test('until one atom is left, something of a known size fits next to the magnet,
   let last = Infinity;
   for (let n = 0; n < ATOM; n++) {
     const name = thingFor(n);
-    const { size, thread, model } = THINGS[name];
+    const { size } = THINGS[name];
     assert.ok(size <= last, `${name} after ${n} cuts`);
     last = size;
     const ratio = size / lengthAt(n);
     assert.ok(ratio > 0.04 && ratio <= 1.65, `${name} is ${ratio} times as large as the magnet`);
-    if (!thread && !model) assert.ok(existsSync(new URL(`../common/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
+    assert.ok(name in MODELS || existsSync(new URL(`../common/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
   }
   assert.equal(thingFor(ATOM), null);
 });

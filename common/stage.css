@@ -228,17 +228,21 @@ rt {
   display: none;
 }
 .thing {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-end;
 }
-.thing img,
-.thread {
+.thing canvas {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.thing img {
   flex: none;
   animation: appear 0.5s;
-}
-.thread {
-  height: 80px;
 }
 @keyframes appear {
   from {

@@ -1,5 +1,6 @@
 // The picture and the way from one step to the next: the piece breaks, the half splits lengthwise into 4, and one of them comes closer.
 import * as THREE from 'three';
+import { lights } from '../common/models.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { barLines, fieldAt, inside, pointLines } from './field.js';
 import { Iron } from './iron.js';
@@ -17,9 +18,7 @@ scene.background = new THREE.Color(0x0a1a33);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, { enablePan: false, enableDamping: true, minDistance: 3, maxDistance: 26 });
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(3, 6, 8);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8090b0, 1.7), sun);
+scene.add(...lights());
 
 const world = new THREE.Group(); // grows while the camera "comes closer"
 const whole = new Bar(4, 1);

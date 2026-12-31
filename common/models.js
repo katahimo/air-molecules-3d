@@ -1,10 +1,11 @@
-// The things to compare with that are built in 3D, most of them from formulas and noise: { mesh, place(units per metre), opacity(a), frame(time) }.
+// The things to compare with that are built in 3D, most of them from formulas and noise.
+// modelOf(name, renderer) gives { mesh, tall: height in widths, place(units per metre), opacity(a), frame(time) }.
 // A thing hangs below y = 0, and its measured width lies along x around x = 0.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { THINGS, pictureUrl } from '../common/things.js';
+import { THINGS, pictureUrl } from './things.js';
 import { H_LOCAL, R_H, R_O } from '../water/physics.js';
 
 // The usual form of DNA (B). angle: from one strand to the other, seen along the axis; that makes one groove wider.
@@ -83,6 +84,7 @@ function thing(name, parts, middle, turn) {
   });
   return {
     mesh: group,
+    tall: -2 * middle,
     place: (perMetre) => group.scale.setScalar(perMetre * THINGS[name].size),
     opacity: (a) => materials.forEach((m) => (m.opacity = a)),
     frame: (time) => turn(inner, time),
@@ -227,7 +229,7 @@ function redCell(renderer) {
     (p) => p.multiplyScalar(1 + 0.012 * (rough(7 * p.x, 7 * p.y, 7 * p.z) - 0.5)),
     (p) => mix(0x8e1218, 0xc9252b, smoothstep(Math.hypot(p.x, p.z), 0.08, 0.4))
   );
-  return thing('red_blood_cell', [new THREE.Mesh(g, surface(renderer, { vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }))], -0.42, rock(0.85, 0.35));
+  return thing('red_blood_cell', [new THREE.Mesh(g, surface(renderer, { vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }))], -0.47, rock(0.85, 0.35));
 }
 
 // a rod with short hairs all around and long screw-shaped threads, which it swims with
@@ -318,6 +320,7 @@ function waterMolecule() {
   group.add(rock);
   return {
     mesh: group,
+    tall: ((R_O + Math.abs(H_LOCAL[0].y) + R_H) * ANGSTROM) / THINGS.water_molecule.size,
     place: (perMetre) => group.scale.setScalar(perMetre * ANGSTROM),
     opacity: (a) => materials.forEach((m) => (m.opacity = a)),
     frame: (time) => (rock.rotation.x = 0.55 * Math.sin(0.9 * time)),
@@ -365,6 +368,7 @@ function doubleHelix() {
   group.add(helix);
   return {
     mesh: group,
+    tall: (PAIRS * rise) / (2 * radius),
     place: (perMetre) => group.scale.setScalar(perMetre * NM),
     opacity: (a) => materials.forEach((m) => (m.opacity = a)),
     frame: (time) => (helix.rotation.y = 0.5 * time),
@@ -372,3 +376,25 @@ function doubleHelix() {
 }
 
 export const MODELS = { eraser, yen1, hair, sand_grain: sandGrain, pollen, red_blood_cell: redCell, e_coli: eColi, coronavirus, dna: doubleHelix, water_molecule: waterMolecule };
+
+const made = new Map();
+export function modelOf(name, renderer) {
+  if (!made.has(name)) made.set(name, MODELS[name](renderer));
+  return made.get(name);
+}
+// A model takes up to some tenths of a second to make: they are made one by one while nothing else is to do.
+export function prepareModels(renderer) {
+  const later = window.requestIdleCallback ?? ((f) => window.setTimeout(f, 200));
+  const rest = Object.keys(MODELS);
+  const next = () => {
+    modelOf(rest.shift(), renderer);
+    if (rest.length) later(next);
+  };
+  window.setTimeout(() => later(next), 800);
+}
+// the light that their colours are made for
+export function lights() {
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(3, 6, 8);
+  return [new THREE.HemisphereLight(0xffffff, 0x8090b0, 1.7), sun];
+}
