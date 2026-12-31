@@ -2,7 +2,7 @@
 // Each cut halves the length, and then splits the piece lengthwise into 4, so every piece has the shape 4 : 1 : 1.
 
 export const LENGTH = 0.04; // m, before the first cut
-export const DOMAINS = 9; // cuts: the piece is as large as some magnetic domains of iron
+export const DOMAINS = 9; // cuts: from here on, the directions inside are drawn
 export const ATOMS = 22; // cuts: from here on, single atoms can be drawn
 export const ATOM = 26; // cuts: one atom is left
 export const ELECTRON = 27; // no cut: a look at one electron of that atom
@@ -25,12 +25,8 @@ export function lattice(n) {
   return { places, cell: 1 / k };
 }
 
-// 8 × 2 × 2 domains. Without an outside magnet they point along the edges of the cubes, and cancel out.
-const EDGES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
-export const domains = Array.from({ length: 32 }, (_, i) => {
-  const [a, b, c] = [i >> 2, (i >> 1) & 1, i & 1];
-  return { place: [(a + 0.5) / 2 - 2, (b - 0.5) / 2, (c - 0.5) / 2], dir: EDGES[(a + 3 * b + 5 * c) % 8] };
-});
+// Places of the arrows that stand for very many atoms each.
+export const ARROWS = Array.from({ length: 32 }, (_, i) => [((i >> 2) + 0.5) / 2 - 2, (((i >> 1) & 1) - 0.5) / 2, ((i & 1) - 0.5) / 2]);
 
 // Electrons of iron by shell: pairs that cancel out, and electrons without a partner.
 export const SHELLS = [

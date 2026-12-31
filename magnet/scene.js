@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { barLines, fieldAt, inside, pointLines } from './field.js';
+import { Iron } from './iron.js';
 import { Bar, Compasses, LONE, contentsOf, setOpacity } from './pieces.js';
 import { Ribbons } from './ribbons.js';
 import { Ruler } from './ruler.js';
@@ -30,8 +31,10 @@ const bars = [whole, left, right, ...quarters];
 world.add(...bars);
 const ribbons = new Ribbons();
 const compasses = new Compasses();
-const ruler = new Ruler(canvas);
+const ruler = new Ruler(renderer);
 scene.add(world, ribbons.mesh, compasses.mesh, ruler.group);
+const iron = new Iron(app.iron);
+scene.add(iron.group);
 
 const ATOM_SIZE = { length: 3.36, y: 2.05 }; // the outermost ring
 const GAP = 1.1;
@@ -44,7 +47,6 @@ const JUMP = 0.5; // s, to another stage
 
 let step = app.step;
 let move = null; // { kind: 'cut' | 'closer' | 'jump', to, t, pace }
-let plain = 0; // 0 magnet .. 1 plain iron
 let time = 0;
 let view = null; // what the ruler measures
 let shown = null; // what the field lines were computed for
@@ -74,7 +76,7 @@ function show(contents, a, parent, x = 0, scale = 1) {
   contents.group.scale.setScalar(scale);
   contents.opacity(a);
   for (const part of contents.parts ?? []) part.position.set(0, 0, 0);
-  contents.frame(time, plain);
+  contents.frame(time);
 }
 
 function draw() {
@@ -91,10 +93,10 @@ function draw() {
     const p = move ? move.t / JUMP : 1;
     if (move && p > 0.5) step = move.to;
     const a = move ? smooth(Math.abs(2 * p - 1)) : 1;
-    whole.opacity(a * (1 - plain), solidity(step));
+    whole.opacity(a, solidity(step));
     show(contentsOf(step), a, world);
     linesOf(step);
-    lineOpacity = a * (1 - plain);
+    lineOpacity = a;
     magnets = step < ATOM ? BAR : null;
     view.n = view.next = step;
     view.opacity = a;
@@ -182,7 +184,7 @@ function draw() {
   if (view.n === ELECTRON || view.opacity < 0.02) view = null;
   ribbons.uniforms.opacity.value = lineOpacity * (step >= ATOM - 1 && step < ELECTRON ? 0.8 : 1);
   ribbons.mesh.visible = app.lines && lineOpacity > 0.01;
-  compasses.mesh.visible = app.compasses && Boolean(magnets) && plain < 0.5;
+  compasses.mesh.visible = app.compasses && Boolean(magnets);
   return magnets;
 }
 
@@ -201,7 +203,6 @@ function finish() {
 export function deeper(quick) {
   finish();
   if (step >= ELECTRON) return;
-  plain = 0;
   move = { kind: step === ATOM ? 'closer' : 'cut', to: step + 1, t: 0, pace: quick ? PACE.quick : seen ? PACE.usual : PACE.first };
   seen = true;
 }
@@ -211,7 +212,7 @@ export function jump(to) {
 }
 export function frame(dt) {
   // the magnet moves up to make room for the thing below it
-  const want = app.compare && (move?.to ?? step) < ATOM ? LOW : 0;
+  const want = app.view === 'cut' && app.compare && (move?.to ?? step) < ATOM ? LOW : 0;
   const by = (want - controls.target.y) * (1 - Math.exp(-3 * dt));
   controls.target.y += by;
   camera.position.y += by;
@@ -225,21 +226,42 @@ export function frame(dt) {
       if (move.t >= end) finish();
     }
   }
-  const to = app.plain && step === DOMAINS && !move ? 1 : 0;
-  plain += THREE.MathUtils.clamp(to - plain, -dt / 1.6, dt / 1.6);
-  const magnets = draw();
+  world.visible = app.view === 'cut';
+  iron.group.visible = !world.visible;
+  if (world.visible) drawCut(dt);
+  else drawIron(app.paused ? 0 : dt);
+  renderer.render(scene, camera);
+}
+function setWidth() {
   ribbons.uniforms.width.value = 0.042 * THREE.MathUtils.clamp(camera.position.length() / 10.5, 0.5, 1.6);
+}
+function drawCut(dt) {
+  ribbons.mesh.scale.setScalar(1);
+  const magnets = draw();
+  setWidth();
   if (compasses.mesh.visible) {
     const within = (x, y) => magnets.some((m) => Math.abs(x - m.x) < m.half + 0.2 && Math.abs(y - m.y) < m.side + 0.15);
     compasses.frame(dt, (x, y, z) => fieldAt(magnets, x, y, z), within);
   }
   ruler.frame(app.compare && view ? { ...view, time } : null, camera);
-  renderer.render(scene, camera);
 }
+function drawIron(dt) {
+  iron.scene = app.iron;
+  const { name, magnets, iron: block, opacity } = iron.frame(dt, time, camera.position);
+  compasses.mesh.visible = false;
+  ruler.frame(null, camera);
+  ribbons.mesh.visible = app.lines && opacity > 0.01;
+  if (ribbons.mesh.visible) setLines(name, () => barLines(magnets), (...p) => inside(block, ...p));
+  ribbons.mesh.position.set(0, 0, 0);
+  ribbons.mesh.scale.setScalar(iron.scale);
+  ribbons.uniforms.opacity.value = opacity;
+  setWidth();
+}
+export const ironOrder = () => iron.order;
 // px of the screen for one unit (a quarter of the bar) in the middle of the picture
 export function pixelsPerUnit() {
   const depth = -camera.position.dot(camera.getWorldDirection(new THREE.Vector3()));
-  return (canvas.clientHeight / 2 / Math.tan((camera.fov * Math.PI) / 360) / depth) * world.scale.x;
+  return (canvas.clientHeight / 2 / Math.tan((camera.fov * Math.PI) / 360) / depth) * (app.view === 'cut' ? world.scale.x : iron.scale);
 }
 // the thing that is compared with the magnet
 export const compared = () => ruler.name;
@@ -251,7 +273,7 @@ export function resize() {
   camera.updateProjectionMatrix();
   if (!placed) {
     camera.position.set(0.42, 0.58, 1).setLength(Math.max(app.compare ? 14 : 10.5, 14 / camera.aspect));
-    if (app.compare && step < ATOM) {
+    if (app.view === 'cut' && app.compare && step < ATOM) {
       controls.target.y = LOW;
       camera.position.y += LOW;
     }

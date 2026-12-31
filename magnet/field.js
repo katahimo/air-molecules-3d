@@ -1,6 +1,7 @@
 // Magnetic field of bar magnets and the lines that follow it. No drawing here.
 // Lengths: a whole bar is 4 × 1 × 1. Field: B in units of μ0 M, so that a very long magnet has 1 inside.
 // Every magnet is { x, y, z, half, side }: centre, half its length, half its thickness. N points to +x.
+// Also possible: strength (1 = a whole magnet), rings (more or fewer lines), quiet (no line starts or ends in it).
 
 // field of a square pole face with charge 1 per area, added to `out`
 function addFace(out, X, y, z, side, sign) {
@@ -22,9 +23,9 @@ export const inside = (m, x, y, z) => Math.abs(x - m.x) < m.half && Math.abs(y -
 export function fieldAt(magnets, x, y, z, out = [0, 0, 0]) {
   out[0] = out[1] = out[2] = 0;
   for (const m of magnets) {
-    addFace(out, x - m.x - m.half, y - m.y, z - m.z, m.side, 1);
-    addFace(out, x - m.x + m.half, y - m.y, z - m.z, m.side, -1);
-    if (inside(m, x, y, z)) out[0] += 1;
+    addFace(out, x - m.x - m.half, y - m.y, z - m.z, m.side, m.strength ?? 1);
+    addFace(out, x - m.x + m.half, y - m.y, z - m.z, m.side, -(m.strength ?? 1));
+    if (inside(m, x, y, z)) out[0] += m.strength ?? 1;
   }
   return out;
 }
@@ -44,7 +45,7 @@ function follow(magnets, seed, sign) {
     fieldAt(magnets, x + k * b[0], y + k * b[1], z + k * b[2], b);
     k = h / Math.hypot(...b);
     const next = [x + k * b[0], y + k * b[1], z + k * b[2]];
-    const end = magnets.find((m) => sign * (x - m.x) < -1e-9 && sign * (next[0] - m.x) >= 0 && Math.abs(next[1] - m.y) < m.side && Math.abs(next[2] - m.z) < m.side);
+    const end = magnets.find((m) => !m.quiet && sign * (x - m.x) < -1e-9 && sign * (next[0] - m.x) >= 0 && Math.abs(next[1] - m.y) < m.side && Math.abs(next[2] - m.z) < m.side);
     if (end) {
       const f = (end.x - x) / (next[0] - x);
       points.push([end.x, y + f * (next[1] - y), z + f * (next[2] - z)]);
@@ -61,9 +62,9 @@ const AROUND = 8;
 // Lines in the direction of the field, each one from middle plane to middle plane, so that none is drawn twice.
 export function barLines(magnets) {
   const lines = [];
-  for (const m of magnets) {
+  for (const m of magnets.filter((one) => !one.quiet)) {
     // equal numbers of lines for equal flux: 4 × 8 for the whole thickness, 2 × 4 for a quarter of the area
-    const rings = Math.round(8 * m.side);
+    const rings = m.rings ?? Math.round(8 * m.side);
     const around = 2 * rings;
     for (let i = 0; i < rings; i++)
       for (let j = 0; j < around; j++) {

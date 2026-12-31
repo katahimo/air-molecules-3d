@@ -1,120 +1,39 @@
 // The things to compare with and the lines that show the sizes, on a plane that hangs below the magnet.
 // The plane tilts up to the camera but keeps the direction of the magnet, so that both are seen equally shortened.
 import * as THREE from 'three';
-import { H_LOCAL, R_H, R_O } from '../water/physics.js';
+import { MODELS } from './models.js';
 import { lengthAt } from './steps.js';
 import { THINGS, thingFor } from './things.js';
 
 const OBJECT_LINE = 0.85; // from the line of the magnet down to the line of the thing
-const THREAD = 4.2; // length of the shown piece of a thread
 
 const flat = (options) => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...options });
-function canvasTexture(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'));
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-const hair = () =>
-  canvasTexture(128, 256, (g) => {
-    const shade = g.createLinearGradient(0, 0, 128, 0);
-    for (const [at, color] of [[0, '#1c0f08'], [0.3, '#7a4b2c'], [0.42, '#a8754c'], [0.6, '#5a341d'], [1, '#160b05']]) shade.addColorStop(at, color);
-    g.fillStyle = shade;
-    g.fillRect(0, 0, 128, 256);
-    // the scales on the surface of a hair
-    g.strokeStyle = '#1a0d0688';
-    g.lineWidth = 2;
-    for (let y = 0; y < 256; y += 32) {
-      g.beginPath();
-      for (let x = 0; x <= 128; x += 4) g.lineTo(x, y + 9 * Math.sin((x / 128) * Math.PI * 2 + y) * Math.sin((x / 128) * Math.PI) + 12);
-      g.stroke();
-    }
-  });
-// one turn of the double helix
-const dna = () =>
-  canvasTexture(128, 220, (g) => {
-    const x = (y, phase) => 64 + 54 * Math.cos((y / 220) * 2 * Math.PI + phase);
-    g.lineWidth = 5;
-    for (let y = 11; y < 220; y += 22) {
-      const [a, b] = [x(y, 0), x(y, 2.4)];
-      for (const [from, to, color] of [[a, (a + b) / 2, '#f0b04a'], [(a + b) / 2, b, '#5fc27a']]) {
-        g.strokeStyle = color;
-        g.beginPath();
-        g.moveTo(from, y);
-        g.lineTo(to, y);
-        g.stroke();
-      }
-    }
-    g.lineWidth = 15;
-    for (const [phase, color] of [[0, '#6fa8ff'], [2.4, '#ff7d8c']]) {
-      g.strokeStyle = color;
-      g.beginPath();
-      for (let y = -10; y <= 230; y += 5) g.lineTo(x(y, phase), y);
-      g.stroke();
-    }
-  });
-
-// The same molecule as on the pages about water and ice. It rocks about the line through its two H, which keeps its width.
-function waterMolecule() {
-  const ANGSTROM = 1e-10;
-  const group = new THREE.Group();
-  const atoms = new THREE.Group();
-  const sphere = new THREE.SphereGeometry(1, 40, 28);
-  const materials = [];
-  for (const [at, radius, color] of [[new THREE.Vector3(), R_O, 0xd42020], ...H_LOCAL.map((h) => [h, R_H, 0xf4f4f4])]) {
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.4, transparent: true });
-    const m = new THREE.Mesh(sphere, material);
-    m.position.copy(at);
-    m.scale.setScalar(radius);
-    m.renderOrder = 4;
-    atoms.add(m);
-    materials.push(material);
-  }
-  atoms.rotation.x = H_LOCAL[0].y > 0 ? Math.PI : 0; // O at the top
-  const rock = new THREE.Group();
-  rock.add(atoms);
-  rock.position.y = -R_O;
-  group.add(rock);
-  return {
-    mesh: group,
-    place: (perMetre) => group.scale.setScalar(perMetre * ANGSTROM),
-    opacity: (a) => materials.forEach((m) => (m.opacity = a)),
-    frame: (time) => (rock.rotation.x = 0.55 * Math.sin(0.9 * time)),
-  };
-}
 
 const pictures = new Map();
 const loader = new THREE.TextureLoader();
 // a mesh whose top edge is at y = 0, with the measured part as wide as `size` tells
-function pictureOf(name) {
+function pictureOf(name, renderer) {
   if (pictures.has(name)) return pictures.get(name);
-  const { size, span = [0, 1], thread, model } = THINGS[name];
+  const { size, span = [0, 1], model } = THINGS[name];
   if (model) {
-    pictures.set(name, waterMolecule());
+    pictures.set(name, MODELS[name](renderer));
     return pictures.get(name);
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), flat({ map: thread ? (name === 'dna' ? dna() : hair()) : null, visible: Boolean(thread) }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), flat({ visible: false }));
   mesh.renderOrder = 4;
   const picture = { mesh, ratio: 1, opacity: (a) => (mesh.material.opacity = a) };
   // how many units of the picture one metre takes
   picture.place = (perMetre) => {
     const wide = (size * perMetre) / (span[1] - span[0]);
-    mesh.scale.set(wide, thread ? THREAD : wide * picture.ratio, 1);
+    mesh.scale.set(wide, wide * picture.ratio, 1);
     mesh.position.x = wide * (0.5 - (span[0] + span[1]) / 2);
-    if (thread) mesh.material.map.repeat.y = THREAD / (wide * 1.7);
   };
-  if (!thread)
-    loader.load(`magnet/things/${name}.webp`, (map) => {
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = 4;
-      Object.assign(mesh.material, { map, visible: true, needsUpdate: true });
-      picture.ratio = map.image.height / map.image.width;
-    });
+  loader.load(`magnet/things/${name}.webp`, (map) => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    Object.assign(mesh.material, { map, visible: true, needsUpdate: true });
+    picture.ratio = map.image.height / map.image.width;
+  });
   pictures.set(name, picture);
   return picture;
 }
@@ -146,9 +65,18 @@ class Line extends THREE.Group {
 }
 
 export class Ruler {
-  constructor(canvas) {
-    this.canvas = canvas;
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.canvas = renderer.domElement;
     this.group = new THREE.Group();
+    // the things built in 3D take up to some tenths of a second each: made one by one while nothing else is to do
+    const later = window.requestIdleCallback ?? ((f) => window.setTimeout(f, 200));
+    const rest = Object.keys(MODELS);
+    const prepare = () => {
+      pictureOf(rest.shift(), renderer);
+      if (rest.length) later(prepare);
+    };
+    window.setTimeout(() => later(prepare), 800);
     this.own = new Line(0xffffff); // of the magnet
     this.other = new Line(0xffd45a); // of the thing
     this.group.add(this.own, this.other);
@@ -175,13 +103,13 @@ export class Ruler {
     const now = thingFor(n);
     const then = next === n ? now : thingFor(next);
     const soon = thingFor(next + 1);
-    if (soon) pictureOf(soon); // so that it is loaded in time
+    if (soon) pictureOf(soon, this.renderer); // so that it is loaded in time
     const late = THREE.MathUtils.smoothstep(zoom, 1.35, 1.75);
     this.name = late < 0.5 ? now : then;
     const top = -y - OBJECT_LINE;
     for (const [name, a] of now === then ? [[now, 1]] : [[now, 1 - late], [then, late]]) {
       if (!name || a < 0.01) continue;
-      const { mesh, place, opacity: fade, frame } = pictureOf(name);
+      const { mesh, place, opacity: fade, frame } = pictureOf(name, this.renderer);
       place(perMetre);
       frame?.(time);
       mesh.position.y = top - 0.28;
