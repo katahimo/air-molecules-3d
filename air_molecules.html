@@ -175,23 +175,6 @@
         align-items: center;
         margin-bottom: 4px;
       }
-      #refs {
-        padding: 10px 14px 12px;
-        border-top: 1px solid #ccc;
-        font-size: 12px;
-        line-height: 1.6;
-      }
-      #refs h2 {
-        margin: 0 0 4px;
-        font-size: 13px;
-      }
-      #refs ul {
-        margin: 0;
-        padding-left: 1.4em;
-      }
-      #refs li {
-        overflow-wrap: anywhere;
-      }
       #dist h2 {
         font-size: 13px;
         margin: 0;
@@ -478,16 +461,6 @@
       <canvas id="distCanvas"></canvas>
       <div id="distNote"></div>
     </div>
-    <section id="refs">
-      <h2>参考文献</h2>
-      <ul>
-        <li>原子の半径：Bondi（1964）<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">van der Waals Volumes and Radii</a>, Journal of Physical Chemistry</li>
-        <li>水の分子の間の力（TIP3P）：Jorgensen ほか（1983）<a href="https://doi.org/10.1063/1.445869" target="_blank" rel="noopener">Comparison of simple potential functions for simulating liquid water</a>, Journal of Chemical Physics</li>
-        <li>二酸化炭素の分子の間の力（TraPPE）：Potoff, Siepmann（2001）<a href="https://doi.org/10.1002/aic.690470719" target="_blank" rel="noopener">Vapor–liquid equilibria of mixtures containing alkanes, carbon dioxide, and nitrogen</a>, AIChE Journal</li>
-        <li>二酸化炭素の濃度：世界気象機関（WMO、2026）<a href="https://wmo.int/resources/publication-series/greenhouse-gas-bulletin/no-22" target="_blank" rel="noopener">Greenhouse Gas Bulletin No. 22</a></li>
-        <li>ボルツマン定数：CODATA（2024）<a href="https://arxiv.org/abs/2409.03787" target="_blank" rel="noopener">Recommended Values of the Fundamental Physical Constants: 2022</a></li>
-      </ul>
-    </section>
     </div>
     </div>
     <div id="distTip"></div>
@@ -832,7 +805,7 @@
               <li><b>剛体分子</b>：結合距離・結合角を固定。分子振動は扱わない。振動の特性温度は N${MOLS} 約 3,400 K、O${MOLS} 約 2,300 K で、
               300 K では振動はほぼ励起されない。CO${MOLS} の変角振動は約 960 K と低く、300 K でも一部励起されるが、省略する。1,500 K 付近では O${MOLS} の振動が一部励起されるため、実在の気体との差が大きくなる。</li>
               <li><b>分子間力</b>：原子どうしに Lennard-Jones 型の力（近距離の斥力と遠距離の引力）を働かせる。引力の深さ ε/k<sub>B</sub> は N 37 K、O 49 K、Ar 120 K。
-              CO${MOLS} と H${MOLS}O は電荷による力も加える（<a href="https://doi.org/10.1002/aic.690470719" target="_blank" rel="noopener">TraPPE</a>、<a href="https://doi.org/10.1063/1.445869" target="_blank" rel="noopener">TIP3P</a> の値）。N${MOLS} と O${MOLS} の弱い電荷の偏りは省略する。引力があるため、冷やすと液体・固体になる。</li>
+              CO${MOLS} と H${MOLS}O は電荷による力も加える（下の「水と二酸化炭素の力の値」）。N${MOLS} と O${MOLS} の弱い電荷の偏りは省略する。引力があるため、冷やすと液体・固体になる。</li>
               <li><b>並進と回転のエネルギー交換</b>：分子が非球形のため、分子どうしの衝突でも壁との衝突でも、重心から外れた点に力が働き、
               並進と回転の間でエネルギーが移る。Ar は単原子の球で、回転のエネルギーをもたない。</li>
               <li><b>壁</b>：触れた原子を押し返すだけの平らな壁。引力はなく、熱もやり取りしない。</li>
@@ -840,11 +813,16 @@
               <li><b>量子効果</b>：気体では無視できる。300 K の熱的ド・ブロイ波長は N${MOLS} で約 0.02 nm で、分子間距離 3.3 nm より十分短い。
               冷えて固まった分子では大きくなるため、零点振動を「固まった分子の振動」で切り替えられる。</li>
               <li><b>計算方法</b>：分子動力学。剛体分子の運動方程式を、実時間 ${DT * 1000} fs の刻みで解く。力は約 1 nm 先の分子まで計算する。</li>
-            </ul>`,
+            </ul>
+            <h4>水と二酸化炭素の力の値</h4>
+            <p>力の強さや電荷の値の組を「力場」と呼ぶ。実測の密度や蒸発のしやすさなどを再現するように決められている。
+            H${MOLS}O は TIP3P、CO${MOLS} は TraPPE の値を使う。どちらも、分子の中の 3 つの原子の位置に＋と−の電荷を 1 つずつ置く。</p>
+            <p class="src">出典（TIP3P）：Jorgensen ほか（1983）<a href="https://doi.org/10.1063/1.445869" target="_blank" rel="noopener">Comparison of simple potential functions for simulating liquid water</a>, Journal of Chemical Physics</p>
+            <p class="src">出典（TraPPE）：Potoff, Siepmann（2001）<a href="https://doi.org/10.1002/aic.690470719" target="_blank" rel="noopener">Vapor–liquid equilibria of mixtures containing alkanes, carbon dioxide, and nitrogen</a>, AIChE Journal</p>`,
           molecule: `
             <h3>分子の形と大きさ</h3>
             <p>空間充填モデル（CPK モデル）。各原子を van der Waals 半径の球で表す。結合した原子の球は互いに重なる。</p>
-            <h4>原子の van der Waals 半径（<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">Bondi, 1964</a>）</h4>
+            <h4>原子の van der Waals 半径</h4>
             <table>
               <tr><th>元素</th><th>半径</th><th>直径</th><th>表示上の半径</th><th>原子量</th></tr>
               <tr><td>O</td><td>1.52 Å</td><td>3.04 Å</td><td>1.52 cm</td><td>15.999</td></tr>
@@ -856,6 +834,7 @@
             <p>球の<b>半径</b>に van der Waals 半径をそのまま使う（1 Å = 0.1 nm = 100 pm）。
             van der Waals 半径は、結合していない 2 原子が接するときの核間距離の 1/2 で、主に分子結晶中の最近接原子間距離から決める。
             文献により値が異なる。例：Pauling（1939）は O 1.40 Å、N 1.50 Å、H 1.20 Å。</p>
+            <p class="src">出典：Bondi（1964）<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">van der Waals Volumes and Radii</a>, Journal of Physical Chemistry</p>
             <h4>結合距離・結合角（気相の実測値）</h4>
             <table>
               <tr><th>分子</th><th>結合</th><th>結合距離</th><th>分子量</th></tr>
@@ -878,6 +857,8 @@
             <div class="eq">⟨½ m v<sup>2</sup>⟩ = (3/2) k<sub>B</sub>T</div>
             <p>k<sub>B</sub> = 1.380649×10<sup>-23</sup> J/K（ボルツマン定数）。現在 ${targetT} K で 1 分子あたり
             ${fmt(1.5 * KB * targetT * 1e21, 2)}×10<sup>-21</sup> J。</p>
+            <p>k<sub>B</sub> は 2019 年から誤差のない定義値。温度の単位 K（ケルビン）は、この値をもとに決められている。</p>
+            <p class="src">出典：CODATA（2024）<a href="https://arxiv.org/abs/2409.03787" target="_blank" rel="noopener">Recommended Values of the Fundamental Physical Constants: 2022</a></p>
             <h4>初期速度</h4>
             <p>速度の x・y・z 成分を、平均 0・分散 k<sub>B</sub>T/m の正規分布から独立に抽出（マクスウェル・ボルツマン分布）。
             角速度も分散 k<sub>B</sub>T/I の正規分布から抽出（I は原子の質量と位置から求めた簡略化した慣性モーメント）。
