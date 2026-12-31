@@ -1,5 +1,5 @@
 // The way from a magnet in the hand to one electron: how large, how many atoms, what is inside. No drawing here.
-// Each cut halves the length, and the piece is made half as thick too, so every piece has the shape 4 : 1 : 1.
+// Each cut halves the length, and then splits the piece lengthwise into 4, so every piece has the shape 4 : 1 : 1.
 
 export const LENGTH = 0.04; // m, before the first cut
 export const DOMAINS = 9; // cuts: the piece is as large as some magnetic domains of iron
@@ -14,13 +14,14 @@ export const lengthAt = (n) => LENGTH / 2 ** n;
 export const atomsAt = (n) => (2 * lengthAt(n) ** 3) / 16 / CELL ** 3;
 
 // Places of the atoms in a bar of 4 × 1 × 1, and the edge of their cubes. The number of cubes is rounded to a power of 2.
+// In the last bar (8 atoms) every second pair is turned, so that its 8 parts hold one atom each.
 export function lattice(n) {
   const k = 2 ** (ATOM - 1 - n); // cubes across the bar
   const places = [];
   for (let i = 0; i < 4 * k; i++)
     for (let j = 0; j < k; j++)
       for (let l = 0; l < k; l++)
-        for (const o of [0.25, 0.75]) places.push([(i + o) / k - 2, (j + o) / k - 0.5, (l + o) / k - 0.5]);
+        for (const o of [0.25, 0.75]) places.push([(i + o) / k - 2, (j + (k === 1 && i % 2 ? 1 - o : o)) / k - 0.5, (l + o) / k - 0.5]);
   return { places, cell: 1 / k };
 }
 

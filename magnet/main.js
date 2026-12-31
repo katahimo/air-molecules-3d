@@ -1,18 +1,18 @@
 // Entry point: controls, readouts and the animation loop.
 import { length } from '../ice/format.js';
 import { listTopics } from './dialog.js';
-import { deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
+import { compared, deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { TEXT_MODE_KEY, app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
-const LIKE = [[0.02, 'eraser'], [2e-3, 'bead', 6e-3], [2e-4, 'sand', 1.5e-3], [5e-5, 'hair', 1.5e-4], [5e-6, 'cell', 1.2e-5], [7e-7, 'germ', 3e-6], [6e-8, 'virus', 2e-7], [2e-9, 'dna', 3e-9]]; // m: from, name, to
 const show = (el, html) => {
   if (el.innerHTML !== html) el.innerHTML = html;
 };
 const button = (key, value, label, on) => `<button type="button" data-${key}="${value}" aria-pressed="${on}">${label}</button>`;
 function many(n) {
+  if (n < 20) return `${Math.round(n)}`;
   if (n < 1e4) return Number(n.toPrecision(2)).toLocaleString('ja-JP');
   const e = Math.floor(Math.log10(n));
   return `${(n / 10 ** e).toFixed(1)}×10<sup>${e}</sup>`;
@@ -32,6 +32,7 @@ function refreshLabels() {
   $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, t.stages[k], k === stage)).join('');
   $('ironRow').hidden = n !== DOMAINS;
   $('iron').innerHTML = [false, true].map((plain) => button('plain', plain ? 1 : '', t.iron[plain ? 'plain' : 'magnet'], plain === app.plain)).join('');
+  $('compareCtl').hidden = n === ELECTRON;
   $('compassCtl').hidden = n >= ATOM;
   $('glassCtl').hidden = n >= DOMAINS;
   $('stageText').innerHTML = t.text[stage];
@@ -39,25 +40,30 @@ function refreshLabels() {
 }
 function readout() {
   const t = tx();
-  const { step: n, broken } = position();
+  const { step: n, phase } = position();
   if (n !== labelled) {
     labelled = n;
     if (n !== DOMAINS) app.plain = false;
     refreshLabels();
   }
-  const m = lengthAt(n);
+  // the numbers follow the cut: half the length first, then a quarter of what is left
+  const m = lengthAt(phase ? n + 1 : n);
+  const atoms = phase === 'half' ? atomsAt(n) / 2 : atomsAt(phase ? n + 1 : n);
   show($('sizeLbl'), t.sizeLbl(n));
   show($('size'), n < ATOM ? length(m) : n === ATOM ? '0.25 nm' : t.noSize);
-  const like = n < ATOM && LIKE.find(([from, , to = Infinity]) => m >= from && m < to);
-  show($('like'), like ? t.like[like[1]] : n === ELECTRON ? t.noSizeNote : '');
+  show($('note'), n === ELECTRON ? t.noSizeNote : '');
+  const thing = compared();
+  const size = n < ATOM ? length(m) : '約 0.25 nm';
+  show($('dimOwn'), t.own(n, size));
+  if (thing) show($('dimOther'), t.things[thing]);
   show($('cuts'), t.cuts(Math.min(n, ATOM)));
   show($('left'), t.leftOver(n));
-  show($('count'), t.count(n, many(atomsAt(n))));
-  show($('event'), t.newPoles);
-  $('event').classList.toggle('on', broken && n < ATOM - 1 && !app.auto);
+  show($('count'), t.count(n, many(atoms)));
+  if (phase) show($('event'), t.phase[phase]);
+  $('event').classList.toggle('on', Boolean(phase) && !app.auto);
   // scale bar; one atom and one electron are diagrams without a scale
   $('scale').hidden = n >= ATOM;
-  const px = pixelsPerUnit() / (m / 4);
+  const px = pixelsPerUnit() / (lengthAt(n) / 4);
   const len = 10 ** Math.floor(Math.log10(110 / px));
   const nice = [5, 2, 1].find((k) => k * len * px <= 110) * len;
   show($('scaleText'), length(nice, 1));
@@ -111,7 +117,7 @@ $('iron').addEventListener('click', (e) => {
   app.plain = Boolean(b.dataset.plain);
   refreshLabels();
 });
-for (const key of ['lines', 'compasses', 'glass']) {
+for (const key of ['compare', 'lines', 'compasses', 'glass']) {
   $(key).checked = app[key];
   $(key).addEventListener('change', () => (app[key] = $(key).checked));
 }

@@ -14,11 +14,11 @@ const LINES = r('磁力線', 'じりょくせん');
 const TEXTS = {
   detail: {
     title: '磁石を割っていくと：棒磁石から電子のスピンまで',
-    lead: `長さ 4 cm の棒磁石を、半分に割って拡大することをくり返す。何回割っても N 極と S 極が現れ、26 回で鉄の原子 1 個になる。その先にある最小の磁石が、電子のスピン。${infoIcon('spin')}`,
+    lead: `長さ 4 cm の棒磁石を、半分に割り、さらに縦に 4 本に割って、1 本を拡大することをくり返す。何回割っても N 極と S 極が現れ、26 回で鉄の原子 1 個になる。その先にある最小の磁石が、電子のスピン。${infoIcon('spin')}`,
     topicsTitle: 'くわしい説明',
     close: '閉じる',
     hint: 'ドラッグで回転・ホイールまたはピンチで拡大',
-    cut: (n) => (n < ATOM ? '半分に割る' : n === ATOM ? '電子 1 個に近づく' : 'これ以上は割れない'),
+    cut: (n) => (n < ATOM ? '割って拡大' : n === ATOM ? '電子 1 個に近づく' : 'これ以上は割れない'),
     auto: (on) => (on ? '止める' : '続けて割る'),
     back: '1 つ戻る',
     pause: (p) => (p ? '再開' : '一時停止'),
@@ -34,13 +34,15 @@ const TEXTS = {
     cuts: (n) => `割った回数 ${n} 回`,
     leftOver: (n) => (n < ATOM ? `あと ${ATOM - n} 回で原子 1 個` : n === ATOM ? '原子 1 個に到達' : '最小の磁石に到達'),
     count: (n, atoms) => (n < ATOM ? `鉄の原子 約 ${atoms} 個` : n === ATOM ? '電子 26 個<br />打ち消し合う 22 個・残る 4 個' : '電子 1 個'),
-    newPoles: '切り口に新しい N 極と S 極',
-    like: { eraser: '消しゴムくらい', bead: 'ビーズくらい', sand: '砂粒くらい', hair: '髪の毛の太さくらい', cell: '赤血球くらい', germ: '細菌くらい', virus: 'ウイルスくらい', dna: 'DNA の太さくらい' },
+    phase: { half: '① 半分に割る：切り口に新しい N 極と S 極', quarter: '② 縦に 4 本に割る：どれも N 極と S 極を持つ', zoom: '③ 1 本を 2 倍に拡大' },
+    compareLbl: '身近なものと大きさを比べる',
+    own: (n, size) => `${n < ATOM ? '磁石' : '鉄の原子'} ${size}`,
+    things: { eraser: '消しゴム 約 4.3 cm', yen1: '1 円玉 2 cm', ladybug: 'テントウムシ 約 7 mm', ant: 'アリ 約 5 mm', flea: 'ノミ 約 2.5 mm', daphnia: 'ミジンコ 約 1.5 mm', sand_grain: '砂粒 約 0.5 mm', paramecium: 'ゾウリムシ 約 0.2 mm', hair: '髪の毛の太さ 約 80 µm', pollen: '花粉 約 30 µm', red_blood_cell: '赤血球 約 8 µm', e_coli: '大腸菌 約 2 µm', coronavirus: 'コロナウイルス 約 0.1 µm', dna: 'DNA の太さ 約 2 nm', water_molecule: '水の分子 約 0.3 nm' },
     text: {
       magnet: li([
         `磁力線は N 極から出て S 極に入り、磁石の中を通って一周する。矢印の動きは向きを示す演出で、何かが流れているわけではない。${infoIcon('lines')}`,
         `割ると、切り口に新しい N 極と S 極が現れる。N 極だけの磁石は作れない。${infoIcon('cut')}`,
-        '割った後は、同じ形を保つために太さも半分に削る。1 回で原子の数は 8 分の 1 になる。',
+        '1 回の操作で、①長さを半分に割り、②断面を縦横 2 つずつの 4 本に割り、③そのうち 1 本を 2 倍に拡大する。元の 8 分の 1 で、形は元と同じ。',
       ]),
       domains: li([
         `矢印は、その場所の原子の磁石がそろっている向き。向きのそろった区画を磁区という。${infoIcon('domain')}`,
@@ -73,11 +75,11 @@ const TEXTS = {
   },
   easy: {
     title: `${JISHAKU}を どんどん わると どうなる？`,
-    lead: `4 cm の ${JISHAKU}を、半分に わって 大きく 見る。これを くり返すよ。26回 わると、${TETSU}の つぶ（${GENSHI}）が 1こに なる。いちばん 小さい ${JISHAKU}は 何かな？${infoIcon('spin')}`,
+    lead: `4 cm の ${JISHAKU}を、半分に わって、たてに 4本に わる。その 1本を 大きく 見る。これを くり返すよ。26回 わると、${TETSU}の つぶ（${GENSHI}）が 1こに なる。いちばん 小さい ${JISHAKU}は 何かな？${infoIcon('spin')}`,
     topicsTitle: 'もっと 知りたい',
     close: 'とじる',
     hint: 'ゆびや マウスで 回せるよ',
-    cut: (n) => (n < ATOM ? '半分に わる' : n === ATOM ? `${DENSHI} 1こに 近づく` : 'もう われない'),
+    cut: (n) => (n < ATOM ? 'わって 大きく 見る' : n === ATOM ? `${DENSHI} 1こに 近づく` : 'もう われない'),
     auto: (on) => (on ? 'とめる' : 'どんどん わる'),
     back: '1つ もどる',
     pause: (p) => (p ? 'うごかす' : 'とめて 見る'),
@@ -93,8 +95,10 @@ const TEXTS = {
     cuts: (n) => `わった 回数 ${n}回`,
     leftOver: (n) => (n < ATOM ? `あと ${ATOM - n}回で ${GENSHI} 1こ` : n === ATOM ? `${GENSHI} 1こに なった！` : `いちばん 小さい ${JISHAKU}！`),
     count: (n, atoms) => (n < ATOM ? `${TETSU}の ${GENSHI} やく ${atoms}こ` : n === ATOM ? `${DENSHI} 26こ<br />光って いるのは 4こ` : `${DENSHI} 1こ`),
-    newPoles: '新しい Nと Sが できた！',
-    like: { eraser: '消しゴムくらい', bead: 'ビーズくらい', sand: 'すなつぶくらい', hair: 'かみの毛の 太さくらい', cell: `${r('赤血球', 'せっけっきゅう')}くらい`, germ: 'ばいきんくらい', virus: 'ウイルスくらい', dna: 'DNAの 太さくらい' },
+    phase: { half: '① 半分に わる：新しい Nと Sが できた！', quarter: `② たてに 4本に わる：どれも ${JISHAKU}だよ`, zoom: '③ 1本を 2ばいに 大きく 見る' },
+    compareLbl: 'みぢかな ものと 大きさを くらべる',
+    own: (n, size) => `${n < ATOM ? JISHAKU : `${TETSU}の ${GENSHI}`} ${size}`,
+    things: { eraser: '消しゴム やく4.3 cm', yen1: '1円玉 2 cm', ladybug: 'テントウムシ やく7 mm', ant: 'アリ やく5 mm', flea: 'ノミ やく2.5 mm', daphnia: 'ミジンコ やく1.5 mm', sand_grain: 'すなつぶ やく0.5 mm', paramecium: 'ゾウリムシ やく0.2 mm', hair: 'かみの毛の 太さ', pollen: `${r('花粉', 'かふん')}の つぶ`, red_blood_cell: `${r('赤血球', 'せっけっきゅう')}`, e_coli: 'ばいきん（大ちょうきん）', coronavirus: 'コロナウイルス', dna: 'DNAの 太さ', water_molecule: `水の つぶ（${r('分子', 'ぶんし')}）` },
     text: {
       magnet: li([
         `線は ${LINES}。${JISHAKU}の 力の 向きを あらわす 線だよ。Nから 出て Sに 入る。${infoIcon('lines')}`,

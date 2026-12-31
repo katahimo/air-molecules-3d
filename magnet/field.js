@@ -1,6 +1,6 @@
 // Magnetic field of bar magnets and the lines that follow it. No drawing here.
 // Lengths: a whole bar is 4 × 1 × 1. Field: B in units of μ0 M, so that a very long magnet has 1 inside.
-// Every magnet is { x, half, side }: centre on the x axis, half its length, half its thickness. N points to +x.
+// Every magnet is { x, y, z, half, side }: centre, half its length, half its thickness. N points to +x.
 
 // field of a square pole face with charge 1 per area, added to `out`
 function addFace(out, X, y, z, side, sign) {
@@ -18,12 +18,12 @@ function addFace(out, X, y, z, side, sign) {
 // ln(v + r) with r² = v² + rest, also where v ≈ -r
 const logSum = (v, r, rest) => (v > 0 ? Math.log(v + r) : Math.log((rest + 1e-12) / (r - v)));
 
-export const inside = (m, x, y, z) => Math.abs(x - m.x) < m.half && Math.abs(y) < m.side && Math.abs(z) < m.side;
+export const inside = (m, x, y, z) => Math.abs(x - m.x) < m.half && Math.abs(y - m.y) < m.side && Math.abs(z - m.z) < m.side;
 export function fieldAt(magnets, x, y, z, out = [0, 0, 0]) {
   out[0] = out[1] = out[2] = 0;
   for (const m of magnets) {
-    addFace(out, x - m.x - m.half, y, z, m.side, 1);
-    addFace(out, x - m.x + m.half, y, z, m.side, -1);
+    addFace(out, x - m.x - m.half, y - m.y, z - m.z, m.side, 1);
+    addFace(out, x - m.x + m.half, y - m.y, z - m.z, m.side, -1);
     if (inside(m, x, y, z)) out[0] += 1;
   }
   return out;
@@ -37,14 +37,14 @@ function follow(magnets, seed, sign) {
   let [x, y, z] = seed;
   const b = [0, 0, 0];
   while (points.length < MAX_POINTS) {
-    const gap = Math.min(...magnets.map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.half), Math.max(0, Math.hypot(y, z) - m.side))));
+    const gap = Math.min(...magnets.map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.half), Math.max(0, Math.hypot(y - m.y, z - m.z) - m.side))));
     const h = sign * Math.min(0.3, 0.05 + 0.09 * gap);
     fieldAt(magnets, x, y, z, b);
     let k = h / 2 / Math.hypot(...b);
     fieldAt(magnets, x + k * b[0], y + k * b[1], z + k * b[2], b);
     k = h / Math.hypot(...b);
     const next = [x + k * b[0], y + k * b[1], z + k * b[2]];
-    const end = magnets.find((m) => sign * (x - m.x) < -1e-9 && sign * (next[0] - m.x) >= 0 && Math.abs(next[1]) < m.side && Math.abs(next[2]) < m.side);
+    const end = magnets.find((m) => sign * (x - m.x) < -1e-9 && sign * (next[0] - m.x) >= 0 && Math.abs(next[1] - m.y) < m.side && Math.abs(next[2] - m.z) < m.side);
     if (end) {
       const f = (end.x - x) / (next[0] - x);
       points.push([end.x, y + f * (next[1] - y), z + f * (next[2] - z)]);
@@ -57,21 +57,24 @@ function follow(magnets, seed, sign) {
   return { points, closed: false };
 }
 
-const RINGS = 4;
 const AROUND = 8;
 // Lines in the direction of the field, each one from middle plane to middle plane, so that none is drawn twice.
 export function barLines(magnets) {
   const lines = [];
-  for (const m of magnets)
-    for (let i = 0; i < RINGS; i++)
-      for (let j = 0; j < AROUND; j++) {
-        const r = m.side * 0.98 * Math.sqrt((i + 0.35) / RINGS); // equal areas: equal numbers of lines for equal flux
-        const a = ((j + (i % 2) / 2) * 2 * Math.PI) / AROUND;
-        const seed = [m.x, r * Math.cos(a), r * Math.sin(a)];
+  for (const m of magnets) {
+    // equal numbers of lines for equal flux: 4 × 8 for the whole thickness, 2 × 4 for a quarter of the area
+    const rings = Math.round(8 * m.side);
+    const around = 2 * rings;
+    for (let i = 0; i < rings; i++)
+      for (let j = 0; j < around; j++) {
+        const r = m.side * 0.98 * Math.sqrt((i + 0.35) / rings);
+        const a = ((j + (i % 2) / 2) * 2 * Math.PI) / around;
+        const seed = [m.x, m.y + r * Math.cos(a), m.z + r * Math.sin(a)];
         lines.push(follow(magnets, seed, 1).points);
         const back = follow(magnets, seed, -1);
         if (!back.closed) lines.push(back.points.reverse());
       }
+  }
   return lines;
 }
 // Lines of a magnet as small as a point, pointing to +x: r = size · sin²θ. Nothing is drawn closer than `from`.
