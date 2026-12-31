@@ -175,6 +175,23 @@
         align-items: center;
         margin-bottom: 4px;
       }
+      #refs {
+        padding: 10px 14px 12px;
+        border-top: 1px solid #ccc;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      #refs h2 {
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+      #refs ul {
+        margin: 0;
+        padding-left: 1.4em;
+      }
+      #refs li {
+        overflow-wrap: anywhere;
+      }
       #dist h2 {
         font-size: 13px;
         margin: 0;
@@ -456,6 +473,16 @@
       <canvas id="distCanvas"></canvas>
       <div id="distNote"></div>
     </div>
+    <section id="refs">
+      <h2>参考文献</h2>
+      <ul>
+        <li>原子の半径：Bondi（1964）<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener">van der Waals Volumes and Radii</a>, Journal of Physical Chemistry</li>
+        <li>水の分子の間の力（TIP3P）：Jorgensen ほか（1983）<a href="https://doi.org/10.1063/1.445869" target="_blank" rel="noopener">Comparison of simple potential functions for simulating liquid water</a>, Journal of Chemical Physics</li>
+        <li>二酸化炭素の分子の間の力（TraPPE）：Potoff, Siepmann（2001）<a href="https://doi.org/10.1002/aic.690470719" target="_blank" rel="noopener">Vapor–liquid equilibria of mixtures containing alkanes, carbon dioxide, and nitrogen</a>, AIChE Journal</li>
+        <li>二酸化炭素の濃度：世界気象機関（WMO、2026）<a href="https://wmo.int/resources/publication-series/greenhouse-gas-bulletin/no-22" target="_blank" rel="noopener">Greenhouse Gas Bulletin No. 22</a></li>
+        <li>ボルツマン定数：CODATA（2024）<a href="https://arxiv.org/abs/2409.03787" target="_blank" rel="noopener">Recommended Values of the Fundamental Physical Constants: 2022</a></li>
+      </ul>
+    </section>
     </div>
     </div>
     <div id="distTip"></div>
@@ -789,7 +816,7 @@
               <h4>CO${MOLS} を 1 個加えたとき</h4>
               <p>この箱では ${fmt(100 / (perBox + 1), 1)} % になり、実際の濃度の約 ${co2Excess()} 倍。形と動きを見るための設定で、大気の割合ではない。
               ${boxMode === 'small' ? '人が吐く息の CO<sub>2</sub>（約 4 %）に近い。' : ''}</p>
-              <p class="src">CO${MOLS} 濃度：2025 年の世界平均、WMO 温室効果ガス年報 第 22 号。</p>`;
+              <p class="src">CO${MOLS} 濃度：2025 年の世界平均、<a href="https://wmo.int/resources/publication-series/greenhouse-gas-bulletin/no-22" target="_blank" rel="noopener">WMO 温室効果ガス年報 第 22 号</a>。</p>`;
           },
           physics: `
             <h3>物理モデルと簡略化</h3>
