@@ -543,7 +543,7 @@ rt {
 #event {
   position: absolute;
   left: 50%;
-  bottom: 74px;
+  bottom: 14px;
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
@@ -560,4 +560,30 @@ rt {
 }
 #event.on {
   opacity: 1;
+}
+.dim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 9px;
+  border-radius: 6px;
+  background: #0a1a33e6;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#dimOther {
+  color: #ffd45a;
+}
+@media (max-width: 600px) {
+  .dim {
+    font-size: 13px;
+  }
+}
+@media (max-width: 800px) {
+  #event {
+    bottom: 74px;
+  }
 }

@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { barLines, fieldAt, inside, pointLines } from './field.js';
 import { Bar, Compasses, LONE, contentsOf, setOpacity } from './pieces.js';
 import { Ribbons } from './ribbons.js';
+import { Ruler } from './ruler.js';
 import { app } from './state.js';
 import { ATOM, ATOMS, DOMAINS, ELECTRON } from './steps.js';
 
@@ -29,8 +30,10 @@ const bars = [whole, left, right, ...quarters];
 world.add(...bars);
 const ribbons = new Ribbons();
 const compasses = new Compasses();
-scene.add(world, ribbons.mesh, compasses.mesh);
+const ruler = new Ruler(canvas);
+scene.add(world, ribbons.mesh, compasses.mesh, ruler.group);
 
+const ATOM_SIZE = { length: 3.36, y: 2.05 }; // the outermost ring
 const GAP = 1.1;
 const SPREAD = 0.65; // between the 4 long parts
 // seconds: the piece breaks in half, both halves stay in view, one leaves, the other splits lengthwise, the 4 parts stay in view, one comes closer
@@ -43,7 +46,9 @@ let step = app.step;
 let move = null; // { kind: 'cut' | 'closer' | 'jump', to, t, pace }
 let plain = 0; // 0 magnet .. 1 plain iron
 let time = 0;
+let view = null; // what the ruler measures
 let shown = null; // what the field lines were computed for
+const LOW = -1.75; // where the camera looks while something is compared
 const smooth = (x) => THREE.MathUtils.smoothstep(x, 0, 1);
 
 const BAR = [{ x: 0, y: 0, z: 0, half: 2, side: 0.5 }];
@@ -80,6 +85,7 @@ function draw() {
   for (const bar of bars) bar.visible = false;
   let magnets = step < ATOM ? BAR : null; // what the compasses feel
   let lineOpacity = 1;
+  view = { n: step, next: step, zoom: 1, x: 0, length: 4, y: 0.95, opacity: 1 };
 
   if (!move || move.kind === 'jump') {
     const p = move ? move.t / JUMP : 1;
@@ -90,8 +96,11 @@ function draw() {
     linesOf(step);
     lineOpacity = a * (1 - plain);
     magnets = step < ATOM ? BAR : null;
+    view.n = view.next = step;
+    view.opacity = a;
   } else if (move.kind === 'closer') {
     const p = smooth(move.t / CLOSER);
+    view.opacity = 1 - smooth(p * 5);
     const s = 7 ** p;
     world.scale.setScalar(s);
     world.position.copy(LONE).multiplyScalar(-s * p);
@@ -148,6 +157,10 @@ function draw() {
       if (next) next.group.position.set(centre, side, side);
     }
 
+    // the line belongs to the piece that stays: half as long from the moment of the break
+    const long = split > 0.15;
+    view = { n: step, next: step + 1, zoom: s, x: long ? centre * (1 - leave) : 0, length: long ? 2 * s : 4, y: 0.95 + 0.85 * across * (1 - zoom), opacity: 1 };
+
     if (leave < 0.5) {
       setBarLines(`gap${gap.toFixed(2)}`, halves(gap), step);
       ribbons.mesh.position.x = world.position.x;
@@ -165,6 +178,8 @@ function draw() {
       magnets = step + 1 < ATOM ? BAR : null;
     }
   }
+  if (view.n === ATOM) Object.assign(view, ATOM_SIZE);
+  if (view.n === ELECTRON || view.opacity < 0.02) view = null;
   ribbons.uniforms.opacity.value = lineOpacity * (step >= ATOM - 1 && step < ELECTRON ? 0.8 : 1);
   ribbons.mesh.visible = app.lines && lineOpacity > 0.01;
   compasses.mesh.visible = app.compasses && Boolean(magnets) && plain < 0.5;
@@ -195,6 +210,11 @@ export function jump(to) {
   if (to !== step) move = { kind: 'jump', to, t: 0 };
 }
 export function frame(dt) {
+  // the magnet moves up to make room for the thing below it
+  const want = app.compare && (move?.to ?? step) < ATOM ? LOW : 0;
+  const by = (want - controls.target.y) * (1 - Math.exp(-3 * dt));
+  controls.target.y += by;
+  camera.position.y += by;
   controls.update();
   if (!app.paused) {
     time += dt;
@@ -213,16 +233,28 @@ export function frame(dt) {
     const within = (x, y) => magnets.some((m) => Math.abs(x - m.x) < m.half + 0.2 && Math.abs(y - m.y) < m.side + 0.15);
     compasses.frame(dt, (x, y, z) => fieldAt(magnets, x, y, z), within);
   }
+  ruler.frame(app.compare ? view : null, camera);
   renderer.render(scene, camera);
 }
 // px of the screen for one unit (a quarter of the bar) in the middle of the picture
-export const pixelsPerUnit = () => (canvas.clientHeight / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.position.distanceTo(controls.target)) * world.scale.x;
+export function pixelsPerUnit() {
+  const depth = -camera.position.dot(camera.getWorldDirection(new THREE.Vector3()));
+  return (canvas.clientHeight / 2 / Math.tan((camera.fov * Math.PI) / 360) / depth) * world.scale.x;
+}
+// the thing that is compared with the magnet
+export const compared = () => ruler.name;
 let placed = false;
 export function resize() {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  if (!placed) camera.position.set(0.42, 0.58, 1).setLength(Math.max(10.5, 14 / camera.aspect));
+  if (!placed) {
+    camera.position.set(0.42, 0.58, 1).setLength(Math.max(app.compare ? 14 : 10.5, 14 / camera.aspect));
+    if (app.compare && step < ATOM) {
+      controls.target.y = LOW;
+      camera.position.y += LOW;
+    }
+  }
   placed = true;
 }

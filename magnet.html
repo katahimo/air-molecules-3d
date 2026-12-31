@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>磁石を割っていくと</title>
-    <link rel="stylesheet" href="magnet/style.css?v=5211639a" />
+    <link rel="stylesheet" href="magnet/style.css?v=f469bace" />
     <script type="importmap">
       {
         "imports": {
@@ -13,14 +13,16 @@
           "./ice/format.js": "./ice/format.js?v=b861ba99",
           "./magnet/dialog.js": "./magnet/dialog.js?v=ddec3528",
           "./magnet/field.js": "./magnet/field.js?v=23376dd9",
-          "./magnet/info.js": "./magnet/info.js?v=e859f3f7",
-          "./magnet/main.js": "./magnet/main.js?v=306dcd1d",
+          "./magnet/info.js": "./magnet/info.js?v=b3135d5c",
+          "./magnet/main.js": "./magnet/main.js?v=0c3c63ad",
           "./magnet/pieces.js": "./magnet/pieces.js?v=c11ef969",
           "./magnet/ribbons.js": "./magnet/ribbons.js?v=b7bdca3b",
-          "./magnet/scene.js": "./magnet/scene.js?v=1ddd9ce5",
-          "./magnet/state.js": "./magnet/state.js?v=c91bc691",
+          "./magnet/ruler.js": "./magnet/ruler.js?v=d216cdea",
+          "./magnet/scene.js": "./magnet/scene.js?v=021350d7",
+          "./magnet/state.js": "./magnet/state.js?v=9ad91e25",
           "./magnet/steps.js": "./magnet/steps.js?v=9cc3693a",
-          "./magnet/texts.js": "./magnet/texts.js?v=3183bc87",
+          "./magnet/texts.js": "./magnet/texts.js?v=2df754fb",
+          "./magnet/things.js": "./magnet/things.js?v=0942ab45",
           "./water/format.js": "./water/format.js?v=deea748d"
         }
       }
@@ -40,10 +42,12 @@
     <section id="magnet">
       <div class="stage">
         <canvas id="view"></canvas>
+        <div id="dimOwn" class="dim" hidden></div>
+        <div id="dimOther" class="dim" hidden></div>
         <div class="hud hudTL">
           <div class="hudLbl" id="sizeLbl"></div>
           <div id="size" class="hudTemp"></div>
-          <div id="like"></div>
+          <div id="note"></div>
         </div>
         <div class="hud hudTR"><div id="cuts"></div><div id="left"></div></div>
         <div class="hud hudBL" id="count"></div>
@@ -58,6 +62,7 @@
         <div id="stages" class="choices"></div>
         <div id="ironRow" class="choiceRow"><span><span data-t="ironLbl"></span><button type="button" class="info" data-info="domain" aria-label="解説"></button></span><div id="iron" class="choices"></div></div>
         <div class="checks">
+          <label id="compareCtl"><input id="compare" type="checkbox" /><span data-t="compareLbl"></span></label>
           <label><input id="lines" type="checkbox" checked /><span data-t="linesLbl"></span></label>
           <label id="compassCtl"><input id="compasses" type="checkbox" /><span data-t="compassLbl"></span></label>
           <label id="glassCtl"><input id="glass" type="checkbox" /><span data-t="glassLbl"></span></label>
@@ -84,6 +89,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="magnet/main.js?v=306dcd1d"></script>
+    <script type="module" src="magnet/main.js?v=0c3c63ad"></script>
   </body>
 </html>

@@ -1,13 +1,12 @@
 // Entry point: controls, readouts and the animation loop.
 import { length } from '../ice/format.js';
 import { listTopics } from './dialog.js';
-import { deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
+import { compared, deeper, frame, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { TEXT_MODE_KEY, app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
-const LIKE = [[0.03, 'eraser'], [0.015, 'coin', 0.025], [2e-3, 'bead', 6e-3], [2e-4, 'sand', 1.5e-3], [5e-5, 'hair', 1.5e-4], [5e-6, 'cell', 1.2e-5], [7e-7, 'germ', 3e-6], [6e-8, 'virus', 2e-7], [2e-9, 'dna', 3e-9]]; // m: from, name, to
 const show = (el, html) => {
   if (el.innerHTML !== html) el.innerHTML = html;
 };
@@ -33,6 +32,7 @@ function refreshLabels() {
   $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, t.stages[k], k === stage)).join('');
   $('ironRow').hidden = n !== DOMAINS;
   $('iron').innerHTML = [false, true].map((plain) => button('plain', plain ? 1 : '', t.iron[plain ? 'plain' : 'magnet'], plain === app.plain)).join('');
+  $('compareCtl').hidden = n === ELECTRON;
   $('compassCtl').hidden = n >= ATOM;
   $('glassCtl').hidden = n >= DOMAINS;
   $('stageText').innerHTML = t.text[stage];
@@ -51,8 +51,11 @@ function readout() {
   const atoms = phase === 'half' ? atomsAt(n) / 2 : atomsAt(phase ? n + 1 : n);
   show($('sizeLbl'), t.sizeLbl(n));
   show($('size'), n < ATOM ? length(m) : n === ATOM ? '0.25 nm' : t.noSize);
-  const like = n < ATOM && LIKE.find(([from, , to = Infinity]) => m >= from && m < to);
-  show($('like'), like ? t.like[like[1]] : n === ELECTRON ? t.noSizeNote : '');
+  show($('note'), n === ELECTRON ? t.noSizeNote : '');
+  const thing = compared();
+  const size = n < ATOM ? length(m) : '約 0.25 nm';
+  show($('dimOwn'), t.own(n, size));
+  if (thing) show($('dimOther'), t.things[thing]);
   show($('cuts'), t.cuts(Math.min(n, ATOM)));
   show($('left'), t.leftOver(n));
   show($('count'), t.count(n, many(atoms)));
@@ -114,7 +117,7 @@ $('iron').addEventListener('click', (e) => {
   app.plain = Boolean(b.dataset.plain);
   refreshLabels();
 });
-for (const key of ['lines', 'compasses', 'glass']) {
+for (const key of ['compare', 'lines', 'compasses', 'glass']) {
   $(key).checked = app[key];
   $(key).addEventListener('change', () => (app[key] = $(key).checked));
 }

@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
-import { ATOM, ATOMS, SHELLS, atomsAt, domains, lattice } from '../magnet/steps.js';
+import { ATOM, ATOMS, SHELLS, atomsAt, domains, lengthAt, lattice } from '../magnet/steps.js';
+import { THINGS, thingFor } from '../magnet/things.js';
 
 const bar = { x: 0, y: 0, z: 0, half: 2, side: 0.5 };
 const halves = (gap) => [-1, 1].map((s) => ({ x: s * (1 + gap / 2), y: 0, z: 0, half: 1, side: 0.5 }));
@@ -79,4 +82,18 @@ test('26 halvings lead from 4 cm to one atom of iron, and the drawn atoms agree 
 test('the domains of plain iron cancel out, and iron has 26 electrons', () => {
   for (const i of [0, 1, 2]) assert.equal(domains.reduce((s, d) => s + d.dir[i], 0), 0);
   assert.equal(SHELLS.reduce((s, { pairs, single }) => s + 2 * pairs + single, 0), 26);
+});
+
+test('until one atom is left, something of a known size fits next to the magnet, ever smaller', () => {
+  let last = Infinity;
+  for (let n = 0; n < ATOM; n++) {
+    const name = thingFor(n);
+    const { size, thread } = THINGS[name];
+    assert.ok(size <= last, `${name} after ${n} cuts`);
+    last = size;
+    const ratio = size / lengthAt(n);
+    assert.ok(ratio > 0.04 && ratio <= 1.65, `${name} is ${ratio} times as large as the magnet`);
+    if (!thread) assert.ok(existsSync(new URL(`../magnet/things/${name}.webp`, import.meta.url)), `picture of ${name}`);
+  }
+  assert.equal(thingFor(ATOM), null);
 });
