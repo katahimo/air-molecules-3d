@@ -37,7 +37,7 @@ const TEXTS = {
     phase: { half: '① 半分に割る：切り口に新しい N 極と S 極', quarter: '② 縦に 4 本に割る：どれも N 極と S 極を持つ', zoom: '③ 1 本を 2 倍に拡大' },
     compareLbl: '身近なものと大きさを比べる',
     own: (n, size) => `${n < ATOM ? '磁石' : '鉄の原子'} ${size}`,
-    things: { eraser: '消しゴム 約 4.3 cm', yen1: '1 円玉 2 cm', ladybug: 'テントウムシ 約 7 mm', ant: 'アリ 約 5 mm', flea: 'ノミ 約 2.5 mm', daphnia: 'ミジンコ 約 1.5 mm', sand_grain: '砂粒 約 0.5 mm', paramecium: 'ゾウリムシ 約 0.2 mm', hair: '髪の毛の太さ 約 80 µm', pollen: '花粉 約 30 µm', red_blood_cell: '赤血球 約 8 µm', e_coli: '大腸菌 約 2 µm', coronavirus: 'コロナウイルス 約 0.1 µm', dna: 'DNA の太さ 約 2 nm', water_molecule: '水の分子 約 0.3 nm' },
+    things: { eraser: '消しゴム 約 4.3 cm', yen1: '1 円玉 2 cm', ladybug: 'テントウムシ 約 7 mm', ant: 'アリ 約 5 mm', flea: 'ノミ 約 2.5 mm', daphnia: 'ミジンコ 約 1.5 mm', sand_grain: '砂粒 約 0.5 mm', paramecium: 'ゾウリムシ 約 0.2 mm', hair: '髪の毛の太さ 約 80 µm', pollen: '花粉 約 30 µm', red_blood_cell: '赤血球 約 8 µm', e_coli: '大腸菌 約 2 µm', coronavirus: 'コロナウイルス 約 0.1 µm', dna: 'DNA の太さ 約 2 nm', water_molecule: '水の分子 約 0.4 nm' },
     text: {
       magnet: li([
         `磁力線は N 極から出て S 極に入り、磁石の中を通って一周する。矢印の動きは向きを示す演出で、何かが流れているわけではない。${infoIcon('lines')}`,

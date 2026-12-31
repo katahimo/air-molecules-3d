@@ -233,7 +233,7 @@ export function frame(dt) {
     const within = (x, y) => magnets.some((m) => Math.abs(x - m.x) < m.half + 0.2 && Math.abs(y - m.y) < m.side + 0.15);
     compasses.frame(dt, (x, y, z) => fieldAt(magnets, x, y, z), within);
   }
-  ruler.frame(app.compare ? view : null, camera);
+  ruler.frame(app.compare && view ? { ...view, time } : null, camera);
   renderer.render(scene, camera);
 }
 // px of the screen for one unit (a quarter of the bar) in the middle of the picture
