@@ -6,10 +6,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THINGS, pictureUrl } from './things.js';
+import { HYDROGEN_BONDS, PARTNER, RISE, bondsOf, isBackbone, pairOf } from './dna.js';
 import { H_LOCAL, R_H, R_O } from '../water/physics.js';
 
-// The usual form of DNA (B). angle: from one strand to the other, seen along the axis; that makes one groove wider.
-const DNA = { radius: THINGS.dna.size / 2, rise: 3.4e-10, perTurn: 10.5, angle: 2.4 }; // m, m from pair to pair, pairs
 const TAU = 2 * Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -373,50 +372,56 @@ function waterMolecule() {
   };
 }
 
-// A piece of the double helix: two strands and the pairs of bases between them. It turns slowly about its axis.
+// A piece of the double helix: small balls for the atoms, joined by sticks. The sticks show the strand and the base. It turns slowly about its axis.
+const ELEMENTS = { C: [0x8d959e, 0.38], N: [0x3c63e0, 0.4], O: [0xe03a32, 0.4], P: [0xf08a24, 0.55] }; // colour, radius in Å
+const STRANDS = [0x6fa8ff, 0xff7d8c];
+const BASES = { A: 0xf0b04a, T: 0x5fc27a, G: 0xb48be8, C: 0x4fc6cf };
 function doubleHelix() {
-  const NM = 1e-9;
-  const PAIRS = 42;
-  const [radius, rise] = [DNA.radius / NM, DNA.rise / NM];
-  const STRAND = 0.13;
-  const at = (i, phase, r = radius - STRAND) => {
-    const a = (i / DNA.perTurn) * 2 * Math.PI + phase;
-    return new THREE.Vector3(r * Math.cos(a), -i * rise, r * Math.sin(a)); // right-handed
-  };
-  const group = new THREE.Group();
-  const helix = new THREE.Group();
-  const materials = [];
-  const add = (geometry, color) => {
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.4, transparent: true });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.renderOrder = 4;
-    materials.push(material);
-    helix.add(mesh);
-  };
-  for (const [phase, color] of [[0, 0x6fa8ff], [DNA.angle, 0xff7d8c]]) {
-    const path = new THREE.CatmullRomCurve3(Array.from({ length: 4 * PAIRS + 1 }, (_, k) => at(k / 4, phase)));
-    add(new THREE.TubeGeometry(path, 8 * PAIRS, STRAND, 10), color);
-  }
-  // A pairs with T, G with C
-  const rods = { A: [], T: [], G: [], C: [] };
-  const up = new THREE.Vector3(0, 1, 0);
-  [...'ATGCCGTAAGCTTGACGATCCATGGCTAACGTTCAGGATCCA'].forEach((base, i) => {
-    const [a, b] = [at(i + 0.5, 0), at(i + 0.5, DNA.angle)];
-    const middle = a.clone().add(b).multiplyScalar(0.5);
-    for (const [end, name] of [[a, base], [b, { A: 'T', T: 'A', G: 'C', C: 'G' }[base]]]) {
-      const way = middle.clone().sub(end);
-      const rod = new THREE.CylinderGeometry(0.075, 0.075, way.length(), 8);
-      rod.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way.clone().normalize()));
-      rods[name].push(rod.translate(...end.clone().add(middle).multiplyScalar(0.5)));
-    }
+  const ANGSTROM = 1e-10;
+  const LETTERS = 'ATGCCGTAAGCTTGACGATCCATGGCTAACGTTCAGGATCCA';
+  const balls = [];
+  const sticks = []; // [from, to, colour, radius]
+  let above = null;
+  [...LETTERS].forEach((base, i) => {
+    const pair = pairOf(base, i);
+    pair.forEach((atoms, k) => {
+      for (const [name, at] of Object.entries(atoms)) balls.push([at, ...ELEMENTS[name[0]]]);
+      const own = BASES[k ? PARTNER[base] : base];
+      for (const [a, b] of bondsOf(atoms)) sticks.push([atoms[a], atoms[b], isBackbone(a) && isBackbone(b) ? STRANDS[k] : own, 0.2]);
+    });
+    for (const [a, b] of HYDROGEN_BONDS[base]) sticks.push([pair[0][a], pair[1][b], 0xffffff, 0.06]);
+    // the strands run in opposite directions
+    if (above) sticks.push([pair[0]["O3'"], above[0].P, STRANDS[0], 0.2], [above[1]["O3'"], pair[1].P, STRANDS[1], 0.2]);
+    above = pair;
   });
-  for (const [name, color] of Object.entries({ A: 0xf0b04a, T: 0x5fc27a, G: 0xb48be8, C: 0x4fc6cf })) add(mergeGeometries(rods[name]), color);
+  const make = (geometry, n) => new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.4, transparent: true }), n);
+  const m = new THREE.Matrix4();
+  const colour = new THREE.Color();
+  const ballMesh = make(new THREE.SphereGeometry(1, 14, 10), balls.length);
+  balls.forEach(([at, c, r], i) => {
+    ballMesh.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...at));
+    ballMesh.setColorAt(i, colour.set(c));
+  });
+  const stickMesh = make(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), sticks.length);
+  sticks.forEach(([from, to, c, r], i) => {
+    const [a, b] = [from, to].map((p) => new THREE.Vector3(...p));
+    const way = b.clone().sub(a);
+    const long = way.length();
+    m.compose(a.add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, way.divideScalar(long)), new THREE.Vector3(r, long, r));
+    stickMesh.setMatrixAt(i, m);
+    stickMesh.setColorAt(i, colour.set(c));
+  });
+  const helix = new THREE.Group();
+  helix.add(ballMesh, stickMesh);
+  helix.position.y = -Math.max(...balls.map(([at]) => at[1]));
+  for (const o of helix.children) o.renderOrder = 4;
+  const group = new THREE.Group();
   group.add(helix);
   return {
     mesh: group,
-    tall: (PAIRS * rise) / (2 * radius),
-    place: (perMetre) => group.scale.setScalar(perMetre * NM),
-    opacity: (a) => materials.forEach((m) => (m.opacity = a)),
+    tall: (LETTERS.length * RISE * ANGSTROM) / THINGS.dna.size,
+    place: (perMetre) => group.scale.setScalar(perMetre * ANGSTROM),
+    opacity: (a) => helix.children.forEach((o) => (o.material.opacity = a)),
     frame: (time) => (helix.rotation.y = 0.5 * time),
   };
 }

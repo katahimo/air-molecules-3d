@@ -108,6 +108,13 @@
 #iron {
   margin-top: 12px;
 }
+#metalRow {
+  align-items: center;
+  margin-top: 10px;
+}
+#metalRow > .choices {
+  margin: 0;
+}
 #views {
   margin-bottom: 10px;
 }

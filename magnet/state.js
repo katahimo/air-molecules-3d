@@ -1,6 +1,6 @@
 // Settings of the page that several modules read.
 import { firstTextMode } from '../common/page.js';
-import { SCENES } from './iron.js';
+import { METALS, SCENES } from './iron.js';
 import { ELECTRON, STAGES } from './steps.js';
 
 const params = new URLSearchParams(location.search);
@@ -10,6 +10,7 @@ const scene = params.get('iron'); // ?iron=near
 export const app = {
   view: scene === null ? 'cut' : 'iron', // the magnet that is cut | iron and magnet
   iron: scene in SCENES ? scene : 'iron',
+  metal: METALS.includes(params.get('metal')) ? params.get('metal') : 'soft', // ?metal=steel
   step: Number.isInteger(asked) ? Math.min(ELECTRON, Math.max(0, asked)) : 0, // cuts so far (?cuts=9 or ?stage=domains)
   seenLast: false, // the last step stays a riddle ("？") until it is reached
   auto: false, // go on cutting

@@ -32,7 +32,7 @@ const ribbons = new Ribbons();
 const compasses = new Compasses();
 const ruler = new Ruler(renderer);
 scene.add(world, ribbons.mesh, compasses.mesh, ruler.group);
-const iron = new Iron(app.iron);
+const iron = new Iron(app.iron, app.metal);
 scene.add(iron.group);
 
 const ATOM_SIZE = { length: 3.36, y: 2.05 }; // the outermost ring
@@ -67,7 +67,8 @@ const setBarLines = (name, magnets, n) =>
   setLines(`${name}${n >= DOMAINS}`, () => barLines(magnets), (...p) => n >= DOMAINS && magnets.some((m) => inside(m, ...p)));
 const linesOf = (n) => (n < ATOM ? setBarLines('bar', BAR, n) : setLines(`point${n}`, () => pointLines(n === ATOM ? 1.85 : 0.45)));
 
-const solidity = (n) => (n >= ATOM ? 0 : n >= ATOMS ? 0.06 : n >= DOMAINS ? 0.13 : app.glass ? 0.25 : 1);
+// how clearly the two colours of the bar and its letters are seen
+const bodyOf = (n) => (n >= ATOM ? [0, 0.35] : n >= ATOMS ? [0.06, 0.41] : n >= DOMAINS ? [0, 0.95] : app.glass ? [0.25, 0.6] : [1, 0.95]);
 function show(contents, a, parent, x = 0, scale = 1) {
   if (!contents || a <= 0.01) return;
   parent.add(contents.group);
@@ -92,7 +93,7 @@ function draw() {
     const p = move ? move.t / JUMP : 1;
     if (move && p > 0.5) step = move.to;
     const a = move ? smooth(Math.abs(2 * p - 1)) : 1;
-    whole.opacity(a, solidity(step));
+    whole.opacity(a, ...bodyOf(step));
     show(contentsOf(step), a, world);
     linesOf(step);
     lineOpacity = a;
@@ -129,17 +130,18 @@ function draw() {
     // what comes to the middle of the picture: first the right half, then one of its 4 parts
     world.scale.setScalar(s);
     world.position.set(centre * leave, side * zoom, side * zoom).multiplyScalar(-s);
-    const glass = solidity(step);
+    const body = bodyOf(step);
+    const nextBody = bodyOf(step + 1);
     left.position.x = -centre;
     right.position.x = centre;
-    if (leave < 1) left.opacity(1 - leave, glass);
-    if (spread === 0) right.opacity(1, glass);
+    if (leave < 1) left.opacity(1 - leave, ...body);
+    if (spread === 0) right.opacity(1, ...body);
     else
       quarters.forEach((bar, i) => {
         const [y, z] = SIDES[i];
         bar.position.set(centre, y * side, z * side);
-        if (i) bar.opacity(1 - smooth(zoom * 2), glass);
-        else bar.opacity(step + 1 === ATOM ? 1 - zoom : 1, THREE.MathUtils.lerp(glass, solidity(step + 1), zoom));
+        if (i) bar.opacity(1 - smooth(zoom * 2), ...body);
+        else bar.opacity(step + 1 === ATOM ? 1 - zoom : 1, ...body.map((c, k) => THREE.MathUtils.lerp(c, nextBody[k], zoom)));
       });
     const now = contentsOf(step);
     const next = contentsOf(step + 1);
@@ -246,6 +248,7 @@ function drawCut(dt) {
 }
 function drawIron(dt) {
   iron.scene = app.iron;
+  iron.metal = app.metal;
   const { name, magnets, iron: block, opacity } = iron.frame(dt, time, camera.position);
   compasses.mesh.visible = false;
   ruler.frame(null, camera);

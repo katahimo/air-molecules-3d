@@ -6,29 +6,31 @@
     <title>磁石を割っていくと</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="common/stage.css?v=faf87e59" />
-    <link rel="stylesheet" href="magnet/style.css?v=ef0383a7" />
+    <link rel="stylesheet" href="magnet/style.css?v=e8db59df" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./common/dialog.js": "./common/dialog.js?v=ea65937f",
+          "./common/dna.js": "./common/dna.js?v=4d7841ef",
           "./common/format.js": "./common/format.js?v=de67bd8e",
-          "./common/models.js": "./common/models.js?v=663579a3",
+          "./common/models.js": "./common/models.js?v=1f265d69",
           "./common/page.js": "./common/page.js?v=c7c036ac",
           "./common/things.js": "./common/things.js?v=f7b9c07f",
+          "./magnet/block.js": "./magnet/block.js?v=58c0dc82",
           "./magnet/domains.js": "./magnet/domains.js?v=b288e081",
           "./magnet/field.js": "./magnet/field.js?v=12bdc992",
-          "./magnet/info.js": "./magnet/info.js?v=7fd8a471",
-          "./magnet/iron.js": "./magnet/iron.js?v=53251c94",
-          "./magnet/main.js": "./magnet/main.js?v=b67e27f5",
-          "./magnet/pieces.js": "./magnet/pieces.js?v=b2a8627b",
+          "./magnet/info.js": "./magnet/info.js?v=ad37bff0",
+          "./magnet/iron.js": "./magnet/iron.js?v=73357f65",
+          "./magnet/main.js": "./magnet/main.js?v=edf35e01",
+          "./magnet/pieces.js": "./magnet/pieces.js?v=7140eb48",
           "./magnet/ribbons.js": "./magnet/ribbons.js?v=b7bdca3b",
           "./magnet/ruler.js": "./magnet/ruler.js?v=10307f4f",
-          "./magnet/scene.js": "./magnet/scene.js?v=0b152dc8",
-          "./magnet/state.js": "./magnet/state.js?v=2c8faef2",
-          "./magnet/steps.js": "./magnet/steps.js?v=434f4db2",
-          "./magnet/texts.js": "./magnet/texts.js?v=53f21e99",
+          "./magnet/scene.js": "./magnet/scene.js?v=b51b5e01",
+          "./magnet/state.js": "./magnet/state.js?v=d150d862",
+          "./magnet/steps.js": "./magnet/steps.js?v=8ef4c098",
+          "./magnet/texts.js": "./magnet/texts.js?v=ae64f364",
           "./water/physics.js": "./water/physics.js?v=a765f6b0"
         }
       }
@@ -67,7 +69,7 @@
           <div class="choices"><button type="button" id="auto"></button><button type="button" id="back" data-t="back"></button><button type="button" id="pause"></button></div>
         </div>
         <div id="stages" class="choices"></div>
-        <div id="ironRow"><div class="choices"><button type="button" id="nextIron" class="go"></button><button type="button" id="pauseIron"></button></div><div id="iron" class="choices"></div></div>
+        <div id="ironRow"><div class="choices"><button type="button" id="nextIron" class="go"></button><button type="button" id="pauseIron"></button></div><div id="iron" class="choices"></div><div id="metalRow" class="choices"><span data-t="metalLbl"></span><div id="metals" class="choices"></div></div></div>
         <div class="checks">
           <label id="compareCtl"><input id="compare" type="checkbox" /><span data-t="compareLbl"></span></label>
           <label id="linesCtl"><input id="lines" type="checkbox" checked /><span data-t="linesLbl"></span></label>
@@ -96,6 +98,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="magnet/main.js?v=b67e27f5"></script>
+    <script type="module" src="magnet/main.js?v=edf35e01"></script>
   </body>
 </html>

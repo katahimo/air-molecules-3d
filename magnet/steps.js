@@ -28,9 +28,6 @@ export function lattice(n) {
   return { places, cell: 1 / k };
 }
 
-// Places of the arrows that stand for very many atoms each.
-export const ARROWS = Array.from({ length: 32 }, (_, i) => [((i >> 2) + 0.5) / 2 - 2, (((i >> 1) & 1) - 0.5) / 2, ((i & 1) - 0.5) / 2]);
-
 // Electrons of iron by shell: pairs that cancel out, and electrons without a partner.
 export const SHELLS = [
   { pairs: 1, single: 0 },
