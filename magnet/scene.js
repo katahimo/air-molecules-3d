@@ -246,17 +246,24 @@ function drawCut(dt) {
 }
 function drawIron(dt) {
   iron.scene = app.iron;
-  const { name, magnets, iron: block, opacity } = iron.frame(dt, time, camera.position);
+  const { name, magnets, blocks, opacity } = iron.frame(dt, time, camera.position);
   compasses.mesh.visible = false;
   ruler.frame(null, camera);
   ribbons.mesh.visible = app.lines && opacity > 0.01;
-  if (ribbons.mesh.visible) setLines(name, () => barLines(magnets), (...p) => inside(block, ...p));
+  if (ribbons.mesh.visible) setLines(name, () => barLines(magnets), (...p) => blocks.some((m) => inside(m, ...p)));
   ribbons.mesh.position.set(0, 0, 0);
   ribbons.mesh.scale.setScalar(iron.scale);
   ribbons.uniforms.opacity.value = opacity;
   setWidth();
 }
-export const ironOrder = () => iron.order;
+export const ironOrders = () => [iron.soft.order, iron.steel.order];
+// where the names of the two pieces stand, above the upper one and below the lower one: { x, y: px, opacity }
+const spot = new THREE.Vector3();
+export const ironSpots = () =>
+  [iron.soft, iron.steel].map(({ asMagnet: m }, i) => {
+    spot.set(m.x, m.y + (i ? -m.side : m.side), i ? m.side : -m.side).multiplyScalar(iron.scale).project(camera);
+    return { x: ((spot.x + 1) / 2) * canvas.clientWidth, y: ((1 - spot.y) / 2) * canvas.clientHeight, opacity: iron.two };
+  });
 // px of the screen for one unit (a quarter of the bar) in the middle of the picture
 export function pixelsPerUnit() {
   const depth = -camera.position.dot(camera.getWorldDirection(new THREE.Vector3()));

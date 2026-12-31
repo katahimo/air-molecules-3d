@@ -5,7 +5,7 @@ import { length } from '../common/format.js';
 import { TOPICS, topicBody, topicTitle } from './info.js';
 import { SCENES } from './iron.js';
 import { UNIT, alignment } from './domains.js';
-import { compared, deeper, frame, ironOrder, jump, pixelsPerUnit, position, resize } from './scene.js';
+import { compared, deeper, frame, ironOrders, ironSpots, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
@@ -56,10 +56,18 @@ function refreshLabels() {
 }
 function readIron(t) {
   const border = app.iron === 'border';
-  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl(app.iron));
+  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl);
   show($('size'), border ? t.borderSize : t.ironSize);
   show($('note'), border ? t.borderNote : '');
-  show($('cuts'), border ? '' : t.aligned(Math.round(100 * Math.max(0, alignment(ironOrder())))));
+  const aligned = ironOrders().map((order) => Math.round(100 * Math.max(0, alignment(order))));
+  const two = SCENES[app.iron].two;
+  show($('cuts'), border ? '' : two ? t.alignedTwo(...aligned) : t.aligned(aligned[0]));
+  ironSpots().forEach(({ x, y, opacity }, i) => {
+    const el = $(['nameSoft', 'nameSteel'][i]);
+    el.hidden = opacity < 0.05;
+    el.style.cssText = `left:${x}px;top:${y}px;opacity:${opacity}`;
+    show(el, t.metals[i]);
+  });
   $('cuts').parentElement.hidden = border;
   show($('count'), t.colours);
   $('event').classList.remove('on');
@@ -70,6 +78,7 @@ function readout() {
   const t = tx();
   if (app.view === 'iron') return readIron(t);
   $('cuts').parentElement.hidden = false;
+  $('nameSoft').hidden = $('nameSteel').hidden = true;
   const { step: n, phase } = position();
   if (n !== labelled) {
     labelled = n;

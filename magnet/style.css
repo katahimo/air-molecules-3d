@@ -161,6 +161,12 @@
   white-space: nowrap;
   pointer-events: none;
 }
+#nameSoft {
+  transform: translate(-50%, -125%);
+}
+#nameSteel {
+  transform: translate(-50%, 25%);
+}
 #dimOther {
   color: #ffd45a;
 }
