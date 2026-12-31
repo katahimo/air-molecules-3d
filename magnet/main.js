@@ -3,9 +3,9 @@ import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
 import { length } from '../common/format.js';
 import { TOPICS, topicBody, topicTitle } from './info.js';
-import { SCENES } from './iron.js';
+import { METALS, SCENES, hasMetal } from './iron.js';
 import { UNIT, alignment } from './domains.js';
-import { compared, deeper, frame, ironOrders, ironSpots, jump, pixelsPerUnit, position, resize } from './scene.js';
+import { compared, deeper, frame, ironOrder, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { app } from './state.js';
 import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
@@ -26,7 +26,9 @@ function refreshIron(t) {
   $('iron').innerHTML = IRON.map((k, i) => button('iron', k, `${i + 1}. ${t.iron[k]}`, k === app.iron)).join('');
   $('nextIron').innerHTML = app.iron === IRON.at(-1) ? t.again : t.next;
   $('pauseIron').innerHTML = t.pause(app.paused);
-  $('stageText').innerHTML = t.ironText[app.iron];
+  $('metalRow').hidden = !hasMetal(app.iron);
+  $('metals').innerHTML = METALS.map((k) => button('metal', k, t.metals[k], k === app.metal)).join('');
+  $('stageText').innerHTML = t.ironText[app.iron === 'away' ? app.metal : app.iron];
   $('stageNote').innerHTML = t.ironNote[app.iron];
 }
 function refreshLabels() {
@@ -56,18 +58,10 @@ function refreshLabels() {
 }
 function readIron(t) {
   const border = app.iron === 'border';
-  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl);
+  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl(hasMetal(app.iron) ? app.metal : 'iron'));
   show($('size'), border ? t.borderSize : t.ironSize);
   show($('note'), border ? t.borderNote : '');
-  const aligned = ironOrders().map((order) => Math.round(100 * Math.max(0, alignment(order))));
-  const two = SCENES[app.iron].two;
-  show($('cuts'), border ? '' : two ? t.alignedTwo(...aligned) : t.aligned(aligned[0]));
-  ironSpots().forEach(({ x, y, opacity }, i) => {
-    const el = $(['nameSoft', 'nameSteel'][i]);
-    el.hidden = opacity < 0.05;
-    el.style.cssText = `left:${x}px;top:${y}px;opacity:${opacity}`;
-    show(el, t.metals[i]);
-  });
+  show($('cuts'), border ? '' : t.aligned(Math.round(100 * Math.max(0, alignment(ironOrder())))));
   $('cuts').parentElement.hidden = border;
   show($('count'), t.colours);
   $('event').classList.remove('on');
@@ -78,7 +72,6 @@ function readout() {
   const t = tx();
   if (app.view === 'iron') return readIron(t);
   $('cuts').parentElement.hidden = false;
-  $('nameSoft').hidden = $('nameSteel').hidden = true;
   const { step: n, phase } = position();
   if (n !== labelled) {
     labelled = n;
@@ -157,6 +150,12 @@ $('views').addEventListener('click', (e) => {
 $('iron').addEventListener('click', (e) => {
   const b = e.target.closest('[data-iron]');
   if (b) look('iron', b.dataset.iron);
+});
+$('metals').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-metal]');
+  if (!b) return;
+  app.metal = b.dataset.metal;
+  look('iron');
 });
 $('nextIron').addEventListener('click', () => look('iron', IRON[(IRON.indexOf(app.iron) + 1) % IRON.length]));
 $('pauseIron').addEventListener('click', () => setPaused(!app.paused));

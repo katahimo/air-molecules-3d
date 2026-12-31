@@ -1,7 +1,9 @@
 // Things in the picture: the bar with its poles, arrows, atoms, one atom, one electron, compass needles.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARROWS, ATOM, ATOMS, DOMAINS, ELECTRON, ORDER, SHELLS, lattice } from './steps.js';
+import { blockMaterial, onFaces } from './block.js';
+import { UNIT } from './domains.js';
+import { ATOM, ATOMS, DOMAINS, ELECTRON, ORDER, SHELLS, lattice, lengthAt } from './steps.js';
 
 const RED = 0xd8382c;
 const BLUE = 0x2f6bd6;
@@ -31,6 +33,7 @@ export function setOpacity(object, a) {
   object.visible = a > 0.01;
   object.traverse((o) => {
     if (o.material?.opacity !== undefined) o.material.opacity = a * (o.userData.opacity ?? 1);
+    if (o.userData.solid) o.material.depthWrite = a > 0.95; // hides what is behind it
   });
 }
 
@@ -73,11 +76,17 @@ export class Bar extends THREE.Group {
       }
     }
   }
-  opacity(a, solid) {
-    setOpacity(this, a * solid);
-    for (const p of this.parts) p.material.depthWrite = a * solid > 0.95;
+  // solid: of the two colours, plates: of N and S
+  opacity(a, solid, plates = 0.95) {
+    this.visible = a > 0.01;
+    for (const p of this.parts) {
+      setOpacity(p, a * solid);
+      p.material.depthWrite = a * solid > 0.95;
+    }
     this.children.forEach((c) => {
-      if (!this.parts.includes(c)) c.material.opacity = a * Math.min(0.95, 0.35 + solid);
+      if (this.parts.includes(c)) return;
+      c.visible = true;
+      c.material.opacity = a * plates;
     });
   }
   // only N and S, on something else
@@ -92,24 +101,41 @@ export class Bar extends THREE.Group {
 // ---- what is inside the bar; every kind is { group, parts?, opacity(a), frame(t) } ----
 // The 8 parts that one cut makes of a bar: corner = the signs of x, y and z.
 const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z])));
-function inParts(places, build) {
+function inParts(build) {
   return CORNERS.map((corner) => {
     const g = new THREE.Group();
     g.userData.corner = corner;
-    g.add(...build(places.filter((p) => p.every((c, i) => c * corner[i] > 0))));
+    g.add(...build(corner));
     return g;
   });
 }
 
-// the common direction of very many atoms
-class Arrows {
+// the surface of a piece of the magnet: one direction everywhere, the borders of the grains, and arrows that stand for very many atoms each
+const FIRST = new THREE.Vector3(0, 0.1, 0.3); // where the first piece with visible domains lies in the piece of domains.js
+class Domains {
   constructor() {
-    const geometry = arrowGeometry(0.035);
-    this.parts = inParts(ARROWS, (list) => {
-      const arrows = new THREE.InstancedMesh(geometry, material({ vertexColors: true }), list.length);
-      list.forEach((p, i) => arrows.setMatrixAt(i, m4.makeTranslation(...p).scale(new THREE.Vector3(0.42, 1, 1))));
-      return [arrows];
+    this.place = new THREE.Vector4();
+    const uniforms = { order: { value: 1 }, place: { value: this.place } };
+    const arrow = arrowGeometry(0.075).scale(0.34, 0.34, 0.34);
+    // two rows on each face, and every second place is left out: the bar is smaller in the picture than the iron of iron.js
+    const places = onFaces([1, 0.25, 0.25], 0.25).filter((_, i) => (i + (i >> 1)) % 2);
+    this.parts = inParts(([x, y, z]) => {
+      const middle = [x, y / 4, z / 4];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 0.5).translate(...middle), blockMaterial(uniforms));
+      body.userData.solid = true;
+      const arrows = new THREE.InstancedMesh(arrow, material({ vertexColors: true }), places.length);
+      places.forEach(({ at }, i) => arrows.setMatrixAt(i, m4.makeTranslation(...at.map((c, k) => c + middle[k]))));
+      arrows.renderOrder = 1;
+      arrows.userData.solid = true;
+      return [body, arrows];
     });
+  }
+  // after n cuts; the piece that is looked at next is the one at +x, +y and +z
+  at(n) {
+    const scale = (k) => lengthAt(k) / 4 / UNIT;
+    const p = FIRST.clone();
+    for (let k = DOMAINS; k < n; k++) p.addScaledVector(v.set(1, 0.25, 0.25), scale(k));
+    this.place.set(p.x, p.y, p.z, scale(n));
   }
   opacity(a) {
     for (const g of this.parts) setOpacity(g, a);
@@ -122,7 +148,8 @@ class Atoms {
     const { places, cell } = lattice(n);
     const ball = new THREE.IcosahedronGeometry(0.19 * cell, places.length > 1000 ? 1 : 3);
     const arrow = arrowGeometry(0.085, places.length > 1000 ? 5 : 10).scale(0.92 * cell, 0.92 * cell, 0.92 * cell);
-    this.parts = inParts(places, (list) => {
+    this.parts = inParts((corner) => {
+      const list = places.filter((p) => p.every((c, i) => c * corner[i] > 0));
       const balls = new THREE.InstancedMesh(ball, material({ color: 0xaeb6c2, metalness: 0.35 }), list.length);
       list.forEach((p, i) => balls.setMatrixAt(i, m4.makeTranslation(...p)));
       const arrows = new THREE.InstancedMesh(arrow, material({ vertexColors: true }), list.length);
@@ -241,15 +268,16 @@ class Electron {
 const made = new Map();
 export function contentsOf(n) {
   if (n < DOMAINS) return null;
-  const key = n >= ATOMS ? n : 'arrows';
+  const key = n >= ATOMS ? n : `domains${n % 2}`; // two of them, for a piece and the next one
   if (!made.has(key)) {
-    const c = n === ELECTRON ? new Electron() : n === ATOM ? new Atom() : n >= ATOMS ? new Atoms(n) : new Arrows();
+    const c = n === ELECTRON ? new Electron() : n === ATOM ? new Atom() : n >= ATOMS ? new Atoms(n) : new Domains();
     if (!c.group) {
       c.group = new THREE.Group();
       c.group.add(...c.parts);
     }
     made.set(key, c);
   }
+  made.get(key).at?.(n);
   return made.get(key);
 }
 

@@ -25,20 +25,20 @@ const TEXTS = {
     auto: (on) => (on ? '止める' : '続けて割る'),
     back: '1 つ戻る',
     pause: (p) => (p ? '再開' : '一時停止'),
-    stages: { magnet: '棒磁石', domains: '中の向き', atoms: '原子の並び', atom: '原子 1 個', electron: '電子のスピン' },
+    stages: { magnet: '棒磁石', domains: '磁区', atoms: '原子の並び', atom: '原子 1 個', electron: '電子のスピン' },
     ironLead: `鉄は磁石につくのに、鉄どうしはくっつかない。中の小さな磁石の向きを見ると、理由が分かる。${infoIcon('domain')}`,
     views: { cut: '磁石を割る', iron: '鉄と磁石の違い（磁区）' },
     iron: { iron: 'ふつうの鉄', magnet: '磁石', border: '磁区の境目', near: '磁石を近づける', away: '磁石を離す' },
     next: '次へ',
     again: '最初から',
-    ironLbl: '鉄の小片の長さ',
+    ironLbl: (k) => `${{ iron: '鉄', soft: '軟鉄', steel: '鋼' }[k]}の小片の長さ`,
     ironSize: '約 0.2 mm',
     borderLbl: '磁区の境目の厚さ',
     borderSize: '数十 nm',
     borderNote: '原子 100 個以上が並ぶ厚さ',
     aligned: (p) => `向きのそろい方 ${p} %`,
-    alignedTwo: (soft, steel) => `向きのそろい方<br />軟鉄 ${soft} %<br />鋼 ${steel} %`,
-    metals: ['軟鉄', '鋼（はがね）'],
+    metalLbl: '鉄の種類',
+    metals: { soft: '軟鉄', steel: '鋼（はがね）' },
     colours: '矢印と色：その場所の磁石の向き',
     ironText: {
       iron: li([
@@ -57,13 +57,19 @@ const TEXTS = {
         `隣どうしの原子が向きをそろえ合うため、急には逆向きにならず、なだらかに変わる。${infoIcon('align')}`,
       ]),
       near: li([
-        '上は軟鉄（不純物が少なく、やわらかい鉄）、下は鋼（針やカッターの刃など、炭素を含むかたい鉄）。',
-        '磁石を近づけると、どちらも磁石の向きに近い磁区が広がり、残りの向きも回ってそろう。鉄は磁石になり、引きつけられてくっつく。',
+        '磁石を近づけると、磁石の向きに近い磁区が広がり、残りの向きも回ってそろう。鉄は磁石になり、引きつけられてくっつく。',
+        '軟鉄（不純物が少なく、やわらかい鉄）でも、鋼（針やカッターの刃など、炭素を含むかたい鉄）でも、くっつく。違いは離した後に出る。',
         '磁石の N 極に近い端が S 極になる。磁石の S 極を近づければ逆になり、どちらの極でもくっつく。',
       ]),
-      away: li([
-        '軟鉄：磁区の境目が動きやすく、ほぼ元に戻る。磁石ではなくなる。電気を切ると力が消える電磁石の芯に使う。',
-        '鋼：中の細かい粒やひずみに境目が引っかかり、向きの一部がそろったまま残る。鋼そのものが磁石になる。',
+      // after the magnet has left
+      soft: li([
+        '軟鉄は磁区の境目が動きやすく、ほぼ元に戻る。磁石ではなくなる。',
+        'この性質は、電気を切ると力が消える電磁石の芯に使う。',
+        '「鋼」に切り替えると、離した後の違いが見える。',
+      ]),
+      steel: li([
+        '鋼では、中の細かい粒やひずみに磁区の境目が引っかかり、向きの一部がそろったまま残る。鋼そのものが磁石になる。',
+        '磁石でこすった針が方位磁針になるのは、そのため。',
         `永久磁石には、鋼よりさらに戻りにくい材料を使う。${infoIcon('domain')}`,
       ]),
     },
@@ -93,7 +99,9 @@ const TEXTS = {
         '1 回の操作で、①長さを半分に割り、②断面を縦横 2 つずつの 4 本に割り、③そのうち 1 本を 2 倍に拡大する。元の 8 分の 1 で、形は元と同じ。',
       ]),
       domains: li([
-        '矢印 1 本は、その場所にある非常に多くの原子の磁石をまとめた向き。磁石の中では、向きがそろっている。',
+        `矢印 1 本は、その場所にある非常に多くの原子の磁石をまとめた向き。同じ向きにそろった範囲を<b>磁区</b>（じく）という。${infoIcon('domain')}`,
+        'この磁石では、どこも同じ向き。割って小さくしても、向きは変わらない。',
+        '暗い線は、鉄をつくる結晶の粒の境目。割っていくと、1 つの粒の中だけになる。',
       ]),
       atoms: li([
         `球は鉄の原子、矢印は原子 1 個の磁石の向き。1 個 1 個が小さな磁石になっている。${infoIcon('align')}`,
@@ -113,7 +121,7 @@ const TEXTS = {
     },
     note: {
       magnet: '磁力線は、一様に磁化した棒磁石の式で計算。割れ目が開く間も計算し直す。',
-      domains: '全体が完全にそろった、理想的な磁石として表示。',
+      domains: '全体が完全にそろった、理想的な磁石として表示。粒の形は模式図。',
       atoms: 'およそ 10 nm より小さい鉄の粒は、実際には熱で全体の向きが変わり続け、磁石の向きを保てない。画面では向きを固定。',
       atom: '4 個は、ばらばらに離れた鉄の原子での数。鉄の固体では電子の一部が原子の間を動き回り、原子 1 個あたり電子約 2.2 個分の磁石になる。',
       electron: '球の大きさと光は絵。磁力線は、大きさのない磁石の式で計算。',
@@ -129,20 +137,20 @@ const TEXTS = {
     auto: (on) => (on ? 'とめる' : 'どんどん わる'),
     back: '1つ もどる',
     pause: (p) => (p ? 'うごかす' : 'とめて 見る'),
-    stages: { magnet: `ぼう${JISHAKU}`, domains: '中の 向き', atoms: `${GENSHI}の ならび`, atom: `${GENSHI} 1こ`, electron: `${DENSHI}の スピン` },
+    stages: { magnet: `ぼう${JISHAKU}`, domains: JIKU, atoms: `${GENSHI}の ならび`, atom: `${GENSHI} 1こ`, electron: `${DENSHI}の スピン` },
     ironLead: `${TETSU}は ${JISHAKU}に つくのに、${TETSU}と ${TETSU}は くっつかない。どうしてかな？ 中を 大きく して 見て みよう。${infoIcon('domain')}`,
     views: { cut: `${JISHAKU}を わる`, iron: `${TETSU}と ${JISHAKU}の ちがい` },
     iron: { iron: `ふつうの ${TETSU}`, magnet: JISHAKU, border: `${JIKU}の さかいめ`, near: `${JISHAKU}を 近づける`, away: `${JISHAKU}を はなす` },
     next: 'つぎへ',
     again: 'はじめから',
-    ironLbl: `${TETSU}の かけらの 長さ`,
+    ironLbl: (k) => `${{ iron: TETSU, soft: `やわらかい ${TETSU}`, steel: HAGANE }[k]}の かけらの 長さ`,
     ironSize: 'やく0.2 mm',
     borderLbl: 'さかいめを 大きく 見た ところ',
     borderSize: 'とても うすい',
     borderNote: `${GENSHI}が 100こより 多く ならぶ くらい`,
     aligned: (p) => `向きの そろい方 ${p}%`,
-    alignedTwo: (soft, steel) => `向きの そろい方<br />やわらかい ${TETSU} ${soft}%<br />${HAGANE} ${steel}%`,
-    metals: [`やわらかい ${TETSU}`, HAGANE],
+    metalLbl: `${TETSU}の しゅるい`,
+    metals: { soft: `やわらかい ${TETSU}`, steel: HAGANE },
     colours: `矢じるしと 色：小さな ${JISHAKU}の 向き`,
     ironText: {
       iron: li([
@@ -158,12 +166,15 @@ const TEXTS = {
         `さかいめが 動いても、玉は 動かない。向きだけが 順番に かわるんだ。`,
       ]),
       near: li([
-        `上は やわらかい ${TETSU}。下は ${HAGANE}。はりや カッターに 使う、かたい ${TETSU}だよ。`,
-        `${JISHAKU}を 近づけると、中の 向きが そろって、どちらも ${JISHAKU}に なる。だから くっつく！`,
+        `${JISHAKU}を 近づけると、中の 向きが そろって、${TETSU}も ${JISHAKU}に なる。だから くっつく！`,
+        `やわらかい ${TETSU}でも、${HAGANE}でも くっつくよ。${HAGANE}は、はりや カッターに 使う、かたい ${TETSU}。`,
       ]),
-      away: li([
-        `やわらかい ${TETSU}は、向きが ばらばらに もどる。もう ${JISHAKU}では ない。`,
-        `${HAGANE}は、向きが のこる。${JISHAKU}に なった！`,
+      soft: li([
+        `やわらかい ${TETSU}は、${JISHAKU}を はなすと、向きが ばらばらに もどる。もう ${JISHAKU}では ない。`,
+        `${HAGANE}だと どうなるかな？ 「${HAGANE}」を おして みよう。`,
+      ]),
+      steel: li([
+        `${HAGANE}は、${JISHAKU}を はなしても、向きが のこる。${JISHAKU}に なった！`,
       ]),
     },
     ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away'].map((k) => [k, k === 'border' ? `本物の さかいめでは、もっと たくさんの ${GENSHI}が ならんで、ゆっくり 回って いるよ。` : `${JIKU}の 形は、本物を もとに した 絵。本物は、${TETSU}に よって 形も 大きさも ちがうよ。`])),
@@ -192,7 +203,8 @@ const TEXTS = {
         '黄色い 矢じるしは 向きの しるし。本当に 何かが ながれて いるのでは ないよ。',
       ]),
       domains: li([
-        `矢じるしは、中の 小さな ${JISHAKU}の 向き。みんな 同じ 向きだね。`,
+        `矢じるしは、中の 小さな ${JISHAKU}の 向き。向きが そろって いる ところを「${JIKU}」と いうよ。${infoIcon('domain')}`,
+        `${JISHAKU}は、どこも 同じ 向き。わっても 向きは かわらないね。`,
       ]),
       atoms: li([
         `玉は ${TETSU}の ${GENSHI}。1こ 1こが 小さな ${JISHAKU}だよ。${infoIcon('align')}`,

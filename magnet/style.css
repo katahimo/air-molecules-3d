@@ -108,6 +108,13 @@
 #iron {
   margin-top: 12px;
 }
+#metalRow {
+  align-items: center;
+  margin-top: 10px;
+}
+#metalRow > .choices {
+  margin: 0;
+}
 #views {
   margin-bottom: 10px;
 }
@@ -160,12 +167,6 @@
   line-height: 1.5;
   white-space: nowrap;
   pointer-events: none;
-}
-#nameSoft {
-  transform: translate(-50%, -125%);
-}
-#nameSteel {
-  transform: translate(-50%, 25%);
 }
 #dimOther {
   color: #ffd45a;
