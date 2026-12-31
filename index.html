@@ -127,31 +127,36 @@
         display: flex;
         flex-direction: column;
         flex: 1;
-        padding: 16px 20px 20px;
+        padding: 16px 16px 16px 20px;
       }
-      .open {
+      .foot {
         display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 8px;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 12px;
         margin-top: auto;
-        padding: 11px 16px;
-        border-radius: 10px;
-        background: var(--ink);
-        color: #fff;
-        font-size: 15px;
-        font-weight: bold;
-        transition: background 0.18s;
       }
-      .open::after {
-        content: "→";
-        transition: transform 0.18s;
+      /* the whole card is the link; the arrow only shows that it leads somewhere */
+      .arrow {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        padding: 9px;
+        border-radius: 50%;
+        background: #f7e9e0;
+        color: var(--accent);
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transition:
+          background 0.18s,
+          color 0.18s;
       }
-      .card:is(:hover, :focus-visible) .open {
+      .card:is(:hover, :focus-visible) .arrow {
         background: var(--accent);
-      }
-      .card:is(:hover, :focus-visible) .open::after {
-        transform: translateX(4px);
+        color: #fff;
       }
       .shot {
         position: relative;
@@ -189,7 +194,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 2px 14px;
-        margin-bottom: 16px;
+        padding-bottom: 2px;
         font-size: 12.5px;
         color: var(--soft);
       }
@@ -317,7 +322,6 @@
         detail: {
           title: '分子モデル教材',
           all: 'すべて',
-          open: '3D モデルを開く',
           lead:
             '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。どのページも、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。',
           footer:
@@ -327,7 +331,6 @@
         easy: {
           title: '分子の もけい',
           all: 'ぜんぶ',
-          open: '3Dで 見てみよう',
           lead:
             '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。',
           footer:
@@ -376,8 +379,8 @@
           `<div class="shot"><img loading="lazy" src="${shot}.webp" alt="" width="800" height="500" />` +
           `<video src="${shot}.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>` +
           `<div class="about"><h2>${c.title}</h2><p>${c.text}</p>` +
-          `<div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div>` +
-          `<div class="open">${TEXTS[textMode].open}</div></div></a>`
+          `<div class="foot"><div class="tags">${c.tags.map((s) => `<span>${s}</span>`).join('')}</div>` +
+          `<svg class="arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14M10 3l6 6-6 6" /></svg></div></div></a>`
         );
       }
 
