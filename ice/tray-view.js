@@ -75,14 +75,18 @@ vec3 inside(vec3 p,vec3 d,float jit,float near){
 
 // Single bubbles just behind a cut face with the normal n: they lie on a few sheets, long along the growth of the ice, the end that froze last pointed.
 // px: size of a picture pixel in mm. rgb: light, a: share covered
-vec4 eggs(vec3 p,vec3 d,vec3 n,float px){ vec3 sum=vec3(0); float open=1.,s=.6*egg.x*egg.y; vec3 side=vec3(n.z,0,-n.x);
+vec4 eggs(vec3 p,vec3 d,vec3 n,float px){ vec3 sum=vec3(0); float open=1.,s=.6*egg.x*egg.y; bool thread=egg.y>6.; vec3 side=vec3(n.z,0,-n.x);
   for(int k=0;k<SHEETS;k++){ vec3 q=p+d*(DEEP*(float(k)+.5)/float(SHEETS))/max(-dot(d,n),.2); vec2 c=cell(q); if(c.r>now||wall(q)>-.1||q.y>top(q.xz)) continue;
-    float many=c.g*DEEP/float(SHEETS)*s*s/(.75*egg.x*egg.x*egg.y); if(many<.002) continue;
-    vec3 g=growth(q,.5); vec2 u=vec2(dot(g,side),g.y); float flat_=length(u); u/=max(flat_,1e-3); float len=egg.x*mix(1.,egg.y,flat_); // seen from the end it is round
+    float many=c.g*DEEP/float(SHEETS)*s*s/((thread?.98:.75)*egg.x*egg.x*egg.y); if(many<.002) continue;
+    vec3 g=growth(q,thread?1.5:.5); vec2 u=vec2(dot(g,side),g.y); float flat_=length(u); u/=max(flat_,1e-3); vec2 along=u; float len=egg.x*mix(1.,egg.y,flat_); // seen from the end it is round
     vec2 a=vec2(dot(q,side),q.y)/s,i=floor(a);
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 h=vec3(i+vec2(x,y),float(k)*9.+n.x*4.); if(hash(h+3.7)>many) continue;
       vec2 v=(i+vec2(x,y)+vec2(hash(h+11.3),hash(h+23.9))-a)*-s; float z=.6+.8*hash(h+31.1);
-      float l=dot(v,u)/(len*.5*z),w=dot(v,vec2(-u.y,u.x))/(egg.x*.5*z*(1.-.35*l)); float m=sqrt(l*l+w*w); float edge=px/(egg.x*z);
+      if(thread){ float far=length(v); if(far>.5*egg.x*egg.y*z||abs(dot(v,vec2(-along.y,along.x)))>egg.x+.45*far) continue; // cannot reach here
+        g=growth(q-.5*(side*v.x+vec3(0,v.y,0)),1.5); u=vec2(dot(g,side),g.y); flat_=length(u); u/=max(flat_,1e-3); len=egg.x*mix(1.,egg.y,flat_); } // the direction half way to its middle: it bends with the way the ice grew
+      float half_=egg.x*.5*z,l=dot(v,u),w=dot(v,vec2(-u.y,u.x))/half_;
+      if(thread) l=sign(l)*max(abs(l)-max(min(len*.5*z,s)-half_,0.),0.)/half_; // a pipe of even width with round ends
+      else { l/=len*.5*z; w/=1.-.35*l; } float m=sqrt(l*l+w*w); float edge=px/(egg.x*z);
       float in_=1.-smoothstep(1.-edge,1.+edge,m); if(in_<=0.) continue;
       // light bends at the rim; the middle lets the ice behind shine through
       float up=clamp(w*u.x*sign(u.x+1e-4)+l*u.y,-1.,1.); float rim=smoothstep(.25,.95,m); float cover=in_*(.35+.6*rim);
