@@ -10,6 +10,7 @@ const JISHAKU = r('磁石', 'じしゃく');
 const GENSHI = r('原子', 'げんし');
 const DENSHI = r('電子', 'でんし');
 const TETSU = r('鉄', 'てつ');
+const HAGANE = r('鋼', 'はがね');
 const JIKU = r('磁区', 'じく');
 const LINES = r('磁力線', 'じりょくせん');
 
@@ -27,10 +28,10 @@ const TEXTS = {
     stages: { magnet: '棒磁石', domains: '中の向き', atoms: '原子の並び', atom: '原子 1 個', electron: '電子のスピン' },
     ironLead: `鉄は磁石につくのに、鉄どうしはくっつかない。中の小さな磁石の向きを見ると、理由が分かる。${infoIcon('domain')}`,
     views: { cut: '磁石を割る', iron: '鉄と磁石の違い（磁区）' },
-    iron: { iron: 'ふつうの鉄', magnet: '磁石', border: '磁区の境目', near: '鉄に磁石を近づける', away: '磁石を離す' },
+    iron: { iron: 'ふつうの鉄', magnet: '磁石', border: '磁区の境目', near: '鉄に磁石を近づける', away: '軟鉄から離す', steel: '鋼から離す' },
     next: '次へ',
     again: '最初から',
-    ironLbl: '鉄の小片の長さ',
+    ironLbl: (k) => `${k === 'steel' ? '鋼' : k === 'away' ? '軟鉄' : '鉄'}の小片の長さ`,
     ironSize: '約 0.2 mm',
     borderLbl: '磁区の境目の厚さ',
     borderSize: '数十 nm',
@@ -55,15 +56,21 @@ const TEXTS = {
       ]),
       near: li([
         '磁石を近づけると、磁石の向きに近い磁区が広がり、反対向きの磁区が狭くなる。',
-        '最後は、残りの向きも回ってそろう。鉄は一時的に磁石になり、引きつけられてくっつく。',
+        '最後は、残りの向きも回ってそろう。鉄は磁石になり、引きつけられてくっつく。',
         '磁石の N 極に近い端が S 極になる。磁石の S 極を近づければ逆になり、どちらの極でもくっつく。',
       ]),
       away: li([
-        '磁石を離すと、磁区の境目がほぼ元に戻り、鉄は磁石ではなくなる。',
-        '鉄くぎなどのやわらかい鉄は戻りやすい。戻らずに残る分もあり、こすったくぎが弱い磁石になるのはそのため。',
+        '離した後にどうなるかは、鉄の種類で決まる。軟鉄（不純物が少なく、やわらかい鉄）では、磁区の境目が動きやすい。',
+        '磁石を離すと境目がほぼ元に戻り、磁石ではなくなる。わずかに残る分もある。',
+        'この性質は、電気を切ると力が消える電磁石の芯に使われる。',
+      ]),
+      steel: li([
+        '鋼（針・カッターの刃・ドライバーなど、炭素を含むかたい鉄）は、磁石を離しても向きの一部がそろったまま残る。鋼そのものが磁石になる。',
+        '鋼の中の細かい粒やひずみに磁区の境目が引っかかり、元の位置に戻れない。',
+        `永久磁石は、さらに戻りにくい材料。強く熱したり、逆向きの強い磁石を近づけたりすると、向きは乱れる。${infoIcon('domain')}`,
       ]),
     },
-    ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away'].map((k) => [k, k === 'border' ? '境目の厚さは縮めて表示。実際には、この 10 倍以上の数の原子をかけて回る。' : `磁区の形は、鉄でよく見られる縞模様をもとにした模式図。実際の形と大きさ（多くは 0.01〜0.1 mm）は試料で変わる。${k === 'near' || k === 'away' ? '近づける磁石の大きさは縮めて表示。' : ''}`])),
+    ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away', 'steel'].map((k) => [k, k === 'border' ? '境目の厚さは縮めて表示。実際には、この 10 倍以上の数の原子をかけて回る。' : `磁区の形は、鉄でよく見られる縞模様をもとにした模式図。実際の形と大きさ（多くは 0.01〜0.1 mm）は試料で変わる。${['near', 'away', 'steel'].includes(k) ? '近づける磁石の大きさは縮めて表示。' : ''}${k === 'steel' ? '残る割合は例で、鋼の種類・形・磁石の強さで変わる。' : ''}`])),
     linesLbl: '磁力線',
     compassLbl: '方位磁針を並べる',
     glassLbl: '磁石の中を透かす',
@@ -128,10 +135,10 @@ const TEXTS = {
     stages: { magnet: `ぼう${JISHAKU}`, domains: '中の 向き', atoms: `${GENSHI}の ならび`, atom: `${GENSHI} 1こ`, electron: `${DENSHI}の スピン` },
     ironLead: `${TETSU}は ${JISHAKU}に つくのに、${TETSU}と ${TETSU}は くっつかない。どうしてかな？ 中を 大きく して 見て みよう。${infoIcon('domain')}`,
     views: { cut: `${JISHAKU}を わる`, iron: `${TETSU}と ${JISHAKU}の ちがい` },
-    iron: { iron: `ふつうの ${TETSU}`, magnet: JISHAKU, border: `${JIKU}の さかいめ`, near: `${JISHAKU}を 近づける`, away: `${JISHAKU}を はなす` },
+    iron: { iron: `ふつうの ${TETSU}`, magnet: JISHAKU, border: `${JIKU}の さかいめ`, near: `${JISHAKU}を 近づける`, away: `やわらかい ${TETSU}から はなす`, steel: `${HAGANE}から はなす` },
     next: 'つぎへ',
     again: 'はじめから',
-    ironLbl: `${TETSU}の かけらの 長さ`,
+    ironLbl: (k) => `${k === 'steel' ? HAGANE : TETSU}の かけらの 長さ`,
     ironSize: 'やく0.2 mm',
     borderLbl: 'さかいめを 大きく 見た ところ',
     borderSize: 'とても うすい',
@@ -156,11 +163,15 @@ const TEXTS = {
         `向きが そろうと、${TETSU}も ${JISHAKU}に なる。だから くっつく！`,
       ]),
       away: li([
-        `${JISHAKU}を はなすと、向きは また ばらばらに もどる。`,
-        `少しだけ そろった まま のこる ことも あるよ。${JISHAKU}で こすった くぎが ${JISHAKU}に なるのは、そのため。`,
+        `やわらかい ${TETSU}は、${JISHAKU}を はなすと、向きが また ばらばらに もどる。`,
+        `だから、もう ${JISHAKU}では ない。かたい ${TETSU}だと どうかな？`,
+      ]),
+      steel: li([
+        `${HAGANE}は、はりや カッターの はに 使う、かたい ${TETSU}。`,
+        `${JISHAKU}を はなしても、向きが のこる。${HAGANE}が ${JISHAKU}に なった！`,
       ]),
     },
-    ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away'].map((k) => [k, k === 'border' ? `本物の さかいめでは、もっと たくさんの ${GENSHI}が ならんで、ゆっくり 回って いるよ。` : `${JIKU}の 形は、本物を もとに した 絵。本物は、${TETSU}に よって 形も 大きさも ちがうよ。`])),
+    ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away', 'steel'].map((k) => [k, k === 'border' ? `本物の さかいめでは、もっと たくさんの ${GENSHI}が ならんで、ゆっくり 回って いるよ。` : `${JIKU}の 形は、本物を もとに した 絵。本物は、${TETSU}に よって 形も 大きさも ちがうよ。`])),
     linesLbl: LINES,
     compassLbl: `${r('方位磁針', 'ほういじしん')}を ならべる`,
     glassLbl: `${JISHAKU}の 中を 見る`,

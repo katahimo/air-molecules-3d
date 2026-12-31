@@ -78,8 +78,10 @@ export const SCENES = {
   magnet: { magnet: 1, near: 0, close: 0 },
   border: { magnet: 0, near: 0, close: 1 },
   near: { magnet: 0, near: 1, close: 0 },
-  away: { magnet: 0, near: 0, close: 0 },
+  away: { magnet: 0, near: 0, close: 0 }, // soft iron: the domains go back
+  steel: { magnet: 0, near: 1, close: 0 }, // the magnet touches it and leaves again, and part of the order stays
 };
+const KEPT = 0.53; // the order that stays in steel: about half of the directions add up
 const SECONDS = { magnet: 2.4, near: 4.5, close: 1.8 };
 const OTHER = 1.5; // half the length of the magnet that comes near
 
@@ -87,6 +89,9 @@ export class Iron {
   constructor(scene) {
     this.now = { ...SCENES[scene] };
     this.scene = scene;
+    this.touched = false; // the steel, by the magnet
+    this.kept = 0; // 0..1, whether the order stays | alone: the field lines of the steel after the magnet has left
+    this.alone = 0;
     this.uniforms = {
       order: { value: 0 },
       gAt: { value: GRAINS.map((g) => new THREE.Vector3(...g.at)) },
@@ -111,14 +116,19 @@ export class Iron {
   }
   // time only passes while the page is not paused; eye: the camera
   frame(dt, time, eye) {
-    const to = SCENES[this.scene];
+    const steel = this.scene === 'steel';
+    this.touched = steel && (this.touched || this.now.near === 1);
+    const to = this.touched ? SCENES.away : SCENES[this.scene];
     for (const k of Object.keys(to)) this.now[k] += THREE.MathUtils.clamp(to[k] - this.now[k], -dt / SECONDS[k], dt / SECONDS[k]);
     const { magnet, near, close } = this.now;
+    const left = this.touched && near <= 0.02;
+    this.kept = this.touched ? 1 : Math.max(0, this.kept - dt / 2);
+    this.alone = THREE.MathUtils.clamp(this.alone + (left ? dt : -2 * dt), 0, 1);
     const come = smooth(near / 0.7);
     const pull = smooth((near - 0.75) / 0.25); // the iron is drawn to the magnet
     const pole = -0.5 - 7 * (1 - come);
     const x = THREE.MathUtils.lerp(0, 2.6, come) - 1.1 * pull;
-    const order = Math.max(smooth(magnet), 0.8 * smooth((near - 0.25) / 0.5));
+    const order = Math.max(smooth(magnet), 0.8 * smooth((near - 0.25) / 0.5), KEPT * smooth(this.kept));
     this.order = order;
     this.uniforms.order.value = order;
     const zoom = smooth(close);
@@ -131,7 +141,7 @@ export class Iron {
     this.block.scale.setScalar(1 + 3 * zoom);
     setOpacity(this.block, a);
     this.block.children[0].material.depthWrite = a > 0.95;
-    this.poles.letters(a * smooth((order - 0.55) / 0.35));
+    this.poles.letters(a * smooth((order - 0.4) / 0.35));
     if (a > 0.01) this.setArrows(x, eye);
     this.other.position.x = pole - OTHER;
     this.other.opacity(smooth(near * 5), 1);
@@ -144,7 +154,7 @@ export class Iron {
     // the field outside: of the magnet that comes, with the iron that has become one, or of the magnet alone
     const iron = { x, y: 0, z: 0, half: HALF, side: SIDE, strength: order, rings: 4 };
     if (near > 0.02) return { name: `near${near.toFixed(2)}`, magnets: [{ x: pole - OTHER, y: 0, z: 0, half: OTHER, side: SIDE, rings: 4 }, { ...iron, quiet: true }], iron, opacity: smooth(near * 4) };
-    return { name: 'magnet', magnets: [{ ...iron, strength: 1 }], iron, opacity: a * smooth(magnet * 2 - 1) };
+    return { name: 'magnet', magnets: [{ ...iron, strength: 1 }], iron, opacity: a * Math.max(smooth(magnet * 2 - 1), 0.6 * smooth(this.alone)) };
   }
   setArrows(x, eye) {
     const e = [eye.x / this.scale - x, eye.y / this.scale, eye.z / this.scale];

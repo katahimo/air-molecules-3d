@@ -56,7 +56,7 @@ function refreshLabels() {
 }
 function readIron(t) {
   const border = app.iron === 'border';
-  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl);
+  show($('sizeLbl'), border ? t.borderLbl : t.ironLbl(app.iron));
   show($('size'), border ? t.borderSize : t.ironSize);
   show($('note'), border ? t.borderNote : '');
   show($('cuts'), border ? '' : t.aligned(Math.round(100 * Math.max(0, alignment(ironOrder())))));
