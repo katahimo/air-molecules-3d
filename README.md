@@ -11,7 +11,7 @@
 | [air_quiz.html](air_quiz.html) | 予想問題。1 辺 10 nm の箱に入る空気の分子の数を予想する。一覧には載せず、直リンクで開く |
 | [air_molecules.html](air_molecules.html) | 空気分子モデル 3D。窒素 22・酸素 5・水 1 分子。床を 2 m × 2 m に広げた箱（`?box=wide`）では、同じ密度で窒素 84・酸素 23・水 4・アルゴン 1 分子。二酸化炭素を 1 個加えられる（`?co2=1`、実際の濃度より濃い）。温度・再生速度・分子の大きさを変更でき、速さの分布をマクスウェル・ボルツマン分布と比較する |
 | [water_states.html](water_states.html) | 氷・水・水蒸気の分子モデル 3D。氷 Ih（−10 ℃）、液体の水（25 ℃）、水蒸気（100 ℃・1 気圧）の分子の配置と運動を比較する。「温度で変化させる」モードでは、同じ 240 分子を温度スライダー（−273.15〜200 ℃）で氷・水・水蒸気へ連続して変化させる（`?view=morph` で直接開く）。氷の振動は、絶対零度でも零点振動が残る「量子力学」と、完全に止まる「古典力学」を切り替えられる。「空気中で蒸発」モードでは、空気の分子がぶつかる常温の水の蒸発を観察する（`?view=evap`）。「過冷却」モードでは、0 ℃ 以下でも液体の水が、核をきっかけに一気に凍る様子を見る（`?view=cool`） |
-| [ice_growth.html](ice_growth.html) | 水が凍るしくみ 3D。冷たいステンレスの原子に触れた水が凍る様子から、「引いて見る」で製氷皿の 1 マス（4 分の 1 の断面）まで連続して見る。「近づいて見る」で、その時の氷と水の境目の分子まで拡大する。凍る速さと時間、体積の増加による盛り上がりは計算で求める。`?view=tray` で製氷皿だけを開く。氷と水の分子は同じ色で表し、`?mark=ice` で氷の分子を光らせる。分子はガラス玉のように描き、`?look=solid` で不透明な玉にする。`?stats` を付けると fps を表示する |
+| [ice_growth.html](ice_growth.html) | 水が凍るしくみ 3D。冷たいステンレスの原子に触れた水が凍る様子から、「引いて見る」で製氷皿の 1 マス（4 分の 1 の断面）まで連続して見る。「近づいて見る」で、その時の氷と水の境目の分子まで拡大する。凍る速さと時間、体積の増加による盛り上がりは計算で求める。`?view=tray` で製氷皿だけを開く。氷と水の分子は同じ色で表し、`?mark=ice` で氷の分子を光らせる。`?stats` を付けると fps を表示する |
 | [circuit.html](circuit.html) | 自由電子が見える回路 3D（試作）。電池・豆電球・スイッチ・導線で回路を組み、自由電子の流れと、導線のまわりを通るエネルギーの流れを観察する。「電池の中」では乾電池の化学変化を、「豆電球の中」ではフィラメントが光るしくみを、「電圧と抵抗」では細い銅線の条件を変えたときの自由電子の流れを粒子で表す |
 | [magnet.html](magnet.html) | 磁石を割っていくと 3D。4 cm の棒磁石を半分に割り、縦に 4 本に割って、1 本を拡大することを 26 回くり返し、磁区・鉄の原子の並び・原子 1 個を経て、電子のスピンに着く。磁力線は、割れ目が開く間も計算し直す。消しゴムから水の分子まで 15 種類の身近なものを、寸法線を付けて同じ縮尺で並べる。`?stage=domains`（`magnet`・`atoms`・`atom`・`electron`）または `?cuts=9` で途中から開く |
 
@@ -58,6 +58,12 @@ http://localhost:8000/ を開く。
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
 - ライブラリは import map で unpkg から読み込む
 - air_quiz.html は 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/`、magnet.html は `magnet/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+
+### common/ の構成
+
+| ファイル | 内容 |
+|---|---|
+| `atoms.js` | 原子の球の材質と「分子を透明にする」スイッチ（説明文を含む）。`air_molecules.html`・`water/`・`ice/` が使う。スイッチの選択は localStorage（キー `airModelClear`）に保存され、3 ページで共有される。`?look=clear` で透明、`?look=solid` で不透明 |
 
 ### water/ の構成
 
@@ -121,7 +127,7 @@ http://localhost:8000/ を開く。
 
 `ice/format.js`・`water/physics.js` も使う。
 
-`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
+`common/`・`air/`・`circuit/`・`water/`・`ice/`・`magnet/` のファイルを変えたら `npm run stamp` を実行する。`air_molecules.html`・`circuit.html`・`water_states.html`・`ice_growth.html`・`magnet.html` の読み込み先に中身から作った番号（`?v=…`）が付き、公開直後に新しいページと古いスクリプトが混ざるのを防ぐ。忘れると `npm test` が失敗する。
 
 ## 検査
 
@@ -193,7 +199,7 @@ ice_growth.html
 - 厚い氷と水の境目に近づいた場面（`WallSim` の `base`）は、氷のある状態から始め、早回しの倍率を成長が遅い分だけ上げる
 - 製氷皿（`freeze`）は 1 マスの 4 分の 1 をエンタルピー法で計算する。ステンレスは一定の温度、水は 0 ℃ から始まり、上の面は断熱とする
 - 式と計算の一致、体積の増加（9.05 %）はテストで確かめる
-- 泡・光・金属の結晶の粒は絵
+- 製氷皿の泡の量と太さ（`ice/bubbles.js`）は、溶けた空気の拡散と泡の成長を別に計算した表。方法と限界は [docs/ice-bubbles.md](docs/ice-bubbles.md)。1 個ずつの位置・光・金属の結晶の粒は絵
 
 magnet.html
 

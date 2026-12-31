@@ -1,5 +1,6 @@
 // Entry point: controls, readouts and the animation loop.
 import * as THREE from 'three';
+import { clearSwitch } from '../common/atoms.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
 import { DENSE_MAX_PS, TEXT_MODE_KEY, app } from './state.js';
 import { formatC } from './format.js';
@@ -233,6 +234,7 @@ function setQuantum(on) {
 for (const b of motionButtons) b.addEventListener('click', () => setQuantum(b.dataset.quantum === '1'));
 setQuantum(true);
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
+clearSwitch(document.getElementById('clear'));
 ui.mark.addEventListener('change', () => stage.setMarks(ui.mark.checked));
 
 function setView(next) {

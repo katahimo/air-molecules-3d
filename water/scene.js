@@ -1,19 +1,22 @@
 // 3D rendering: turns the state of a simulation into a picture and never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { atomMaterial, atomMesh } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
 import { AIR, EVAP_H, EVAP_W, N_AIR, N_FILM } from './evap-sim.js';
 
 const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
-const matO = new THREE.MeshStandardMaterial({ color: 0xd42020, roughness: 0.35 });
-const matH = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.45 });
+// the panels to compare have a light background; on the dark stages the colours are given to each ball
+const matO = atomMaterial({ color: 0xd42020, roughness: 0.35, onLight: true });
+const matH = atomMaterial({ color: 0xf4f4f4, roughness: 0.45, onLight: true });
+const stageO = atomMaterial({ roughness: 0.35 });
+const stageH = atomMaterial({ roughness: 0.45 });
 
 function makeMolecules(scene, sim, materialO, materialH) {
-  const meshO = new THREE.InstancedMesh(sphereGeo, materialO, sim.n);
-  const meshH = new THREE.InstancedMesh(sphereGeo, materialH, sim.n * 2);
-  meshO.frustumCulled = meshH.frustumCulled = false; // the cached bounds do not follow moving instances
+  const meshO = atomMesh(sphereGeo, materialO, sim.n);
+  const meshH = atomMesh(sphereGeo, materialH, sim.n * 2);
   scene.add(meshO, meshH);
   const m4 = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -209,12 +212,7 @@ export function makeStage(sim) {
     gridPos.needsUpdate = true;
   }
 
-  const { meshO, meshH, update } = makeMolecules(
-    scene,
-    sim,
-    new THREE.MeshStandardMaterial({ roughness: 0.35 }),
-    new THREE.MeshStandardMaterial({ roughness: 0.45 })
-  );
+  const { meshO, meshH, update } = makeMolecules(scene, sim, stageO, stageH);
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), marked.length * TRAIL);
   trail.frustumCulled = false;
   scene.add(trail);
@@ -329,16 +327,11 @@ export function makeEvapStage(sim) {
   lid.position.set(w / 2, h + 0.006, w / 2);
   scene.add(box, lid);
 
-  const water = makeMolecules(
-    scene,
-    { n: N_FILM, pos: sim.pos, quat: sim.quat },
-    new THREE.MeshStandardMaterial({ roughness: 0.35 }),
-    new THREE.MeshStandardMaterial({ roughness: 0.45 })
-  );
-  const air = new THREE.InstancedMesh(sphereGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), 2 * N_AIR);
+  const water = makeMolecules(scene, { n: N_FILM, pos: sim.pos, quat: sim.quat }, stageO, stageH);
+  const air = atomMesh(sphereGeo, stageO, 2 * N_AIR);
   AIR.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: VAPOR }), DOTS);
-  air.frustumCulled = trail.frustumCulled = false;
+  trail.frustumCulled = false;
   scene.add(air, trail);
 
   let dots = []; // { p, born }, oldest first
@@ -430,7 +423,7 @@ export function makeCoolStage(sim) {
   const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, L, L)), new THREE.LineBasicMaterial({ color: 0xd8ecff }));
   box.position.setScalar(L / 2);
   scene.add(box);
-  const water = makeMolecules(scene, sim, new THREE.MeshStandardMaterial({ roughness: 0.35 }), new THREE.MeshStandardMaterial({ roughness: 0.45 }));
+  const water = makeMolecules(scene, sim, stageO, stageH);
   const warm = new THREE.Color(0x12303c);
   const cold = new THREE.Color(0x0a1a4a);
   const iceO = new THREE.Color(0x4fc3ff);

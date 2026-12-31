@@ -1,4 +1,5 @@
 // Entry point: controls, readouts and the animation loop.
+import { clearSwitch } from '../common/atoms.js';
 import { TOPICS, topicTitle } from './info.js';
 import { showValues } from './dialog.js';
 import { length } from './format.js';
@@ -33,13 +34,12 @@ function refreshLabels() {
   $('speed').innerHTML = speeds.map(([v, label, on]) => `<button type="button" data-speed="${v}" aria-pressed="${on}">${label}</button>`).join('');
   $('size').innerHTML = SIZES.map(([v, n]) => `<option value="${v}"${v === `${app.size}` ? ' selected' : ''}>${t.size(n)}</option>`).join('');
   $('temps').innerHTML = STEEL[app.view].map((c) => `<button type="button" data-steel="${c}" aria-pressed="${c === app.steelC[app.view]}">−${-c} ℃</button>`).join('');
-  for (const key of ['glass', 'mark'])
-    $(key).innerHTML = [key === 'glass', key !== 'glass'].map((on) => `<button type="button" data-on="${on ? 1 : ''}" aria-pressed="${on === app[key]}">${t[key](on)}</button>`).join('');
+  $('mark').innerHTML = [false, true].map((on) => `<button type="button" data-mark="${on ? 1 : ''}" aria-pressed="${on === app.mark}">${t.mark(on)}</button>`).join('');
   $('stageText').innerHTML = t.text[phase];
   $('stageNote').innerHTML = t.note[phase];
   for (const el of document.querySelectorAll('[data-fast]')) el.textContent = t.times(app.fast * (sim?.boost ?? 1));
   $('out').hidden = app.view === 'tray';
-  $('glassRow').hidden = $('markRow').hidden = $('sizeCtl').hidden = $('smallCtl').hidden = !near;
+  $('markRow').hidden = $('sizeCtl').hidden = $('smallCtl').hidden = $('clearCtl').hidden = !near;
   $('seekRow').hidden = phase !== 'tray';
 }
 function setPhase(next) {
@@ -161,14 +161,16 @@ $('size').addEventListener('change', () => {
   app.size = $('size').value.split(',').map(Number);
   restart();
 });
-for (const key of ['glass', 'mark'])
-  $(key).addEventListener('click', (e) => {
-    const b = e.target.closest('[data-on]');
-    if (!b) return;
-    app[key] = Boolean(b.dataset.on);
-    if (app.paused && !zoom.isOpen()) run(0, 0); // show it in the picture that stands still
-    refreshLabels();
-  });
+// show a change in the picture that stands still
+const redraw = () => app.paused && !zoom.isOpen() && run(0, 0);
+$('mark').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mark]');
+  if (!b) return;
+  app.mark = Boolean(b.dataset.mark);
+  redraw();
+  refreshLabels();
+});
+clearSwitch($('clear'), redraw);
 $('small').addEventListener('change', () => {
   app.small = $('small').checked;
 });
