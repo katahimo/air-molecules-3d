@@ -1,5 +1,6 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
 import { CLEAR_TEXT } from '../common/atoms.js';
+import { BACK_TEXT } from '../common/backdrop.js';
 import { DENSE_MAX_PS, app, tooFast } from './state.js';
 import { fmt, formatJaNumber } from '../common/format.js';
 
@@ -72,7 +73,7 @@ const TEXTS = {
       '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
       '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。' +
       `計算方法${infoIcon('model')}`,
-    backLbl: '背景を白にする（投影・明るい部屋向け）',
+    backLbl: BACK_TEXT.detail,
     markLbl: '3 分子に印をつけて追跡',
     markKey: '目印に色をつけた水分子。ほかの分子と同じ水',
     targetLbl: '設定温度',
@@ -198,7 +199,7 @@ const TEXTS = {
       '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
       '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
       `この モデルの きまり${infoIcon('model')}`,
-    backLbl: 'はいけいを 白く する',
+    backLbl: BACK_TEXT.easy,
     markLbl: '3この つぶに 色を つけて 追いかける',
     markKey: '目じるしに 色を つけた 水の つぶ。ほかの つぶと 同じ 水',
     targetLbl: '目標の 温度',

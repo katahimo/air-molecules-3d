@@ -337,6 +337,9 @@
         left: 50%;
         transform: translateX(-50%);
         font-size: 12px;
+        color: #c9dcea;
+      }
+      .lightBack #hint {
         color: #555;
       }
     </style>
@@ -347,6 +350,7 @@
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./air/sim.js": "./air/sim.js?v=4e13b6eb",
           "./common/atoms.js": "./common/atoms.js?v=7a5a715e",
+          "./common/backdrop.js": "./common/backdrop.js?v=49877618",
           "./common/format.js": "./common/format.js?v=de67bd8e",
           "./common/page.js": "./common/page.js?v=c7c036ac"
         }
@@ -433,6 +437,9 @@
         ><span class="info" data-info="molecule" tabindex="0"></span>
       </div>
       <div class="ctrl check">
+        <input id="whiteBack" type="checkbox" /><label for="whiteBack" data-t="backLbl"></label>
+      </div>
+      <div class="ctrl check">
         <input id="thermostat" type="checkbox" checked /><label for="thermostat" data-t="thermoLbl"></label
         ><span class="info" data-info="thermo" tabindex="0"></span>
       </div>
@@ -472,6 +479,7 @@
     <script type="module">
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { BACK_TEXT, WHITE, backdropSwitch, onLight, tint } from './common/backdrop.js';
       import { CLEAR_NOTE, CLEAR_TEXT, atomMaterial, clearSwitch, drawAtoms, showLayers } from './common/atoms.js';
       import { fillTexts, firstTextMode, onTextMode } from './common/page.js';
       import { AirSim, DRIFT_T, DT, KB as KB_SIM, quantumExcess } from './air/sim.js';
@@ -619,6 +627,7 @@
           speedLbl: '再生速度',
           sizeLbl: '分子の大きさ（実寸比、変更でリセット）',
           clearLbl: CLEAR_TEXT.detail,
+          backLbl: BACK_TEXT.detail,
           thermoLbl: '温度を設定値に保持（出た熱を外へ逃がす）',
           reset: 'リセット',
           distTitle: '全分子の速さの分布（実寸）',
@@ -681,6 +690,7 @@
           speedLbl: 'スローモーション',
           sizeLbl: 'つぶの 大きさ',
           clearLbl: CLEAR_TEXT.easy,
+          backLbl: BACK_TEXT.easy,
           thermoLbl: '温度を いつも 同じに たもつ',
           reset: 'はじめから',
           distTitle: 'つぶの 速さの グラフ',
@@ -1387,7 +1397,7 @@
 
       // ---- three.js ----
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xf4f2ec);
+      scene.background = tint(new THREE.Color(), 0x0a2b42, WHITE);
 
       const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 50);
 
@@ -1475,7 +1485,9 @@
       const boxGeo = new THREE.BoxGeometry(1, 1, 1);
       const boxView = new THREE.Group(); // scaled to the box size
       scene.add(boxView);
-      boxView.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 })));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial());
+      tint(edges.material.color, 0xd8ecff, 0x222222);
+      boxView.add(edges);
       boxView.add(
         new THREE.Mesh(
           boxGeo,
@@ -1484,7 +1496,7 @@
       );
 
       const atomMaterials = Object.fromEntries(
-        Object.entries(ATOMS).map(([el, a]) => [el, atomMaterial({ color: a.color, roughness: 0.35, metalness: 0.05, onLight: true })])
+        Object.entries(ATOMS).map(([el, a]) => [el, atomMaterial({ color: a.color, roughness: 0.35, metalness: 0.05, onLight })])
       );
       const unitSphere = new THREE.SphereGeometry(1, 32, 24);
 
@@ -1551,6 +1563,7 @@
         refreshLabels();
       });
       clearSwitch(document.getElementById('clear'));
+      backdropSwitch(document.getElementById('whiteBack'));
       ui.thermostat.addEventListener('change', () => {
         sim.thermostat = ui.thermostat.checked;
       });

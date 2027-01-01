@@ -2,6 +2,7 @@
 // Thickness and time come from growth.js. Everything here is a picture: one ray per pixel through water and ice, cut open at the plane z = 0.
 // Lengths in the shader are in units of the camera distance, so the picture works at every scale.
 import * as THREE from 'three';
+import { onLight } from '../common/backdrop.js';
 import { makeLayer } from './layer.js';
 
 const STEEL = 1.1e-3; // m
@@ -9,6 +10,7 @@ const GRAIN = 25e-6; // m
 const FRAG = `
 precision highp float;
 uniform vec2 res; uniform vec3 ro; uniform mat3 cam; uniform float tanHalf;
+uniform float light;  // 1 = white background
 uniform float H;      // thickness of the ice
 uniform float X;      // distance from the steel to x = 0
 uniform float HX;     // front of the ice: H - X, exact also where both are huge
@@ -52,7 +54,7 @@ vec3 inside(vec3 p,vec3 d,float jit){
     float f=front(c.yz); vec3 nf=normalize(vec3(1.,-(front(c.yz+vec2(e,0))-f)/e*1.6,-(front(c.yz+vec2(0,e))-f)/e*1.6));
     if(dot(nf,d)>0.) nf=-nf; float fr=pow(1.-abs(dot(nf,d)),3.);
     glint=room(reflect(d,nf))*(.05+.38*fr)+vec3(.35,.6,.75)*.10; }
-  vec3 col=steel?plate(p+d*len,vec3(1,0,0),d)*vec3(.72,.86,.95):room(d)*.4;
+  vec3 col=steel?plate(p+d*len,vec3(1,0,0),d)*vec3(.72,.86,.95):mix(room(d)*.4,vec3(1.15,1.2,1.25),light);
   float depth=min(len,9.); // tint: stronger than in reality at this size
   col*=exp(-vec3(.42,.13,.07)*min(depth,4.)); col+=vec3(.012,.055,.095)*(1.-exp(-min(depth,4.)*.7))*.7;
   col=mix(col,col+glint,cross_?1.:0.);
@@ -67,7 +69,7 @@ vec3 inside(vec3 p,vec3 d,float jit){
       sum+=tr*(1.-k)*lit; tr*=k; }
     col=col*tr+sum; }
   // the wall of ice runs on into the dark of the water
-  if(s0<.5) col=mix(vec3(.012,.055,.12),col,exp(-.75*max((cross_?tc:len)-.25,0.)));
+  if(s0<.5) col=mix(mix(vec3(.012,.055,.12),vec3(.5,.85,1.15),light),col,exp(-.75*max((cross_?tc:len)-.25,0.)));
   return col; }
 
 void main(){
@@ -88,6 +90,7 @@ export function makeMacro(canvas) {
   const uniforms = Object.fromEntries(
     Object.entries({ res: new THREE.Vector2(), ro: new THREE.Vector3(), cam: new THREE.Matrix3(), tanHalf: 0, H: 0, X: 0, HX: 0, W: 0, grain: 0, zoom: new THREE.Vector2(), cloudy: 0 }).map(([k, value]) => [k, { value }])
   );
+  uniforms.light = onLight;
   const layer = makeLayer(canvas, new THREE.ShaderMaterial({ uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   const u = (k) => uniforms[k].value;
   return {

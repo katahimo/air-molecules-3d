@@ -3,6 +3,7 @@ import { makeCompare } from '../common/compare.js';
 import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
+import { backdropSwitch } from '../common/backdrop.js';
 import { LIVE, TOPICS, topicBody, topicTitle } from './info.js';
 import { length } from '../common/format.js';
 import { PS_PER_SECOND, camera, controls, follow, pixels, render, run, setup, sim } from './molecules.js';
@@ -164,6 +165,7 @@ $('mark').addEventListener('click', (e) => {
   refreshLabels();
 });
 clearSwitch($('clear'), redraw);
+backdropSwitch($('whiteBack'));
 $('compare').checked = app.compare;
 $('compare').addEventListener('change', () => (app.compare = $('compare').checked));
 $('small').addEventListener('change', () => {

@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>水が凍るしくみ</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
-    <link rel="stylesheet" href="common/stage.css?v=faf87e59" />
-    <link rel="stylesheet" href="ice/style.css?v=49bf03cb" />
+    <link rel="stylesheet" href="common/stage.css?v=4a7eff29" />
+    <link rel="stylesheet" href="ice/style.css?v=6c95716b" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./common/atoms.js": "./common/atoms.js?v=7a5a715e",
+          "./common/backdrop.js": "./common/backdrop.js?v=49877618",
           "./common/compare.js": "./common/compare.js?v=f34bf4cf",
           "./common/dialog.js": "./common/dialog.js?v=ea65937f",
           "./common/dna.js": "./common/dna.js?v=4d7841ef",
@@ -23,18 +24,18 @@
           "./ice/bubbles.js": "./ice/bubbles.js?v=a8c0c622",
           "./ice/figures.js": "./ice/figures.js?v=90547c02",
           "./ice/growth.js": "./ice/growth.js?v=11739819",
-          "./ice/info.js": "./ice/info.js?v=9f6ce17c",
+          "./ice/info.js": "./ice/info.js?v=9014422a",
           "./ice/layer.js": "./ice/layer.js?v=ff9c6531",
-          "./ice/macro.js": "./ice/macro.js?v=42086595",
-          "./ice/main.js": "./ice/main.js?v=eaa1cb34",
-          "./ice/molecules.js": "./ice/molecules.js?v=d7a03f33",
+          "./ice/macro.js": "./ice/macro.js?v=27ed3f6c",
+          "./ice/main.js": "./ice/main.js?v=62afde8d",
+          "./ice/molecules.js": "./ice/molecules.js?v=15223250",
           "./ice/state.js": "./ice/state.js?v=60e4d48e",
           "./ice/steel.js": "./ice/steel.js?v=fcb40996",
           "./ice/terms.js": "./ice/terms.js?v=3b69df63",
-          "./ice/texts.js": "./ice/texts.js?v=28e4c4a3",
+          "./ice/texts.js": "./ice/texts.js?v=7580c81c",
           "./ice/threads.js": "./ice/threads.js?v=c696ce92",
           "./ice/tray-job.js": "./ice/tray-job.js?v=0366eab5",
-          "./ice/tray-view.js": "./ice/tray-view.js?v=d0d05f86",
+          "./ice/tray-view.js": "./ice/tray-view.js?v=50090031",
           "./ice/tray-worker.js": "./ice/tray-worker.js?v=5e663c66",
           "./ice/tray.js": "./ice/tray.js?v=e356650e",
           "./ice/wall.js": "./ice/wall.js?v=b84d7b21",
@@ -88,6 +89,7 @@
           <label id="sizeCtl"><span data-t="sizeLbl"></span><select id="size"></select></label>
           <label id="smallCtl"><input id="small" type="checkbox" /><span data-t="smallLbl"></span></label>
           <label id="clearCtl"><input id="clear" type="checkbox" /><span data-t="clearLbl"></span></label>
+          <label><input id="whiteBack" type="checkbox" /><span data-t="backLbl"></span></label>
           <label><input id="compare" type="checkbox" /><span data-t="compareLbl"></span></label>
         </div>
       </div>
@@ -112,6 +114,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="ice/main.js?v=eaa1cb34"></script>
+    <script type="module" src="ice/main.js?v=62afde8d"></script>
   </body>
 </html>

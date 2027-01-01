@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, setLook } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
-import { onLight, tint, withBackdrop } from './backdrop.js';
+import { WHITE, onLight, tint, withBackdrop } from '../common/backdrop.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
 import { ROOM_R } from './outside.js';
 import { AIR, EVAP_H, EVAP_W, N_AIR, N_FILM } from './evap-sim.js';
@@ -17,7 +17,6 @@ const stageH = atomMaterial({ roughness: 0.45, onLight });
 const OXYGEN = 0xd42020;
 const HYDROGEN = 0xf4f4f4;
 const MARKS = [0xffd21f, 0x35e07a, 0x4fc3ff]; // colours of the three marked molecules
-const WHITE = 0xf4f2ec;
 const lineMaterial = () => {
   const m = new THREE.LineBasicMaterial();
   tint(m.color, 0xd8ecff, 0x222222);
