@@ -1,5 +1,6 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
 import { CLEAR_TEXT } from '../common/atoms.js';
+import { BACK_TEXT } from '../common/backdrop.js';
 import { clock, degrees, duration, fmt } from '../common/format.js';
 import { COMPARE_TEXT } from '../common/things.js';
 import { app } from './state.js';
@@ -39,6 +40,7 @@ const TEXTS = {
     size: (n) => `約 ${n}`,
     smallLbl: '原子を縮小表示',
     clearLbl: CLEAR_TEXT.detail,
+    backLbl: BACK_TEXT.detail,
     compareLbl: COMPARE_TEXT.detail,
     markLbl: '氷の分子の目印',
     mark: (on) => (on ? '光らせる' : 'なし'),
@@ -113,6 +115,7 @@ const TEXTS = {
     size: (n) => `やく ${n}`,
     smallLbl: 'つぶを 小さく',
     clearLbl: CLEAR_TEXT.easy,
+    backLbl: BACK_TEXT.easy,
     compareLbl: COMPARE_TEXT.easy,
     markLbl: '氷の つぶの しるし',
     mark: (on) => (on ? '光らせる' : 'なし'),

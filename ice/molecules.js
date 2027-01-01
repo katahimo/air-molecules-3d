@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, isClear } from '../common/atoms.js';
+import { WHITE, onLight, tint } from '../common/backdrop.js';
 import { R_H, R_O } from '../water/physics.js';
 import { app } from './state.js';
 import { makeSteel } from './steel.js';
@@ -11,7 +12,7 @@ const canvas = document.getElementById('mol');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); // in nm
-scene.background = new THREE.Color(0x0a2444);
+scene.background = tint(new THREE.Color(), 0x0a2444, WHITE);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7c8a, 1.0));
 const sun = new THREE.DirectionalLight(0xffffff, 1.7);
 sun.position.set(2, 3, 2.5);
@@ -34,7 +35,7 @@ const sphere = new THREE.SphereGeometry(1, 12, 8);
 // The colour stays that of the atom. With the mark on, `mark` (0 water, 1 ice, more: just frozen) changes only how the light plays on it.
 const marked = { value: 0 };
 function material(color) {
-  const m = atomMaterial({ color });
+  const m = atomMaterial({ color, onLight });
   const ball = m.onBeforeCompile;
   m.onBeforeCompile = (shader) => {
     ball(shader);
@@ -45,7 +46,9 @@ function material(color) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.9, 0.16, min(vMark, 1.0)), marked);')
       .replace('#include <opaque_fragment>', `
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
-        outgoingLight += marked * vMark * (0.3 + 0.3 * clearBall) * (diffuseColor.rgb + rim);
+        // on a light background brighter is not seen: there the edge of ice is blue, and just after freezing it glows
+        if (onLight > 0.5) outgoingLight = mix(outgoingLight, mix(vec3(0.0, 0.25, 0.85), vec3(1.0, 0.42, 0.0), saturate(3.0 * (vMark - 1.0))), marked * min(vMark, 1.0) * sqrt(rim));
+        else outgoingLight += marked * vMark * (0.3 + 0.3 * clearBall) * (diffuseColor.rgb + rim);
         #include <opaque_fragment>`);
   };
   return m;

@@ -1,6 +1,7 @@
 // Picture of the freezing cell of tray.js: the quarter is cut free, so the two faces towards the viewer pass through the middle of the ice cube.
 import * as THREE from 'three';
 import { areaAt, bubblesAt } from './bubbles.js';
+import { onLight } from '../common/backdrop.js';
 import { makeLayer } from './layer.js';
 import { WIDE, isThread, pack, threads } from './threads.js';
 import { FILL, HALF, NX, NY, ROUND, early } from './tray.js';
@@ -9,6 +10,7 @@ const RIM = 21.5; // mm, height of the steel
 const FRAG = `
 precision highp float; precision highp sampler3D;
 uniform vec2 res; uniform vec3 ro; uniform mat3 cam; uniform float tanHalf;
+uniform float light;       // 1 = white background
 uniform sampler3D field;   // r: time of freezing (0..1), g: area of the bubbles there, mm2 per mm3
 uniform sampler2D surf;    // final height above FILL
 uniform float early;       // near the steel, time = early * distance^2
@@ -43,9 +45,9 @@ vec3 room(vec3 d){ vec3 c=mix(vec3(.030,.040,.055),vec3(.16,.21,.27),smoothstep(
   c+=vec3(1.,.98,.94)*1.5*box(d,vec3(.1,1.,.25),vec2(.6,.35),.12);
   c+=vec3(.75,.88,1.)*.75*box(d,vec3(1.,.25,-.35),vec2(.35,.6),.2);
   c+=vec3(1.,.95,.88)*.55*box(d,vec3(-.3,.35,1.),vec2(.3,.6),.2); return c; }
-vec3 back(vec3 o,vec3 d){ float t=(-W-.02-o.y)/d.y; if(d.y<0.&&t>0.){ vec3 p=o+d*t; vec2 q=max(max(-p.xz-vec2(W),p.xz-vec2(L)),0.); float r=length(q);
-    vec3 c=vec3(.075,.095,.125)*(1.-.75*exp(-r*.22)); float far=length(p.xz-L*.5); return mix(vec3(.035,.045,.062),c,exp(-far*far*.00012)); }
-  return mix(vec3(.035,.045,.062),vec3(.06,.08,.11),smoothstep(0.,.8,d.y)); }
+vec3 back(vec3 o,vec3 d){ vec3 sky=mix(vec3(.035,.045,.062),vec3(1.28,1.25,1.17),light); float t=(-W-.02-o.y)/d.y; if(d.y<0.&&t>0.){ vec3 p=o+d*t; vec2 q=max(max(-p.xz-vec2(W),p.xz-vec2(L)),0.); float r=length(q);
+    vec3 c=mix(vec3(.075,.095,.125),vec3(1.05,1.02,.95),light)*(1.-.75*exp(-r*.22)); float far=length(p.xz-L*.5); return mix(sky,c,exp(-far*far*.00012)); }
+  return mix(sky,mix(vec3(.06,.08,.11),sky,light),smoothstep(0.,.8,d.y)); }
 
 vec3 grad(vec3 p){ vec2 e=vec2(.02,0); return normalize(vec3(steel(p+e.xyy)-steel(p-e.xyy),steel(p+e.yxy)-steel(p-e.yxy),steel(p+e.yyx)-steel(p-e.yyx))); }
 vec3 metal(vec3 p,vec3 d,float wet){ vec3 n=grad(p); bool sawn=max(p.x,p.z)>L-.03;
@@ -166,6 +168,7 @@ export const stepAt = (r, t) => Math.min(r.times.length - 1, Math.round((t / r.t
 
 export function makeTray(canvas) {
   const uniforms = { res: { value: new THREE.Vector2() }, ro: { value: new THREE.Vector3() }, cam: { value: new THREE.Matrix3() }, tanHalf: { value: 0 }, field: { value: null }, surf: { value: null }, early: { value: 0 }, now: { value: 0 }, rise: { value: 0 }, egg: { value: new THREE.Vector2() }, pipes: { value: null }, grid: { value: new THREE.Vector3() }, deep: { value: 0 } };
+  uniforms.light = onLight;
   const layer = makeLayer(canvas, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG }));
   let ice = null;
   const half = THREE.DataUtils.toHalfFloat;

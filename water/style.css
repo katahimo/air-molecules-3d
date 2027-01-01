@@ -24,21 +24,11 @@ main {
   --molPath: #5b7486;
   --molGlow: #ff6a00;
 }
-.lightBack .stage {
-  color: #1d2433;
-  outline: 1px solid #ccc;
-}
-.lightBack .hud {
-  text-shadow: 0 0 4px #fff;
-}
 .lightBack .hudTR svg text {
   fill: #333;
 }
 .lightBack #hudBar {
   background: #0002;
-}
-.lightBack .scaleBar {
-  border-color: currentColor;
 }
 .mol {
   width: 26px;

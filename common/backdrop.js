@@ -1,4 +1,7 @@
-// The background of the 3D pictures: navy, or white for a projector or a bright room. The choice is remembered.
+// The background of the 3D pictures: navy, or white for a projector or a bright room. 
+// The choice holds for all pages of molecules.
+export const BACK_TEXT = { detail: '背景を白にする（投影・明るい部屋向け）', easy: 'はいけいを 白く する' };
+export const WHITE = 0xf4f2ec;
 const KEY = 'airModelBack';
 export const onLight = { value: 0 }; // 1 = white; shared by the shaders of the balls
 const followers = [];

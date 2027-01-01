@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fillTexts, onTextMode, show } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
-import { backdropSwitch } from './backdrop.js';
+import { backdropSwitch } from '../common/backdrop.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
 import { DENSE_MAX_PS, app } from './state.js';
 import { formatC } from '../common/format.js';

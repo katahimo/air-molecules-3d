@@ -79,6 +79,12 @@
   border-radius: 8px;
   background: #0a1a3385;
 }
+.lightBack .hud {
+  background: #ffffffb8;
+}
+.lightBack #loading {
+  background: #f4f2ec;
+}
 .hudTL {
   left: 10px;
   top: 10px;
