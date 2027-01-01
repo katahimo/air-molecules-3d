@@ -126,3 +126,9 @@
     font-size: 12px;
   }
 }
+@media (max-width: 600px) {
+  /* beside the scale */
+  .hudBL .keys span {
+    white-space: normal;
+  }
+}
