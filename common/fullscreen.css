@@ -1,0 +1,41 @@
+/* the button of fullscreen.js */
+#fullscreen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 10px;
+  background: #1e2a26;
+  color: #fff;
+  font: bold 13px/1.4 "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#fullscreen[hidden] {
+  display: none;
+}
+#fullscreen:hover {
+  background: #2e3b36;
+}
+#fullscreen:focus-visible {
+  outline: 3px solid #1f6fd0;
+  outline-offset: 2px;
+}
+#fullscreen svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 600px) {
+  #fullscreen span {
+    display: none;
+  }
+}

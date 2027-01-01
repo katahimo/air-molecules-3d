@@ -332,6 +332,12 @@
         color: #666;
         font-size: 11.5px;
       }
+      #fullscreen {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        border: 1px solid #fff8; /* stands out from the navy background */
+      }
       #hint {
         position: fixed;
         bottom: 10px;
@@ -344,6 +350,8 @@
         color: #555;
       }
     </style>
+    <link rel="stylesheet" href="common/fullscreen.css?v=dc1ba3e6" />
+    <script src="common/fullscreen.js?v=d2873fc1" defer></script>
     <script type="importmap">
       {
         "imports": {
@@ -468,6 +476,7 @@
     </div>
     </div>
     </div>
+    <button id="fullscreen" type="button" hidden></button>
     <div id="distTip"></div>
     <div id="infoPop" role="tooltip"></div>
     <div id="hint" data-t="hint"></div>

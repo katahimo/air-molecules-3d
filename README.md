@@ -59,7 +59,7 @@ http://localhost:8000/ を開く。
   - air_molecules.html：`air/sim.js` の分子動力学計算（剛体分子、Lennard-Jones 力と電荷、時間刻み 0.004 ps）
   - water_states.html：独自の分子動力学計算（Lennard-Jones 力、近傍リスト、時間刻み 0.004 ps）
 - ライブラリは import map で unpkg から読み込む
-- air_quiz.html は 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/`、magnet.html は `magnet/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
+- air_quiz.html は、全画面表示のボタン（`common/`）のほかは 1 つの HTML ファイルで完結する。air_molecules.html は計算だけを `air/sim.js` に分けてある。water_states.html は `water/`、circuit.html は `circuit/`、ice_growth.html は `ice/`、magnet.html は `magnet/` に CSS と JavaScript を分けてあり、HTML ファイルを直接開いても動かない（HTTP サーバーが必要）
 
 ### common/ の構成
 
@@ -70,6 +70,7 @@ http://localhost:8000/ を開く。
 | `look.js`・`look.css` | タイトルの下の「見え方」の行：原子を小さく・分子を透明に・背景を白に。同じ 3 か所が使い、文言と説明文も含む。選択は localStorage（キー `airModelSmall`・`airModelClear`・`airModelBack`）に保存され、3 ページで共有される。最初は、原子の大きさはそのまま・透明・紺。URL の `?atoms=small\|full`・`?look=clear\|solid`・`?back=white\|navy` でも選べる |
 | `page.js` | 「くわしい」「やさしい」の選択と文言の書き込み、内容が変わったときだけ書き換える `show`、縮尺の線。`air_molecules.html` と 4 つのフォルダーが使う |
 | `dialog.js` | 解説の窓と話題の一覧。`circuit/`・`water/`・`ice/`・`magnet/` が使う。話題・題名・本文と、開いている間に更新する値を渡す |
+| `fullscreen.js`・`fullscreen.css` | 全画面表示のボタン。全ページが使う。全画面表示に対応しないブラウザー（iPhone など）では出ない |
 | `format.js` | 数値・長さ・時間の書式 |
 | `things.js`・`things/` | 大きさを比べる身近なものの寸法・名前・選び方と、虫などの絵・1 円玉の模様（[weight-ranking](https://github.com/katahimo/weight-ranking) の絵を `tools/cutout.py` で切り抜いたもの）。`ice/`・`magnet/` が使う |
 | `models.js` | 大きさを比べる 3D モデル。消しゴム・1 円玉・砂粒・髪の毛・花粉・赤血球・大腸菌・コロナウイルス・DNA・水の分子（水は `water/physics.js` の値を使う）。`ice/`・`magnet/` が使う |

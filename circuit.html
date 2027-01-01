@@ -6,6 +6,8 @@
     <title>自由電子が見える回路</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="circuit/style.css?v=fd4a9d16" />
+    <link rel="stylesheet" href="common/fullscreen.css?v=dc1ba3e6" />
+    <script src="common/fullscreen.js?v=d2873fc1" defer></script>
     <script type="importmap">
       {
         "imports": {
@@ -43,6 +45,7 @@
         <div id="views" class="seg">
           <button type="button" data-view="circuit" data-t="viewCircuit"></button><button type="button" data-view="cell" data-t="viewCell"></button><button type="button" data-view="bulb" data-t="viewBulb"></button><button type="button" data-view="cap" data-t="viewCap"></button><button type="button" data-view="ohm" data-t="viewOhm"></button>
         </div>
+        <button id="fullscreen" type="button" hidden></button>
       </div>
       <p id="lead"><span data-t="lead"></span><button type="button" class="info" data-info="model" aria-label="解説"></button></p>
     </header>
