@@ -75,10 +75,10 @@ export const SHOTS = {
     page: 'magnet.html',
     stage: '#magnet .stage',
     before: ({ run }) => run(1),
-    // a cut, then the atoms and the electron
-    seconds: 15,
+    // cuts down to the size of a coin; what comes after is left for the visitor to find out
+    seconds: 8.5,
     pace: () => 1,
-    cues: { 1: press('#cut'), 9: press('[data-stage="atoms"]'), 10.5: press('[data-stage="atom"]'), 11.5: press('#cut') },
+    cues: { 1: press('#cut') },
   },
 };
 
