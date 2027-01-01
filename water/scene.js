@@ -394,8 +394,11 @@ export function makeEvapStage(sim) {
   return {
     resize,
     pxPerNm,
-    restart() {
+    // the dots carry the time of the experiment, so they must go when it starts again from 0
+    clearTrail() {
       dots = [];
+    },
+    restart() {
       controls.target.set(w / 2, h * 0.46, w / 2);
       camera.position
         .set(0.62, 0.3, 0.78)
