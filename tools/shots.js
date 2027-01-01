@@ -1,4 +1,4 @@
-// Films the moving pictures of index.html (shots/<page>.mp4) and their first frames (shots/<page>.webp).
+// Films the moving pictures for the list at yubisaki.katahimo.com (shots/<page>.mp4) and their first frames (shots/<page>.webp).
 // Run `npm run shots` for every page, or `npm run shots -- circuit` for one. Needs Playwright with Chromium, and ffmpeg.
 // The page gets a clock that moves one step per frame, so the film is smooth however slowly this computer draws.
 import { execFileSync } from 'node:child_process';
