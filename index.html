@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>さわって調べる理科教材</title>
+    <title>ゆびさき理科室｜さわって調べる理科教材</title>
     <style>
       :root {
         --paper: #f4f2ec;
@@ -43,6 +43,13 @@
       rt {
         font-size: 0.55em;
         font-weight: normal;
+      }
+      #subtitle {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: clamp(17px, 2.2vw, 21px);
+        font-weight: bold;
+        line-height: 1.5;
       }
       #lead {
         grid-column: 1 / -1;
@@ -236,10 +243,11 @@
   <body>
     <main>
       <header>
-        <h1 data-t="title"></h1>
+        <h1>ゆびさき理科室</h1>
         <div id="textMode">
           <button type="button" data-mode="detail">くわしい</button><button type="button" data-mode="easy">やさしい</button>
         </div>
+        <p id="subtitle" data-t="subtitle"></p>
         <p id="lead" data-t="lead"></p>
       </header>
       <div id="topics"></div>
@@ -368,7 +376,7 @@
 
       const TEXTS = {
         detail: {
-          title: 'さわって調べる理科教材',
+          subtitle: 'さわって調べる理科教材',
           all: 'すべて',
           lead:
             '空気、水、電気、磁石、重心、重さを、画面の上で動かしたり比べたりして調べる教材。空気や水の分子は、長さ 1 億倍の 3D モデルで観察する。「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる（重さランキングを除く）。',
@@ -377,7 +385,7 @@
             '<a href="https://katahimo.com/kyoiku/">かたひもの学習ツール一覧</a>　ソースコード：<a href="https://github.com/katahimo/air-molecules-3d">GitHub</a>',
         },
         easy: {
-          title: 'さわって しらべよう',
+          subtitle: 'さわって しらべよう',
           all: 'ぜんぶ',
           lead:
             '画面の 中で 動かしたり、くらべたり して しらべよう。目に 見えない 空気や 水の つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）も、1億倍に 大きくして 見られるよ。',
@@ -444,7 +452,6 @@
       function render() {
         const t = TEXTS[textMode];
         for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = t[el.dataset.t];
-        document.title = t.title;
         for (const b of document.querySelectorAll('#textMode button')) b.setAttribute('aria-pressed', b.dataset.mode === textMode);
         if (PAGES.length >= TOPICS_FROM) {
           const buttons = [['', t.all], ...Object.entries(TOPICS).map(([key, names]) => [key, names[textMode]])];
