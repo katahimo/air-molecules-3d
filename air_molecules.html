@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>空気分子モデル 3D（1 億倍スケール）</title>
+    <link rel="stylesheet" href="common/look.css?v=5169c35d" />
     <style>
       html,
       body {
@@ -349,9 +350,10 @@
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./air/sim.js": "./air/sim.js?v=4e13b6eb",
-          "./common/atoms.js": "./common/atoms.js?v=7a5a715e",
-          "./common/backdrop.js": "./common/backdrop.js?v=49877618",
+          "./common/atoms.js": "./common/atoms.js?v=47a2f0e5",
+          "./common/backdrop.js": "./common/backdrop.js?v=edbe07b7",
           "./common/format.js": "./common/format.js?v=de67bd8e",
+          "./common/look.js": "./common/look.js?v=a2e89489",
           "./common/page.js": "./common/page.js?v=c7c036ac"
         }
       }
@@ -368,6 +370,7 @@
           <button data-mode="detail">くわしい</button><button data-mode="easy">やさしい</button>
         </div>
       </div>
+      <div id="look"><span class="info" data-info="molecule" tabindex="0"></span></div>
       <p class="note" data-t="note"></p>
       <div class="legend">
         <span class="info" data-info="molecule" tabindex="0"></span>
@@ -433,13 +436,6 @@
         <input id="size" type="range" min="1" max="4" step="0.5" value="1" />
       </div>
       <div class="ctrl check">
-        <input id="clear" type="checkbox" /><label for="clear" data-t="clearLbl"></label
-        ><span class="info" data-info="molecule" tabindex="0"></span>
-      </div>
-      <div class="ctrl check">
-        <input id="whiteBack" type="checkbox" /><label for="whiteBack" data-t="backLbl"></label>
-      </div>
-      <div class="ctrl check">
         <input id="thermostat" type="checkbox" checked /><label for="thermostat" data-t="thermoLbl"></label
         ><span class="info" data-info="thermo" tabindex="0"></span>
       </div>
@@ -479,8 +475,9 @@
     <script type="module">
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-      import { BACK_TEXT, WHITE, backdropSwitch, onLight, tint } from './common/backdrop.js';
-      import { CLEAR_NOTE, CLEAR_TEXT, atomMaterial, clearSwitch, drawAtoms, showLayers } from './common/atoms.js';
+      import { WHITE, onLight, tint } from './common/backdrop.js';
+      import { atomMaterial, drawAtoms, showLayers } from './common/atoms.js';
+      import { LOOK_NOTE, LOOK_TEXT, atomScale, lookSwitches } from './common/look.js';
       import { fillTexts, firstTextMode, onTextMode } from './common/page.js';
       import { AirSim, DRIFT_T, DT, KB as KB_SIM, quantumExcess } from './air/sim.js';
 
@@ -626,8 +623,7 @@
           tempLbl: '温度',
           speedLbl: '再生速度',
           sizeLbl: '分子の大きさ（実寸比、変更でリセット）',
-          clearLbl: CLEAR_TEXT.detail,
-          backLbl: BACK_TEXT.detail,
+          ...LOOK_TEXT.detail,
           thermoLbl: '温度を設定値に保持（出た熱を外へ逃がす）',
           reset: 'リセット',
           distTitle: '全分子の速さの分布（実寸）',
@@ -689,8 +685,7 @@
           tempLbl: '温度',
           speedLbl: 'スローモーション',
           sizeLbl: 'つぶの 大きさ',
-          clearLbl: CLEAR_TEXT.easy,
-          backLbl: BACK_TEXT.easy,
+          ...LOOK_TEXT.easy,
           thermoLbl: '温度を いつも 同じに たもつ',
           reset: 'はじめから',
           distTitle: 'つぶの 速さの グラフ',
@@ -862,7 +857,7 @@
             <h4>実在の分子との違い</h4>
             <p>実在の原子は硬い表面を持たない。電子密度は核からの距離とともに連続的に減少し、van der Waals 半径は
             「これより近づくと強い斥力が働く距離」の目安。計算では連続的に変わる力（Lennard-Jones 型）を使い、球の大きさは表示と壁との接触にだけ使う。</p>
-            ${CLEAR_NOTE.detail}
+            ${LOOK_NOTE.detail}
             <p class="src">O・N・H・C は CPK 配色（赤・青・白・黒）。Ar の紫は見分けるために決めた色。</p>`,
           temp: () => `
             <h3>温度と分子の運動</h3>
@@ -1071,7 +1066,7 @@
             <p>ボールの 大きさは「ほかの つぶが これより 近づけない きょり」から 決めています。
             酸素の 原子の ボールの 半径は、本当は 0.000000152 mm。画面では 1.52 cm です。</p>
             <p>重さは、窒素の つぶを 1 と すると、酸素は 1.14、水は 0.64、アルゴンは 1.43、二酸化炭素は 1.57。</p>
-            ${CLEAR_NOTE.easy}`,
+            ${LOOK_NOTE.easy}`,
           temp: () => `
             <h3>温度と つぶの 速さ</h3>
             <p>温度が 高いほど、つぶは 速く 動きます。温度は、つぶが どれだけ 元気に 動いているかを 表しています。</p>
@@ -1366,6 +1361,7 @@
       setSideCollapsed(isNarrow || innerHeight <= 500); // short = phone held sideways
 
       let textMode = firstTextMode();
+      lookSwitches(() => resizeAtoms());
       const tx = () => TEXTS[textMode];
 
       let quantum = true;
@@ -1513,12 +1509,18 @@
         const group = new THREE.Group();
         for (const a of species.atoms) {
           const m = showLayers(new THREE.Mesh(unitSphere, atomMaterials[a.el]), { first: number });
-          m.scale.setScalar(ATOMS[a.el].radius * sizeFactor);
+          m.userData.radius = ATOMS[a.el].radius * sizeFactor;
+          m.scale.setScalar(m.userData.radius * atomScale());
           m.position.set(...a.pos.map((v) => pm(v) * sizeFactor));
           group.add(m);
         }
         scene.add(group);
         return group;
+      }
+
+      // only the picture: the sizes in the calculation stay
+      function resizeAtoms() {
+        for (const m of meshes.flatMap((group) => group.children)) m.scale.setScalar(m.userData.radius * atomScale());
       }
 
       function populate() {
@@ -1562,8 +1564,6 @@
         psPerSecond = SPEED_PRESETS_PS[Number(ui.speed.value)];
         refreshLabels();
       });
-      clearSwitch(document.getElementById('clear'));
-      backdropSwitch(document.getElementById('whiteBack'));
       ui.thermostat.addEventListener('change', () => {
         sim.thermostat = ui.thermostat.checked;
       });

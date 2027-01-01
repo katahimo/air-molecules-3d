@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, isClear } from '../common/atoms.js';
 import { WHITE, onLight, tint } from '../common/backdrop.js';
+import { atomScale, isSmall } from '../common/look.js';
 import { R_H, R_O } from '../water/physics.js';
 import { app } from './state.js';
 import { makeSteel } from './steel.js';
@@ -106,7 +107,7 @@ export function setup(base = 0) {
   camera.position.set(0.5, 0.32, 0.8).normalize().multiplyScalar(view.dist).add(view.target);
 }
 // between small atoms, or through clear ones
-const insideSeen = () => app.small || isClear();
+const insideSeen = () => isSmall() || isClear();
 // Moves the molecules for `span` ps, or for `ms` of computing time: a slow computer runs slower instead of stuttering.
 export function run(span, ms) {
   const t0 = performance.now();
@@ -130,7 +131,7 @@ export function follow(dt) {
   view = next;
 }
 function draw(ran) {
-  const scale = app.small ? 0.45 : 1;
+  const scale = atomScale();
   const showAll = insideSeen();
   const mo = meshO.instanceMatrix.array;
   const mh = meshH.instanceMatrix.array;

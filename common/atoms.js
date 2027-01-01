@@ -1,10 +1,9 @@
 // The balls that stand for atoms, the same on every page of molecules: opaque, or clear like coloured glass.
 // A page makes its balls with atomMaterial() and atomMesh() (or showLayers()), draws with drawAtoms(),
-// and joins its checkbox with clearSwitch().
+// and lets look.js switch between the two.
 import * as THREE from 'three';
 
 export const BEHIND_ATOMS = -4; // render order of what must be drawn before the balls
-const KEY = 'airModelClear'; // the choice holds for all pages
 const clear = { value: 0 }; // shared by all shaders
 const materials = [];
 // Clear balls: the nearest molecule and the next one behind it are drawn, and the background shows through both.
@@ -18,7 +17,7 @@ depthOnly.visible = false;
 const nextMaterials = []; // of step 2
 
 export const isClear = () => clear.value === 1;
-function setClear(on) {
+export function setClear(on) {
   clear.value = on ? 1 : 0;
   depthOnly.visible = on;
   for (const m of nextMaterials) m.visible = on;
@@ -180,22 +179,4 @@ export function drawAtoms(renderer, scene, camera) {
     frontIds.value = target.texture;
   }
   renderer.render(scene, camera);
-}
-
-export const CLEAR_TEXT = { detail: '分子を透明にする', easy: 'つぶを すきとおらせる' };
-export const CLEAR_NOTE = {
-  detail: '<p><b>透明にする：</b>球を色ガラスのように描き、手前の分子を通して、そのすぐ奥の分子と背景を見せる。さらに奥の分子は描かない。全部を透かすと、重なって白く濁るため。原子に色や、はっきりした表面はなく、不透明な球も透明な球も表し方の一つ。</p>',
-  easy: '<p>「すきとおらせる」を おすと、つぶが ガラスの 玉の ように なるよ。ほんとうの つぶには、色も かたい 表面も ない。どちらも、見やすく かいた 絵なんだ。</p>',
-};
-// The checkbox of the page: clear until the user chooses otherwise. ?look=clear or ?look=solid in the address goes before the remembered choice.
-export function clearSwitch(input, changed = () => {}) {
-  const look = new URLSearchParams(location.search).get('look');
-  if (look === 'clear' || look === 'solid') localStorage.setItem(KEY, look);
-  input.checked = localStorage.getItem(KEY) !== 'solid';
-  setClear(input.checked);
-  input.addEventListener('change', () => {
-    localStorage.setItem(KEY, input.checked ? 'clear' : 'solid');
-    setClear(input.checked);
-    changed();
-  });
 }
