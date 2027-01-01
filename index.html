@@ -254,6 +254,8 @@
         water: { detail: '水', easy: '水' },
         electricity: { detail: '電気', easy: '電気' },
         magnet: { detail: '磁石', easy: '<ruby>磁石<rt>じしゃく</rt></ruby>' },
+        centroid: { detail: '重心', easy: '<ruby>重心<rt>じゅうしん</rt></ruby>' },
+        weight: { detail: '重さ', easy: '重さ' },
       };
       const TOPICS_FROM = 7; // pages: with fewer, the list is short enough without the buttons
 
@@ -331,6 +333,37 @@
             tags: ['<ruby>磁石<rt>じしゃく</rt></ruby>', '目に 見えない 力'],
           },
         },
+        // on their own sites: the pictures carry the name given in shot
+        {
+          href: 'https://koma.katahimo.com/',
+          shot: 'koma',
+          topic: 'centroid',
+          detail: {
+            title: '変わりゴマ メーカー',
+            text: '描いた形の重心を予想し、計算した答えと比べる。軸を重心に通したコマと予想点に通したコマを 3D で同時に回し、レーザー加工機で切り出せる図面も出力できる。',
+            tags: ['重心', 'コマ', 'ものづくり'],
+          },
+          easy: {
+            title: '変わりゴマ メーカー',
+            text: 'すきな 形を かいて、<ruby>重心<rt>じゅうしん</rt></ruby>は どこか よそうしよう。よそうした ところに じくを さして 回すと、どうなるかな。',
+            tags: ['<ruby>重心<rt>じゅうしん</rt></ruby>', 'コマ'],
+          },
+        },
+        {
+          href: 'https://omosa.katahimo.com/',
+          shot: 'omosa',
+          topic: 'weight',
+          detail: {
+            title: 'ものとその重さ ランキング',
+            text: 'ものの名前を入れると、重さを位取りのマスで示し、重い順に並べる。身の回りのものから、生き物、乗り物、天体まで比べられる。小学校 1・2 年生向け。',
+            tags: ['重さ', '位取り', '大きな数'],
+          },
+          easy: {
+            title: 'ものと その 重さ ランキング',
+            text: 'ものの 名前を 入れると、重さが わかるよ。どっちが 重いか よそうしてから、くらべて みよう。',
+            tags: ['重さ', '大きな 数'],
+          },
+        },
       ];
 
       const TEXTS = {
@@ -338,7 +371,7 @@
           title: '分子モデル教材',
           all: 'すべて',
           lead:
-            '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。どのページも、「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。',
+            '空気や水の分子を長さ 1 億倍に拡大し、3D で動かして観察する教材。「くわしい」（中学・高校・一般向け）と「やさしい」（小学生向け）の説明を切り替えられる。仮説実験授業で使える重心と重さの教材も、ここから開ける。',
           footer:
             '動作環境：WebGL に対応したブラウザー（Chrome、Edge、Firefox、Safari の最新版）。three.js を CDN から読み込むため、インターネット接続が必要。<br />' +
             '<a href="https://katahimo.com/kyoiku/">かたひもの学習ツール一覧</a>　ソースコード：<a href="https://github.com/katahimo/air-molecules-3d">GitHub</a>',
@@ -347,7 +380,7 @@
           title: '分子の もけい',
           all: 'ぜんぶ',
           lead:
-            '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。',
+            '空気や 水は、目に 見えない 小さな つぶ（<ruby>分子<rt>ぶんし</rt></ruby>）で できています。つぶを 1億倍に 大きくして、動く ようすを 見てみよう。コマや 重さの 教材も あるよ。',
           footer:
             'パソコンや タブレットの ブラウザーで 動きます。インターネットに つながっている 必要が あります。<br />' +
             '<a href="https://katahimo.com/kyoiku/">ほかの 学習ツール</a>　<a href="https://github.com/katahimo/air-molecules-3d">GitHub</a>',
@@ -388,9 +421,10 @@
 
       function cardOf(p) {
         const c = p[textMode];
-        const shot = `shots/${p.href.replace('.html', '')}`;
+        const shot = `shots/${p.shot ?? p.href.replace('.html', '')}`;
+        const href = p.shot ? p.href : `${p.href}?mode=${textMode}`; // the other sites have their own text switch
         return (
-          `<a class="card" href="${p.href}?mode=${textMode}">` +
+          `<a class="card" href="${href}">` +
           `<div class="shot"><img loading="lazy" src="${shot}.webp" alt="" width="800" height="500" />` +
           `<video src="${shot}.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>` +
           `<div class="about"><h2>${c.title}</h2><p>${c.text}</p>` +

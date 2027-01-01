@@ -1,5 +1,7 @@
 // Films the moving pictures of index.html (shots/<page>.mp4) and their first frames (shots/<page>.webp).
 // Run `npm run shots` for every page, or `npm run shots -- circuit` for one. Needs Playwright with Chromium, and ffmpeg.
+// koma and omosa are other repositories: give the folder of the site, e.g. `KOMA_DIR=../Center-of-gravity npm run shots -- koma`
+// (Center-of-gravity as it is, weight-ranking after `npm run build`: OMOSA_DIR=../weight-ranking/dist). Without the folder they are left out.
 // The page gets a clock that moves one step per frame, so the film is smooth however slowly this computer draws.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
@@ -20,7 +22,17 @@ const OUT_WIDTH = 800;
 // a click on something that the film leaves out
 const press = (selector) => (page) => page.locator(selector).evaluate((el) => el.click());
 
+// types a name into the search of omosa
+function look(name) {
+  return async (page) => {
+    await page.fill('input[type="text"]', name);
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => document.activeElement.blur());
+  };
+}
+
 // page: address of the model | stage: what fills the picture | before: prepares the model
+// dir: folder of another site | size, clip: window and the part of it to film | css: replaces the rule that leaves only the stage
 // seconds: length of the film | pace(s): how many times faster than the page, whole numbers | cues: { second of film: action }
 export const SHOTS = {
   air_molecules: {
@@ -80,14 +92,50 @@ export const SHOTS = {
     pace: () => 1,
     cues: { 1: press('#cut'), 9: press('[data-stage="atoms"]'), 10.5: press('[data-stage="atom"]'), 11.5: press('#cut') },
   },
+  koma: {
+    dir: process.env.KOMA_DIR,
+    page: '',
+    css: `#topDlg { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; border-radius: 0; overflow: hidden; box-sizing: border-box; }
+      #topDlg::backdrop { background: #fff; }
+      #topDlg > :not(#topPanes), #topDlg p { display: none; }
+      #topPanes canvas { height: 530px; }
+      #topPanes figcaption { font-size: 28px; line-height: 44px; }`,
+    before: async ({ page, run }) => {
+      await press('[data-preset="elephant"]')(page);
+      const stage = await page.locator('#stage').boundingBox();
+      await page.mouse.click(stage.x + stage.width * 0.48, stage.y + stage.height * 0.45);
+      await press('#btnReveal')(page);
+      await press('#btnSpin')(page);
+      await page.waitForTimeout(4000); // the 3D parts load
+      await run(0.2);
+    },
+    seconds: 6,
+    pace: () => 1,
+  },
+  omosa: {
+    dir: process.env.OMOSA_DIR,
+    page: '',
+    size: { width: 1280, height: 2000 },
+    clip: { x: 0, y: 176, width: 1280, height: 800 },
+    css: ':root { scrollbar-width: none; }',
+    before: async ({ page, run }) => {
+      for (const name of ['アフリカゾウ', 'ピアノ', 'キリン']) {
+        await look(name)(page);
+        await run(2);
+      }
+    },
+    seconds: 6.5,
+    pace: () => 1,
+    cues: { 2: look('ネコ'), 4: look('シロナガスクジラ') },
+  },
 };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-function serve() {
+function serve(dir) {
   const server = createServer((req, res) => {
-    const path = new URL(req.url, 'http://localhost').pathname;
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/\/$/, '/index.html');
     try {
-      const body = readFileSync(join(root, path));
+      const body = readFileSync(join(dir, path));
       res.setHeader('content-type', TYPES[extname(path)] ?? 'application/octet-stream');
       res.end(body);
     } catch {
@@ -111,18 +159,19 @@ function stepClock() {
   };
 }
 
-async function film(browser, origin, name) {
-  const { page: address, stage, before, seconds, pace, cues = {} } = SHOTS[name];
-  const page = await browser.newPage({ viewport: SIZE });
+async function film(browser, name) {
+  const { dir: site = root, page: address, size = SIZE, clip, stage, css, before, seconds, pace, cues = {} } = SHOTS[name];
+  const server = await serve(site);
+  const page = await browser.newPage({ viewport: size });
   page.on('pageerror', (e) => console.error(`${name}: ${e.message}`));
   // the same three.js as on the CDN, without the network
   await page.route('https://unpkg.com/three@0.160.0/**', (r) =>
     r.fulfill({ path: join(root, 'node_modules/three', new URL(r.request().url()).pathname.replace('/three@0.160.0/', '')), contentType: 'text/javascript' })
   );
   await page.addInitScript(stepClock);
-  await page.goto(`${origin}/${address}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/${address}`);
   await page.addStyleTag({
-    content: `body * { visibility: hidden !important; }
+    content: css ?? `body * { visibility: hidden !important; }
       ${stage} { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 99; }
       canvas:is(${stage}, ${stage} > *) { visibility: visible !important; }`,
   });
@@ -140,9 +189,10 @@ async function film(browser, origin, name) {
   for (let i = 0; i < length + FADE; i++) {
     await actions.get(i)?.(page);
     for (let k = 0; k < pace(i / FPS); k++) await step(1000 / FPS); // the pages limit how much time one frame may take
-    await page.screenshot({ path: join(dir, `${String(i).padStart(4, '0')}.png`) });
+    await page.screenshot({ path: join(dir, `${String(i).padStart(4, '0')}.png`), clip });
   }
   await page.close();
+  server.close();
 
   const loop =
     `[0]split[a][b];[a]trim=start_frame=${FADE},setpts=PTS-STARTPTS[rest];[b]trim=end_frame=${FADE},setpts=PTS-STARTPTS[start];` +
@@ -156,12 +206,12 @@ async function film(browser, origin, name) {
 }
 
 const asked = process.argv.slice(2);
-const names = asked.length ? asked : Object.keys(SHOTS);
+const names = asked.length ? asked : Object.keys(SHOTS).filter((name) => !('dir' in SHOTS[name]) || SHOTS[name].dir);
 const unknown = names.filter((name) => !Object.hasOwn(SHOTS, name));
 if (unknown.length) throw new Error(`not in SHOTS: ${unknown.join(', ')}`);
+const homeless = names.filter((name) => 'dir' in SHOTS[name] && !SHOTS[name].dir);
+if (homeless.length) throw new Error(`folder not given: ${homeless.map((name) => `${name.toUpperCase()}_DIR`).join(', ')}`);
 const { chromium } = createRequire(import.meta.url)('playwright');
-const server = await serve();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-for (const name of names) await film(browser, `http://127.0.0.1:${server.address().port}`, name);
+for (const name of names) await film(browser, name);
 await browser.close();
-server.close();

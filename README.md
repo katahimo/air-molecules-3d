@@ -23,6 +23,13 @@
 2. `tools/shots.js` の `SHOTS` に、HTML ファイルと同じ名前で撮影の内容を書く
 3. `npm run shots -- 名前` を実行する。`shots/` に動画（mp4）と静止画（webp）ができる。Playwright（Chromium）と ffmpeg が必要
 
+変わりゴマ メーカーと、ものとその重さ ランキングは別サイトの教材で、`PAGES` の `href` に URL、`shot` に画像の名前を書く。撮影には各サイトのフォルダーを渡す。
+
+```sh
+KOMA_DIR=../Center-of-gravity npm run shots -- koma
+OMOSA_DIR=../weight-ranking/dist npm run shots -- omosa
+```
+
 5 件目から 3 列、7 件目から分野の絞り込みボタンが付く。教材の見た目を変えたときも 3 を実行する。
 
 ## 説明文の切り替え
