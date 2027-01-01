@@ -1,10 +1,11 @@
 // 3D rendering: turns the state of a simulation into a picture and never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { atomMaterial, atomMesh, drawAtoms, setLook } from '../common/atoms.js';
+import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, setLook } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
+import { ROOM_R } from './outside.js';
 import { AIR, EVAP_H, EVAP_W, N_AIR, N_FILM } from './evap-sim.js';
 
 const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
@@ -32,16 +33,18 @@ function makeMolecules(scene, sim, materialO, materialH) {
   const s = new THREE.Vector3();
   const hp = new THREE.Vector3();
 
-  function update(atomScale) {
+  // scaleOf: extra size of one molecule
+  function update(atomScale, scaleOf = () => 1) {
     const { pos, quat } = sim;
     for (let i = 0; i < sim.n; i++) {
       v.set(pos[3 * i] * SCENE, pos[3 * i + 1] * SCENE, pos[3 * i + 2] * SCENE);
-      s.setScalar(R_O * SCENE * atomScale);
+      const scale = atomScale * scaleOf(i);
+      s.setScalar(R_O * SCENE * scale);
       m4.compose(v, quat[i], s);
       meshO.setMatrixAt(i, m4);
-      s.setScalar(R_H * SCENE * atomScale);
+      s.setScalar(R_H * SCENE * scale);
       for (let k = 0; k < 2; k++) {
-        hp.copy(H_LOCAL[k]).applyQuaternion(quat[i]).multiplyScalar(SCENE).add(v);
+        hp.copy(H_LOCAL[k]).applyQuaternion(quat[i]).multiplyScalar(SCENE * scaleOf(i)).add(v);
         m4.compose(hp, quat[i], s);
         meshH.setMatrixAt(2 * i + k, m4);
       }
@@ -343,7 +346,28 @@ export function makeEvapStage(sim) {
   lid.position.set(w / 2, h + 0.006, w / 2);
   scene.add(box, lid);
 
-  const water = makeMolecules(scene, { n: N_FILM, pos: sim.pos, quat: sim.quat }, stageO, stageH);
+  // the ground around the container, fading out
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(ROOM_R * SCENE, 64),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: 'varying vec2 p; void main() { p = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4(0.55, 0.75, 0.88, 0.2 * pow(max(1.0 - length(p), 0.0), 1.3)); }',
+    })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(w / 2, 0, w / 2);
+  ground.renderOrder = BEHIND_ATOMS;
+  scene.add(ground);
+
+  const shown = new Float64Array(3 * N_FILM); // positions, in the container or outside, Å
+  const water = makeMolecules(scene, { n: N_FILM, pos: shown, quat: sim.quat }, stageO, stageH);
+  function place() {
+    for (let a = 0; a < shown.length; a++) shown[a] = (sim.gone[Math.floor(a / 3)] ? sim.outside : sim).pos[a];
+  }
+  // a molecule outside gets small before it can fill the picture or the camera
+  const nearCamera = (i) => (sim.gone[i] ? THREE.MathUtils.smoothstep(v.fromArray(shown, 3 * i).multiplyScalar(SCENE).distanceTo(camera.position), 0.3, 0.7) : 1);
   const air = atomMesh(sphereGeo, stageO, 2 * N_AIR, { first: N_FILM, balls: 2 });
   AIR.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), DOTS);
@@ -363,8 +387,9 @@ export function makeEvapStage(sim) {
     sinceDot += span;
     if (sinceDot >= 0.25) {
       sinceDot = 0;
+      place();
       for (let i = 0; i < N_FILM; i++)
-        if ((sim.vapor[i] || marks.has(i)) && !sim.gone[i]) dots.push({ p: [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE), born: sim.time, i, hidden: !sim.vapor[i] });
+        if (marks.has(i) || (sim.vapor[i] && !sim.gone[i])) dots.push({ p: [0, 1, 2].map((d) => shown[3 * i + d] * SCENE), born: sim.time, i, hidden: !sim.vapor[i] || sim.gone[i] });
     }
   }
 
@@ -435,7 +460,8 @@ export function makeEvapStage(sim) {
     track,
     render(atomScale) {
       lid.visible = sim.lid;
-      water.update(atomScale);
+      place();
+      water.update(atomScale, nearCamera);
       updateLooks(Math.max(FLASH_PS, FLASH_S * app.psPerSecond));
       updateAir(atomScale);
       drawTrail();

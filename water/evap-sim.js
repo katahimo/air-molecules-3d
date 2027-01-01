@@ -1,5 +1,6 @@
 // Water evaporating into air.
 import { C0, KB, MASS, RC2, SIGMA, WALL_R } from './physics.js';
+import { Outside } from './outside.js';
 import { Sim, WALL_REACH, gaussian, randomQuaternion, rotateBy, wallForce } from './sim.js';
 
 // The first N_FILM molecules are water, the rest air. Nothing decides which molecule evaporates: it follows
@@ -46,7 +47,9 @@ export class EvapSim extends Sim {
     this.spin = new Float64Array(3 * n).map(gaussian); // angular velocity in units of its thermal value
     this.time = 0;
     this.vapor = new Uint8Array(N_FILM); // 1 = away from the liquid
-    this.gone = new Uint8Array(N_FILM); // 1 = left through the open top
+    this.gone = new Uint8Array(N_FILM); // 1 = left through the open top, see `outside`
+    this.outside ??= new Outside(N_FILM, EVAP_W, EVAP_H);
+    this.outside.clear();
     this.alone = new Float64Array(N_FILM); // ps without a water neighbour
     this.hitAt = new Float64Array(N_FILM).fill(-Infinity); // time of the last collision with air
     this.touching = new Uint8Array(N_AIR);
@@ -159,12 +162,25 @@ export class EvapSim extends Sim {
     }
   }
 
-  // carried off by the surrounding air: parked far away, out of reach of every other molecule
+  // `outside` takes over; here the molecule is parked far away, out of reach of every other molecule
   leave(i) {
+    this.outside.add(i, this.pos.subarray(3 * i, 3 * i + 3), this.vel.subarray(3 * i, 3 * i + 3));
     this.gone[i] = 1;
     this.pos.set([0, 1e5 + 100 * i, 0], 3 * i);
     this.nPairs = -1; // rebuild the list without it
     this.vel.set([0, 0, 0], 3 * i);
+  }
+
+  comeBack(i) {
+    const { pos, vel } = this.outside;
+    this.gone[i] = 0;
+    this.vapor[i] = 1;
+    this.alone[i] = 0;
+    this.pos.set(pos.subarray(3 * i, 3 * i + 3), 3 * i);
+    this.pos[3 * i + 1] = EVAP_H - WALL_R;
+    this.vel.set(vel.subarray(3 * i, 3 * i + 3), 3 * i);
+    this.nPairs = -1;
+    this.computeForces();
   }
 
   step(dt) {
@@ -214,7 +230,11 @@ export class EvapSim extends Sim {
   advance(span) {
     super.advance(span);
     this.time += span;
-    if (!this.settling) this.observe(span);
+    if (this.settling) return;
+    // the same density of air as in the container above the water
+    const air = this.nAir / (EVAP_W * EVAP_W * (EVAP_H - 12));
+    for (const i of this.outside.move(span, { T: this.T, lid: this.lid, air })) this.comeBack(i);
+    this.observe(span);
   }
 
   // book-keeping only: which molecules collided, evaporated or returned
