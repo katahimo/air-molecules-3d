@@ -1,7 +1,7 @@
 // Entry point: controls, readouts and the animation loop.
 import { makeCompare } from '../common/compare.js';
 import { makeDialog } from '../common/dialog.js';
-import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
+import { fillTexts, onStageResize, onTextMode, show, showScale } from '../common/page.js';
 import { atomsShown, lookSwitches } from '../common/look.js';
 import { LIVE, TOPICS, topicBody, topicTitle } from './info.js';
 import { length } from '../common/format.js';
@@ -182,7 +182,7 @@ function togglePause() {
 }
 $('pause').addEventListener('click', togglePause);
 $('reset').addEventListener('click', restart);
-addEventListener('resize', zoom.resize);
+onStageResize(zoom.resize);
 // what the page shows now, for the values in the explanations
 const shownNow = () => ({ sim, state, h: state?.h ?? sim.thick, steelC: app.steelC[app.view] });
 const live = Object.fromEntries(Object.entries(LIVE).map(([key, html]) => [key, () => html(shownNow())]));

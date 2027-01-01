@@ -1,6 +1,6 @@
 // Entry point: controls, readouts and the animation loop.
 import { makeDialog } from '../common/dialog.js';
-import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
+import { fillTexts, onStageResize, onTextMode, show, showScale } from '../common/page.js';
 import { length } from '../common/format.js';
 import { TOPICS, topicBody, topicTitle } from './info.js';
 import { METALS, SCENES } from './iron.js';
@@ -173,7 +173,7 @@ onTextMode((mode) => {
   app.textMode = mode;
   applyTextMode();
 });
-addEventListener('resize', resize);
+onStageResize(resize);
 
 labelled = app.step;
 applyTextMode();
