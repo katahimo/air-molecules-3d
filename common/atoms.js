@@ -169,11 +169,11 @@ export const CLEAR_NOTE = {
   detail: '<p><b>透明にする：</b>球を色ガラスのように描き、手前の分子を通して、そのすぐ奥の分子と背景を見せる。さらに奥の分子は描かない。全部を透かすと、重なって白く濁るため。原子に色や、はっきりした表面はなく、不透明な球も透明な球も表し方の一つ。</p>',
   easy: '<p>「すきとおらせる」を おすと、つぶが ガラスの 玉の ように なるよ。ほんとうの つぶには、色も かたい 表面も ない。どちらも、見やすく かいた 絵なんだ。</p>',
 };
-// The checkbox of the page. ?look=clear or ?look=solid in the address goes before the remembered choice.
+// The checkbox of the page: clear until the user chooses otherwise. ?look=clear or ?look=solid in the address goes before the remembered choice.
 export function clearSwitch(input, changed = () => {}) {
   const look = new URLSearchParams(location.search).get('look');
   if (look === 'clear' || look === 'solid') localStorage.setItem(KEY, look);
-  input.checked = localStorage.getItem(KEY) === 'clear';
+  input.checked = localStorage.getItem(KEY) !== 'solid';
   setClear(input.checked);
   input.addEventListener('change', () => {
     localStorage.setItem(KEY, input.checked ? 'clear' : 'solid');

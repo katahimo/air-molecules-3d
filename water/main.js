@@ -9,9 +9,10 @@ import { tx } from './texts.js';
 import { Sim } from './sim.js';
 import { CURVE, H_MAX, START_C, segOf } from './phase-sim.js';
 import { COOL_BATH_C, CoolSim, criticalRadius } from './cool-sim.js';
-import { EVAP_START_C, EvapSim, N_AIR_1ATM, N_FILM } from './evap-sim.js';
-import { makeCoolStage, makeEvapStage, makeStage, makeView } from './scene.js';
+import { EVAP_START_C, EvapSim, N2, N_AIR_1ATM, N_FILM, O2 } from './evap-sim.js';
+import { EVAP_COLORS, MARK_COLORS, makeCoolStage, makeEvapStage, makeStage, makeView } from './scene.js';
 import { phaseSim, sims } from './models.js';
+import { pairIcon, waterIcon } from './icons.js';
 import { dialog } from './dialog.js';
 
 const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
@@ -229,7 +230,12 @@ for (const b of motionButtons) b.addEventListener('click', () => setQuantum(b.da
 setQuantum(true);
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
 clearSwitch(document.getElementById('clear'));
-ui.mark.addEventListener('change', () => stage.setMarks(ui.mark.checked));
+// the key shows the marked molecules as they look in the picture
+document.getElementById('markIcons').innerHTML = MARK_COLORS.map(waterIcon).join('');
+ui.mark.addEventListener('change', () => {
+  stage.setMarks(ui.mark.checked);
+  document.getElementById('markKey').hidden = !ui.mark.checked;
+});
 
 function setView(next) {
   app.view = next;
@@ -255,8 +261,10 @@ for (const b of document.querySelectorAll('#viewMode button')) {
     setView(b.dataset.view);
   });
 }
+const evapIcons = { water: waterIcon(EVAP_COLORS.water), vapor: waterIcon(EVAP_COLORS.vapor), hit: waterIcon(EVAP_COLORS.hit), n2: pairIcon(N2), o2: pairIcon(O2) };
 function applyTextMode() {
   fillTexts(tx(), app.textMode);
+  document.getElementById('evapKey').innerHTML = Object.entries(evapIcons).map(([key, icon]) => `<span>${icon}${tx().evapKey[key]}</span>`).join('');
   dialog.listTopics();
   refreshLabels();
 }

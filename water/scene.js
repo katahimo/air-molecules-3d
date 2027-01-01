@@ -125,6 +125,8 @@ const MARKED = [
   { near: [8, 9, 23], color: 0x35e07a },
   { near: [15, 16, 14], color: 0x4fc3ff },
 ]; // the molecules closest to these points (Å) in the starting crystal, one on each visible face
+const markedH = (color) => new THREE.Color(0xf4f4f4).lerp(new THREE.Color(color), 0.45);
+export const MARK_COLORS = MARKED.map(({ color }) => ({ o: new THREE.Color(color).getStyle(), h: markedH(color).getStyle() })); // for the key
 const TRAIL = 45; // dots per marked molecule
 const TRAIL_PS = 0.15; // time between dots
 const BACKDROP = [
@@ -227,8 +229,7 @@ export function makeStage(sim) {
       const mark = on && marked.find((m) => m.i === i);
       meshO.setColorAt(i, new THREE.Color(mark ? mark.color : 0xd42020));
       for (let k = 0; k < 2; k++) {
-        const c = new THREE.Color(0xf4f4f4);
-        meshH.setColorAt(2 * i + k, mark ? c.lerp(new THREE.Color(mark.color), 0.45) : c);
+        meshH.setColorAt(2 * i + k, mark ? markedH(mark.color) : new THREE.Color(0xf4f4f4));
       }
     }
     meshO.instanceColor.needsUpdate = meshH.instanceColor.needsUpdate = true;
@@ -310,6 +311,12 @@ export function makeStage(sim) {
 
 const FLASH = new THREE.Color(0xffd34d);
 const VAPOR = new THREE.Color(0x4fc3ff);
+const style = (c) => new THREE.Color(c).getStyle();
+export const EVAP_COLORS = {
+  water: { o: style(0xd42020), h: style(0xf4f4f4) },
+  vapor: { o: VAPOR.getStyle(), h: style(0xf4f4f4) },
+  hit: { o: FLASH.getStyle(), h: new THREE.Color(0xf4f4f4).lerp(FLASH, 0.7).getStyle() },
+}; // for the key
 const FLASH_PS = 0.6; // fading time of the glow after a collision with air ...
 const FLASH_S = 0.06; // ... but at least this long on the screen, s
 const DOTS = 900; // trail of the evaporated molecules

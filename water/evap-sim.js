@@ -11,8 +11,8 @@ export const EVAP_W = 50; // Å, width and depth of the container
 export const EVAP_H = 80; // Å, height
 const EVAP_EPS = 480 * KB; // weaker than EPS so that evaporation is frequent enough to watch
 export const EVAP_START_C = 25;
-const N2 = { mass: 28.014, inertia: 8.4, half: 0.5488, radius: 1.55, color: 0x2050d8 };
-const O2 = { mass: 31.998, inertia: 11.7, half: 0.6037, radius: 1.52, color: 0xd42020 };
+export const N2 = { mass: 28.014, inertia: 8.4, half: 0.5488, radius: 1.55, color: 0x2050d8 };
+export const O2 = { mass: 31.998, inertia: 11.7, half: 0.6037, radius: 1.52, color: 0xd42020 };
 // mixed so that the first few are also about 4 : 1
 export const AIR = Array.from({ length: N_AIR }, (_, k) => (k % 5 === 2 ? O2 : N2));
 const SIGMA_AIR = 3.6;

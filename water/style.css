@@ -8,6 +8,19 @@ main {
   gap: 12px;
   padding: 8px 18px 18px;
 }
+.mol {
+  width: 26px;
+  height: 20px;
+  margin-right: 4px;
+  vertical-align: -5px;
+}
+#evapKey {
+  max-width: 270px; /* the molecules are to the right of it */
+}
+#evapKey span {
+  display: inline-block;
+  margin-right: 10px;
+}
 @media (max-width: 1000px) {
   main {
     grid-template-columns: 1fr;
@@ -218,5 +231,10 @@ main {
   }
   .hudBL {
     font-size: 12px;
+  }
+  /* beside the scale */
+  #markKey,
+  #evapKey {
+    max-width: 215px;
   }
 }

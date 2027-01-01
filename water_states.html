@@ -6,30 +6,31 @@
     <title>氷・水・水蒸気の分子モデル 3D</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="common/stage.css?v=faf87e59" />
-    <link rel="stylesheet" href="water/style.css?v=0b40b44f" />
+    <link rel="stylesheet" href="water/style.css?v=3bb49132" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-          "./common/atoms.js": "./common/atoms.js?v=1febebd1",
+          "./common/atoms.js": "./common/atoms.js?v=f0178ab3",
           "./common/dialog.js": "./common/dialog.js?v=ea65937f",
           "./common/format.js": "./common/format.js?v=de67bd8e",
           "./common/page.js": "./common/page.js?v=c7c036ac",
           "./water/cool-sim.js": "./water/cool-sim.js?v=4d06672a",
           "./water/dialog.js": "./water/dialog.js?v=18189bbe",
-          "./water/evap-sim.js": "./water/evap-sim.js?v=8885ff1f",
+          "./water/evap-sim.js": "./water/evap-sim.js?v=5f14c9c3",
           "./water/figures.js": "./water/figures.js?v=905c110d",
+          "./water/icons.js": "./water/icons.js?v=2be89e50",
           "./water/info.js": "./water/info.js?v=4f4db09c",
-          "./water/main.js": "./water/main.js?v=9c41be20",
+          "./water/main.js": "./water/main.js?v=cebacd04",
           "./water/models.js": "./water/models.js?v=5b17cb00",
           "./water/phase-sim.js": "./water/phase-sim.js?v=afa133eb",
           "./water/physics.js": "./water/physics.js?v=a765f6b0",
-          "./water/scene.js": "./water/scene.js?v=b7af0f75",
+          "./water/scene.js": "./water/scene.js?v=c37e61c5",
           "./water/sim.js": "./water/sim.js?v=b65a2c90",
           "./water/state.js": "./water/state.js?v=9838d2d9",
           "./water/terms.js": "./water/terms.js?v=213a37cf",
-          "./water/texts.js": "./water/texts.js?v=4a082570"
+          "./water/texts.js": "./water/texts.js?v=02cd680d"
         }
       }
     </script>
@@ -89,7 +90,7 @@
           <div id="hudBar"><i></i></div>
         </div>
         <div class="hud hudTR"><div id="curve"></div><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
-        <div class="hud hudBL"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button></div>
+        <div class="hud hudBL"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button><div id="markKey"><span id="markIcons" aria-hidden="true"></span><span data-t="markKey"></span></div></div>
         <div class="hud hudBR"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar" class="scaleBar"></div></div>
       </div>
       <div class="heat">
@@ -122,7 +123,7 @@
           <div class="hudPhase"><span id="evapPhase"></span><button type="button" class="info" data-info="evap" aria-label="解説"></button></div>
         </div>
         <div class="hud hudTR"><div id="evapCurve"></div></div>
-        <div class="hud hudBL"><span id="evapCount"></span></div>
+        <div class="hud hudBL"><span id="evapCount"></span><div id="evapKey"></div></div>
         <div class="hud hudBR"><span id="evapScaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="evapScaleBar" class="scaleBar"></div></div>
       </div>
       <div class="heat">
@@ -177,6 +178,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="water/main.js?v=9c41be20"></script>
+    <script type="module" src="water/main.js?v=cebacd04"></script>
   </body>
 </html>

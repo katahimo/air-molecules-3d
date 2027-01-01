@@ -56,8 +56,8 @@ const TEXTS = {
     lidLbl: 'ふたをする（水蒸気を逃がさない）',
     evapPhase: (lid, left) => (left === 0 ? 'すべて蒸発' : lid ? '蒸発と凝縮（ふたあり）' : '蒸発（ふたなし）'),
     evapCount: (c, sim) =>
-      `水に残る ${c.liquid}・空気中の水 ${c.air}・外へ出た ${c.out}<br />蒸発 のべ ${sim.evaporated} 回・水に戻った ${sim.returned} 回・空気の衝突 ${sim.hits} 回<br />` +
-      '<i class="key" style="background:#ffd34d"></i>空気が当たった直後<i class="key" style="background:#4fc3ff"></i>蒸発した分子',
+      `水に残る ${c.liquid}・空気中の水 ${c.air}・外へ出た ${c.out}<br />蒸発 のべ ${sim.evaporated} 回・水に戻った ${sim.returned} 回・空気の衝突 ${sim.hits} 回`,
+    evapKey: { water: '水', vapor: '蒸発した水', hit: '空気が当たった直後の水', n2: '空気の窒素', o2: '空気の酸素' },
     evapCurve: '水に残る分子の数',
     evapText: li([
       '水の分子の速さはまちまちで、絶えずぶつかってエネルギーをやり取りしている。表面で大きなエネルギーを得た分子が、まわりの引力を振り切って飛び出す。',
@@ -73,6 +73,7 @@ const TEXTS = {
       '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。' +
       `計算方法${infoIcon('model')}`,
     markLbl: '3 分子に印をつけて追跡',
+    markKey: '目印に色をつけた水分子。ほかの分子と同じ水',
     targetLbl: '設定温度',
     toZero: '絶対零度',
     motionLbl: '氷の振動の計算',
@@ -182,8 +183,8 @@ const TEXTS = {
     lidLbl: 'ふたを する',
     evapPhase: (lid, left) => (left === 0 ? '全部 かわいた' : lid ? 'ふたを している' : '水が かわいていく'),
     evapCount: (c) =>
-      `水に のこっている つぶ ${c.liquid}こ<br />空気の 中の 水 ${c.air}こ・外へ 出た ${c.out}こ<br />` +
-      '<i class="key" style="background:#ffd34d"></i>空気が ぶつかった<i class="key" style="background:#4fc3ff"></i>蒸発した つぶ',
+      `水に のこっている つぶ ${c.liquid}こ<br />空気の 中の 水 ${c.air}こ・外へ 出た ${c.out}こ`,
+    evapKey: { water: '水', vapor: '蒸発した 水', hit: '空気が ぶつかった 水', n2: '空気の <ruby>窒素<rt>ちっそ</rt></ruby>', o2: '空気の <ruby>酸素<rt>さんそ</rt></ruby>' },
     evapCurve: '水に のこった つぶの 数',
     evapText: li([
       '水の つぶの 速さは ばらばら。水面で とくに いきおいが ついた つぶが、空気の 中へ 飛び出す。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>。',
@@ -197,6 +198,7 @@ const TEXTS = {
       '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
       `この モデルの きまり${infoIcon('model')}`,
     markLbl: '3この つぶに 色を つけて 追いかける',
+    markKey: '目じるしに 色を つけた 水の つぶ。ほかの つぶと 同じ 水',
     targetLbl: '目標の 温度',
     toZero: 'いちばん つめたく',
     motionLbl: '氷の ふるえ方',
