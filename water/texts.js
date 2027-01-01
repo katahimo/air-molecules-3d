@@ -1,6 +1,5 @@
 // Labels and short texts of the page: `detail` and `easy` versions with the same keys.
-import { CLEAR_TEXT } from '../common/atoms.js';
-import { BACK_TEXT } from '../common/backdrop.js';
+import { LOOK_TEXT } from '../common/look.js';
 import { DENSE_MAX_PS, app, tooFast } from './state.js';
 import { fmt, formatJaNumber } from '../common/format.js';
 
@@ -73,7 +72,6 @@ const TEXTS = {
       '同じ 240 分子を加熱・冷却し、氷 → 水 → 水蒸気の変化を連続して見る。温度スライダーを動かすと、分子の温度がその値へ向かって変わる。' +
       '水蒸気になると箱は 1 気圧の体積まで広がり、画面の縮尺も連動する。' +
       `計算方法${infoIcon('model')}`,
-    backLbl: BACK_TEXT.detail,
     markLbl: '3 分子に印をつけて追跡',
     markKey: '目印に色をつけた水分子。ほかの分子と同じ水',
     targetLbl: '設定温度',
@@ -110,8 +108,7 @@ const TEXTS = {
       '床の方眼は 1 目盛り 1 nm。ふたといっしょに横の壁も動く（底面を 2.5 nm 角のまま固定すると、水蒸気の高さは約 2000 nm になり画面に収まらない）。箱には水のほかにすき間もあるため、箱の体積比は水そのものとの比（約 1700 倍）より小さい。相変化の進む速さと、沸騰・凝縮の途中の箱の大きさは、見やすさのために決めたもの（実際の相変化はこの時間よりはるかに長い）。' +
       '氷は格子点へのばね、水は Lennard-Jones 力、水蒸気は反発力だけで計算し、0 ℃ と 100 ℃ で 1 分子ずつ切り替える。液体の分子には箱の底へ集める弱い力を加えている。',
     speedLbl: '再生速度',
-    smallLbl: '原子を縮小表示（配置を見る）',
-    clearLbl: CLEAR_TEXT.detail,
+    ...LOOK_TEXT.detail,
     reset: 'リセット',
     hint: 'ドラッグ: 視点回転 / ホイール: ズーム / 右ドラッグ: 平行移動 / Space: 一時停止',
     iceTitle: '氷 Ih（−10 ℃）',
@@ -199,7 +196,6 @@ const TEXTS = {
       '同じ 240この 水の つぶ（分子）を、あたためたり ひやしたり してみよう。氷 → 水 → 水蒸気と、つづけて 変わります。' +
       '水蒸気に なると 箱が ぐんと 広がるので、カメラも いっしょに 遠ざかります。' +
       `この モデルの きまり${infoIcon('model')}`,
-    backLbl: BACK_TEXT.easy,
     markLbl: '3この つぶに 色を つけて 追いかける',
     markKey: '目じるしに 色を つけた 水の つぶ。ほかの つぶと 同じ 水',
     targetLbl: '目標の 温度',
@@ -234,8 +230,7 @@ const TEXTS = {
     },
     morphNote: '床の ますめは、どの ときも 同じ 大きさ（10 cm）。ますめが 小さく 見えるほど、遠くから 見ている。本当に とけたり ふっとうしたり する 時間は、もっと 長い。',
     speedLbl: 'スローモーション',
-    smallLbl: 'つぶを 小さく して ならび方を 見る',
-    clearLbl: CLEAR_TEXT.easy,
+    ...LOOK_TEXT.easy,
     reset: 'はじめから',
     hint: 'マウスで ドラッグすると 回せます / ホイールで 近づく・はなれる / スペースキーで とめる',
     iceTitle: '氷（−10 ℃）',

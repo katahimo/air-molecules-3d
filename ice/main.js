@@ -2,8 +2,7 @@
 import { makeCompare } from '../common/compare.js';
 import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onTextMode, show, showScale } from '../common/page.js';
-import { clearSwitch } from '../common/atoms.js';
-import { backdropSwitch } from '../common/backdrop.js';
+import { atomsShown, lookSwitches } from '../common/look.js';
 import { LIVE, TOPICS, topicBody, topicTitle } from './info.js';
 import { length } from '../common/format.js';
 import { PS_PER_SECOND, camera, controls, follow, pixels, render, run, setup, sim } from './molecules.js';
@@ -40,7 +39,8 @@ function refreshLabels() {
   $('stageNote').innerHTML = t.note[phase];
   for (const el of document.querySelectorAll('[data-fast]')) el.textContent = t.times(app.fast * (sim?.boost ?? 1));
   $('out').hidden = app.view === 'tray';
-  $('markRow').hidden = $('sizeCtl').hidden = $('smallCtl').hidden = $('clearCtl').hidden = !near;
+  $('markRow').hidden = $('sizeCtl').hidden = !near;
+  atomsShown(near);
   $('seekRow').hidden = phase !== 'tray';
 }
 function setPhase(next) {
@@ -164,13 +164,9 @@ $('mark').addEventListener('click', (e) => {
   redraw();
   refreshLabels();
 });
-clearSwitch($('clear'), redraw);
-backdropSwitch($('whiteBack'));
+lookSwitches(redraw);
 $('compare').checked = app.compare;
 $('compare').addEventListener('change', () => (app.compare = $('compare').checked));
-$('small').addEventListener('change', () => {
-  app.small = $('small').checked;
-});
 $('temps').addEventListener('click', (e) => {
   const b = e.target.closest('[data-steel]');
   if (!b) return;

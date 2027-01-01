@@ -1,8 +1,7 @@
 // Entry point: controls, readouts and the animation loop.
 import * as THREE from 'three';
 import { fillTexts, onTextMode, show } from '../common/page.js';
-import { clearSwitch } from '../common/atoms.js';
-import { backdropSwitch } from '../common/backdrop.js';
+import { atomScale as scaleOfAtoms, lookSwitches } from '../common/look.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
 import { DENSE_MAX_PS, app } from './state.js';
 import { formatC } from '../common/format.js';
@@ -18,6 +17,7 @@ import { dialog } from './dialog.js';
 
 const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
 const SPEED_MAX_INDEX = { compare: 6, morph: 6, evap: 5, cool: 3 }; // the last two always contain liquid
+lookSwitches();
 const views = [
   makeView(document.getElementById('p-ice'), sims.ice),
   makeView(document.getElementById('p-water'), sims.water),
@@ -30,7 +30,6 @@ addEventListener('resize', resizeAll);
 const ui = {
   speed: document.getElementById('speed'),
   speedVal: document.getElementById('speedVal'),
-  small: document.getElementById('small'),
   pause: document.getElementById('pause'),
   reset: document.getElementById('reset'),
   iceView: document.getElementById('iceView'),
@@ -231,8 +230,6 @@ function setQuantum(on) {
 for (const b of motionButtons) b.addEventListener('click', () => setQuantum(b.dataset.quantum === '1'));
 setQuantum(true);
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
-clearSwitch(document.getElementById('clear'));
-backdropSwitch(document.getElementById('whiteBack'));
 // the key shows the marked molecules as they look in the picture
 const markIcons = MARK_COLORS.map((c) => waterIcon(c)).join('');
 document.getElementById('markIcons').innerHTML = markIcons;
@@ -333,7 +330,7 @@ function animate() {
   const frameDt = Math.min(clock.getDelta(), 1 / 30);
   const span = app.paused ? 0 : frameDt * app.psPerSecond; // ps of real time this frame
   const denseSpan = Math.min(span, frameDt * DENSE_MAX_PS);
-  const atomScale = ui.small.checked ? 0.45 : 1;
+  const atomScale = scaleOfAtoms();
   if (app.view === 'morph') {
     run(phaseSim, phaseSim.state.phase === 'vapor' ? span : denseSpan, stage.track);
     stage.render(atomScale, frameDt);
