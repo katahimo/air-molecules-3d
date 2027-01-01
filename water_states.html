@@ -6,32 +6,33 @@
     <title>氷・水・水蒸気の分子モデル 3D</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="common/stage.css?v=faf87e59" />
-    <link rel="stylesheet" href="water/style.css?v=4a50a518" />
+    <link rel="stylesheet" href="water/style.css?v=1f7f0023" />
     <script type="importmap">
       {
         "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-          "./common/atoms.js": "./common/atoms.js?v=a259d321",
+          "./common/atoms.js": "./common/atoms.js?v=7a5a715e",
           "./common/dialog.js": "./common/dialog.js?v=ea65937f",
           "./common/format.js": "./common/format.js?v=de67bd8e",
           "./common/page.js": "./common/page.js?v=c7c036ac",
+          "./water/backdrop.js": "./water/backdrop.js?v=f920844e",
           "./water/cool-sim.js": "./water/cool-sim.js?v=4d06672a",
           "./water/dialog.js": "./water/dialog.js?v=18189bbe",
           "./water/evap-sim.js": "./water/evap-sim.js?v=88b23018",
           "./water/figures.js": "./water/figures.js?v=905c110d",
-          "./water/icons.js": "./water/icons.js?v=3d4a298a",
+          "./water/icons.js": "./water/icons.js?v=4662d37b",
           "./water/info.js": "./water/info.js?v=234069a6",
-          "./water/main.js": "./water/main.js?v=9109544b",
+          "./water/main.js": "./water/main.js?v=5471882d",
           "./water/models.js": "./water/models.js?v=5b17cb00",
           "./water/outside.js": "./water/outside.js?v=ff530a96",
           "./water/phase-sim.js": "./water/phase-sim.js?v=afa133eb",
           "./water/physics.js": "./water/physics.js?v=a765f6b0",
-          "./water/scene.js": "./water/scene.js?v=0cf2c646",
+          "./water/scene.js": "./water/scene.js?v=322268b1",
           "./water/sim.js": "./water/sim.js?v=b65a2c90",
           "./water/state.js": "./water/state.js?v=9838d2d9",
           "./water/terms.js": "./water/terms.js?v=213a37cf",
-          "./water/texts.js": "./water/texts.js?v=eca31976"
+          "./water/texts.js": "./water/texts.js?v=e9ba21d3"
         }
       }
     </script>
@@ -52,6 +53,7 @@
         <label><span><span data-t="speedLbl"></span><button type="button" class="info" data-info="speed" aria-label="解説"></button></span><input id="speed" type="range" min="0" max="6" step="1" value="1" /><span id="speedVal"></span></label>
         <label><input id="small" type="checkbox" /><span><span data-t="smallLbl"></span><button type="button" class="info" data-info="molecule" aria-label="解説"></button></span></label>
         <label><input id="clear" type="checkbox" /><span data-t="clearLbl"></span></label>
+        <label><input id="whiteBack" type="checkbox" /><span data-t="backLbl"></span></label>
         <label id="markCtl" hidden><input id="mark" type="checkbox" checked /><span data-t="markLbl"></span></label>
         <button id="pause"></button>
         <button id="reset" data-t="reset"></button>
@@ -179,6 +181,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="water/main.js?v=9109544b"></script>
+    <script type="module" src="water/main.js?v=5471882d"></script>
   </body>
 </html>

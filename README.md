@@ -89,6 +89,7 @@ http://localhost:8000/ を開く。
 | `texts.js` | 画面の文言（「くわしい」「やさしい」） |
 | `info.js`・`figures.js`・`terms.js` | ⓘ の解説文と図、各話題の「記号と言葉」（くわしいのみ） |
 | `outside.js` | 蒸発して箱の外へ出た分子の動き |
+| `backdrop.js` | 3D の背景の切り替え（最初は紺、「背景を白にする」で白）。選択は localStorage（キー `airModelBack`）に保存。`?back=white`・`?back=navy` でも選べる |
 | `icons.js` | 左下の凡例に出す分子の絵 |
 | `dialog.js` | 解説の窓に出す、動いている分子から計算する値 |
 | `style.css` | 見た目 |
