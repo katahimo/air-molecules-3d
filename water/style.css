@@ -12,6 +12,7 @@ main {
   --hudLine: #fff8;
   --hudCurve: #ffd34d;
   --hudZero: #8fd0f5;
+  --hudNow: #ff5a4d;
   --molEdge: #fff6;
   --molPath: #a9c4d6;
   --molGlow: #fff;
@@ -20,6 +21,7 @@ main {
   --hudLine: #555;
   --hudCurve: #b06a00;
   --hudZero: #2f7fb5;
+  --hudNow: #d8352a;
   --molEdge: #0006;
   --molPath: #5b7486;
   --molGlow: #ff6a00;
@@ -133,6 +135,92 @@ main {
 .hudTR text {
   fill: #fffc;
   font-size: 9px;
+}
+/* one column: temperature, thermometer, box */
+#hudLeft {
+  inset: 14px auto 14px 18px;
+  display: flex;
+  flex-direction: column;
+}
+#hudLeft .hudBL {
+  margin-top: auto;
+}
+#thermo {
+  --bulb: 24px;
+  --tube: 12px;
+  position: relative;
+  flex: 1;
+  max-height: 340px;
+  margin: 12px 0 10px;
+}
+#thermoTube,
+#thermoScale {
+  position: absolute;
+  top: 6px;
+  bottom: var(--bulb);
+}
+#thermoTube {
+  left: calc((var(--bulb) - var(--tube)) / 2);
+  box-sizing: border-box;
+  width: var(--tube);
+  border: 2px solid currentColor;
+  border-bottom: none;
+  border-radius: var(--tube) var(--tube) 0 0;
+  background: #fff3;
+}
+#thermoTube i {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--f) * 100%);
+  background: var(--hudNow);
+}
+/* the bulb */
+#thermoTube::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 3px);
+  left: 50%;
+  box-sizing: border-box;
+  width: var(--bulb);
+  height: var(--bulb);
+  transform: translateX(-50%);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--hudNow);
+}
+#thermoScale {
+  left: calc(var(--bulb) / 2 + var(--tube) / 2 + 2px);
+}
+#thermoScale span {
+  position: absolute;
+  bottom: calc(var(--f) * 100%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#thermoScale span::before {
+  content: '';
+  width: 6px;
+  border-top: 1px solid;
+}
+#thermoScale .numbered::before {
+  width: 11px;
+  border-top-width: 2px;
+}
+#thermoScale .change {
+  font-size: 14px;
+  font-weight: 700;
+}
+#curveTitle {
+  margin-bottom: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#curve text {
+  font-size: 11px;
 }
 #target {
   background-image: linear-gradient(90deg, #142a6b, #8fd0f5 57.8%, #37a6a0 57.9%, #f0b03c 78.8%, #ef7d34 78.9%, #cf2f2f);
@@ -257,6 +345,41 @@ main {
   }
   .hudBL {
     font-size: 12px;
+  }
+  #morph .hudTR {
+    width: 150px;
+  }
+  /* it stands in front of the molecules */
+  #thermo {
+    --bulb: 20px;
+    --tube: 10px;
+    width: 82px;
+    margin: 6px 0 8px -6px;
+    padding-left: 6px;
+    border-radius: 10px;
+    background: #0a1a33b0;
+  }
+  .lightBack #thermo {
+    background: #f4f2eccc;
+  }
+  #thermoTube,
+  #thermoScale {
+    margin-left: 6px;
+    top: 10px;
+    bottom: calc(var(--bulb) + 4px);
+  }
+  #thermoScale span {
+    font-size: 11px;
+  }
+  #thermoScale .change {
+    font-size: 12px;
+  }
+  #curveTitle {
+    margin-bottom: 2px;
+    font-size: 11px;
+  }
+  #curve text {
+    font-size: 14px;
   }
   /* beside the scale */
   #markKey,
