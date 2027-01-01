@@ -42,6 +42,7 @@ const ui = {
   phase: document.getElementById('phaseName'),
   phaseInfo: document.getElementById('phaseInfo'),
   bar: document.getElementById('hudBar'),
+  thermo: document.getElementById('thermo'),
   curve: document.getElementById('curve'),
   box: document.getElementById('boxInfo'),
   scaleText: document.getElementById('scaleText'),
@@ -62,19 +63,31 @@ function refreshLabels() {
   ui.targetVal.textContent = formatC(phaseSim.targetC);
 }
 const curveX = (h) => (190 * h) / H_MAX;
-const curveY = (t) => 62 - (56 * (t - ABS_ZERO_C)) / (200 - ABS_ZERO_C);
+const TOP_C = 200; // highest temperature of the graph and of the thermometer
+const heightF = (t) => (t - ABS_ZERO_C) / (TOP_C - ABS_ZERO_C);
+const curveY = (t) => 74 - 66 * heightF(t);
 const trackF = (t) => (t - ui.target.min) / (ui.target.max - ui.target.min);
 for (const el of document.querySelectorAll('[data-tick]')) el.style.setProperty('--f', trackF(Number(el.dataset.tick)));
+// the thermometer: a line every 20 ℃, a number every 100 ℃ and at absolute zero
+const tickC = [ABS_ZERO_C];
+for (let t = -260; t <= TOP_C; t += 20) tickC.push(t);
+document.getElementById('thermoScale').innerHTML = tickC
+  .map((t) => {
+    const numbered = t % 100 === 0 || t === ABS_ZERO_C;
+    return `<span class="${numbered ? 'numbered' : ''}${t === 0 || t === 100 ? ' change' : ''}" style="--f: ${heightF(t)}">${numbered ? formatC(Math.round(t)) : ''}</span>`;
+  })
+  .join('');
 function drawCurve() {
   const pts = CURVE.map((c) => `${curveX(c.end)},${curveY(c.T1)}`).join(' ');
   show(
     ui.curve,
-    `<svg viewBox="0 0 190 78" aria-hidden="true">
-      <polyline points="0,${curveY(ABS_ZERO_C)} ${pts}" fill="none" stroke="var(--hudLine)" stroke-width="2" stroke-linejoin="round" />
-      <text x="${curveX(segOf('melt').start)}" y="${curveY(0) - 5}">0 ℃</text>
-      <text x="${curveX(segOf('boil').start)}" y="${curveY(100) - 5}">100 ℃</text>
-      <text x="190" y="76" text-anchor="end">${tx().curveX}</text>
-      <circle r="5" fill="#ffd34d" stroke="#000" /></svg>`
+    `<svg viewBox="0 0 190 80" aria-hidden="true">
+      <path d="M0 2V78H190" fill="none" stroke="var(--hudLine)" />
+      <polyline points="0,${curveY(ABS_ZERO_C)} ${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      <text x="${curveX(segOf('melt').start) + 4}" y="${curveY(0) - 5}">0 ℃</text>
+      <text x="${curveX(segOf('boil').start) + 4}" y="${curveY(100) - 5}">100 ℃</text>
+      <text x="190" y="71" text-anchor="end">${tx().curveX}</text>
+      <circle r="5" fill="var(--hudNow)" stroke="#fff" /></svg>`
   );
 }
 function refreshHud() {
@@ -89,6 +102,7 @@ function refreshHud() {
     const done = state.phase === 'melt' ? state.melt : state.boil;
     ui.bar.firstElementChild.style.width = `${100 * (dir < 0 ? 1 - done : done)}%`;
   }
+  ui.thermo.style.setProperty('--f', heightF(state.tC));
   drawCurve();
   const dot = ui.curve.querySelector('circle');
   dot.setAttribute('cx', curveX(h));

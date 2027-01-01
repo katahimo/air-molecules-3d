@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="common/stage.css?v=4a7eff29" />
     <link rel="stylesheet" href="common/look.css?v=5169c35d" />
-    <link rel="stylesheet" href="water/style.css?v=2c66d7ed" />
+    <link rel="stylesheet" href="water/style.css?v=1afe4d59" />
     <script type="importmap">
       {
         "imports": {
@@ -24,8 +24,8 @@
           "./water/evap-sim.js": "./water/evap-sim.js?v=88b23018",
           "./water/figures.js": "./water/figures.js?v=905c110d",
           "./water/icons.js": "./water/icons.js?v=4662d37b",
-          "./water/info.js": "./water/info.js?v=e8acfd7a",
-          "./water/main.js": "./water/main.js?v=641c51cd",
+          "./water/info.js": "./water/info.js?v=b849cfce",
+          "./water/main.js": "./water/main.js?v=387abf83",
           "./water/models.js": "./water/models.js?v=5b17cb00",
           "./water/outside.js": "./water/outside.js?v=ff530a96",
           "./water/phase-sim.js": "./water/phase-sim.js?v=afa133eb",
@@ -34,7 +34,7 @@
           "./water/sim.js": "./water/sim.js?v=b65a2c90",
           "./water/state.js": "./water/state.js?v=9838d2d9",
           "./water/terms.js": "./water/terms.js?v=213a37cf",
-          "./water/texts.js": "./water/texts.js?v=0420fe29"
+          "./water/texts.js": "./water/texts.js?v=d12b889e"
         }
       }
     </script>
@@ -87,13 +87,16 @@
     <section id="morph" hidden>
       <div id="stage" class="stage">
         <canvas></canvas>
-        <div class="hud hudTL">
-          <div id="hudTemp" class="hudTemp"></div>
-          <div class="hudPhase"><span id="phaseName"></span><button type="button" id="phaseInfo" class="info" data-info="ice" aria-label="解説"></button></div>
-          <div id="hudBar"><i></i></div>
+        <div id="hudLeft" class="hud">
+          <div>
+            <div id="hudTemp" class="hudTemp"></div>
+            <div class="hudPhase"><span id="phaseName"></span><button type="button" id="phaseInfo" class="info" data-info="ice" aria-label="解説"></button></div>
+            <div id="hudBar"><i></i></div>
+          </div>
+          <div id="thermo" aria-hidden="true"><div id="thermoTube"><i></i></div><div id="thermoScale"></div></div>
+          <div class="hudBL"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button><div id="markKey"><span id="markIcons" aria-hidden="true"></span><span data-t="markKey"></span></div></div>
         </div>
-        <div class="hud hudTR"><div id="curve"></div><button type="button" class="info" data-info="heat" aria-label="解説"></button></div>
-        <div class="hud hudBL"><span id="boxInfo"></span><button type="button" class="info" data-info="volume" aria-label="解説"></button><div id="markKey"><span id="markIcons" aria-hidden="true"></span><span data-t="markKey"></span></div></div>
+        <div class="hud hudTR"><div id="curveTitle"><span data-t="curveTitle"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></div><div id="curve"></div></div>
         <div class="hud hudBR"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar" class="scaleBar"></div></div>
       </div>
       <div class="heat">
@@ -181,6 +184,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="water/main.js?v=641c51cd"></script>
+    <script type="module" src="water/main.js?v=387abf83"></script>
   </body>
 </html>
