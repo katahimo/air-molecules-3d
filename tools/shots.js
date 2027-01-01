@@ -28,6 +28,7 @@ export const SHOTS = {
     stage: 'body > canvas',
     before: async ({ page, run }) => {
       await press('#sideToggle')(page);
+      await press('#distToggle')(page);
       await page.mouse.move(480, 300);
       for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100);
       await run(2);
