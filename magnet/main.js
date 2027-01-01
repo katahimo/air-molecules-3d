@@ -7,7 +7,7 @@ import { METALS, SCENES } from './iron.js';
 import { UNIT, alignment } from './domains.js';
 import { compared, deeper, frame, ironOrder, jump, pixelsPerUnit, position, resize } from './scene.js';
 import { app } from './state.js';
-import { ATOM, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
+import { ATOM, ATOM_LOOKS, DOMAINS, ELECTRON, STAGES, atomsAt, lengthAt, stageOf } from './steps.js';
 import { tx } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +34,7 @@ function refreshLabels() {
   const t = tx();
   const cutting = app.view === 'cut';
   $('views').innerHTML = ['cut', 'iron'].map((k) => button('view', k, t.views[k], k === app.view)).join('');
-  for (const id of ['cutRow', 'stages', 'compareCtl', 'compassCtl', 'glassCtl', 'left']) $(id).hidden = !cutting;
+  for (const id of ['cutRow', 'stages', 'compareCtl', 'compassCtl', 'glassCtl', 'left', 'atomRow']) $(id).hidden = !cutting;
   $('ironRow').hidden = cutting;
   $('lead').innerHTML = cutting ? t.lead : t.ironLead;
   $('linesCtl').hidden = !cutting && app.iron === 'border';
@@ -49,11 +49,15 @@ function refreshLabels() {
   $('pause').innerHTML = t.pause(app.paused);
   app.seenLast ||= n === ELECTRON;
   $('stages').innerHTML = Object.keys(STAGES).map((k) => button('stage', k, k === 'electron' && !app.seenLast ? '？' : t.stages[k], k === stage)).join('');
-  $('compareCtl').hidden = n === ELECTRON;
+  const look = n === ATOM ? app.atom : 'rings';
+  $('atomRow').hidden = n !== ATOM;
+  $('looks').innerHTML = ATOM_LOOKS.map((k) => button('look', k, t.looks[k], k === app.atom)).join('');
+  $('compareCtl').hidden = n === ELECTRON || look === 'seats';
+  $('linesCtl').hidden = look === 'seats';
   $('compassCtl').hidden = n >= ATOM;
   $('glassCtl').hidden = n >= DOMAINS;
-  $('stageText').innerHTML = t.text[n === 0 ? 'whole' : stage];
-  $('stageNote').innerHTML = t.note[stage];
+  $('stageText').innerHTML = t.text[look !== 'rings' ? look : n === 0 ? 'whole' : stage];
+  $('stageNote').innerHTML = t.note[look !== 'rings' ? look : stage];
 }
 function readIron(t) {
   const border = app.iron === 'border';
@@ -88,7 +92,7 @@ function readout() {
   if (thing) show($('dimOther'), t.things[thing]);
   show($('cuts'), t.cuts(Math.min(n, ATOM)));
   show($('left'), n < STAGES.atoms ? '' : t.leftOver(n)); // where the way leads is not told before the atoms are seen
-  show($('count'), t.count(n, many(atoms)));
+  show($('count'), n === ATOM && app.atom !== 'rings' ? t.lookCount[app.atom] : t.count(n, many(atoms)));
   if (phase) show($('event'), t.phase[phase]);
   $('event').classList.toggle('on', Boolean(phase) && !app.auto);
   // scale bar; one atom and one electron are diagrams without a scale
@@ -137,6 +141,12 @@ $('pause').addEventListener('click', () => setPaused(!app.paused));
 $('stages').addEventListener('click', (e) => {
   const b = e.target.closest('[data-stage]');
   if (b) go(STAGES[b.dataset.stage]);
+});
+$('looks').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-look]');
+  if (!b) return;
+  app.atom = b.dataset.look;
+  refreshLabels();
 });
 function look(view, iron = app.iron) {
   Object.assign(app, { view, iron, auto: false, paused: false });

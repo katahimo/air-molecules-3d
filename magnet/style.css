@@ -103,6 +103,16 @@
 #iron {
   margin-top: 12px;
 }
+#atomRow {
+  align-items: center;
+  margin-top: 12px;
+}
+.lone {
+  background: linear-gradient(90deg, #ffc23a, #ff6f91, #4fe08a, #4fb4ff);
+}
+.pair {
+  background: #8fa6c8;
+}
 #metalRow {
   align-items: center;
   margin: 0 0 10px;

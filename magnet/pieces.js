@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockMaterial, onFaces } from './block.js';
 import { UNIT } from './domains.js';
+import { LONE_D, PAIRS, SHAPES, meanRadius, places } from './orbitals.js';
 import { ATOM, ATOMS, DOMAINS, ELECTRON, ORDER, SHELLS, lattice, lengthAt } from './steps.js';
 
 const RED = 0xd8382c;
@@ -98,7 +99,7 @@ export class Bar extends THREE.Group {
   }
 }
 
-// ---- what is inside the bar; every kind is { group, parts?, opacity(a), frame(t) } ----
+// ---- what is inside the bar; every kind is { group, parts?, opacity(a), frame(t, camera, look of the atom) } ----
 // The 8 parts that one cut makes of a bar: corner = the signs of x, y and z.
 const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z])));
 function inParts(build) {
@@ -175,7 +176,7 @@ class Atoms {
 }
 
 let glowMap = null;
-function glow(size, color) {
+function glowTexture() {
   if (!glowMap) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -188,17 +189,25 @@ function glow(size, color) {
     g.fillRect(0, 0, 128, 128);
     glowMap = new THREE.CanvasTexture(c);
   }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  return glowMap;
+}
+function glow(size, color) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   s.scale.setScalar(size);
   return s;
 }
 
+function nucleus() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), material({ color: 0xff9a4a, emissive: 0x802c00 })), glow(0.7, 0xff8a3a));
+  return g;
+}
 const RADII = [0.42, 0.82, 1.28, 1.68];
 export const LONE = new THREE.Vector3(); // the electron without a partner that the camera goes to
-class Atom {
+class Rings {
   constructor() {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), material({ color: 0xff9a4a, emissive: 0x802c00 })), glow(0.7, 0xff8a3a));
+    g.add(nucleus());
     const arrow = arrowGeometry(0.075, 10);
     const ball = new THREE.SphereGeometry(0.052, 16, 12);
     const quiet = [material({ vertexColors: true }), material({ color: 0x9fb4d0 })];
@@ -237,11 +246,94 @@ class Atom {
     });
     this.group = g;
   }
-  opacity(a) {
-    setOpacity(this.group, a);
-  }
   frame(t) {
     this.lone.forEach((e, i) => e.scale.setScalar(1.12 + 0.12 * Math.sin(3 * t - i)));
+  }
+}
+
+// A cloud of points: dense where the electron is often found. The z axis of the orbitals points up.
+function cloud(at, scale, color, size, opacity) {
+  const turned = new Float32Array(at.length);
+  for (let i = 0; i < at.length; i += 3) turned.set([at[i] * scale, at[i + 2] * scale, -at[i + 1] * scale], i);
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(turned, 3));
+  const points = new THREE.Points(g, new THREE.PointsMaterial({ color, size, map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  points.userData.opacity = opacity;
+  return points;
+}
+const LONE_COLORS = [0xffc23a, 0xff6f91, 0x4fe08a, 0x4fb4ff];
+const PAIR_COLOR = 0x8fa6c8;
+const PER_NM = (2 * RADII.at(-1)) / 0.25; // the outermost ring is as large as the atom in solid iron
+// all electrons of the atom in their places, one over the other
+class Clouds {
+  constructor() {
+    this.group = new THREE.Group();
+    this.group.add(nucleus());
+    for (const [level, shape] of PAIRS) this.group.add(cloud(places(level, shape, 700), PER_NM, PAIR_COLOR, 0.07, 0.3));
+    LONE_D.forEach((shape, i) => this.group.add(cloud(places('3d', shape, 6000), PER_NM, LONE_COLORS[i], 0.085, 0.8)));
+  }
+  frame() {}
+}
+// The 9 seats of the third shell side by side, all drawn equally large, with their 14 electrons as arrows.
+// The rows always face the camera; every cloud turns in its place.
+class Seats {
+  constructor() {
+    this.group = new THREE.Group();
+    this.items = []; // { object, at: [right, up], way: 'flat' faces the camera, 'turns' shows all its sides }
+    const arrow = arrowGeometry(0.075, 10);
+    const put = (object, x, y, way) => {
+      this.items.push({ object, at: [x, y], way });
+      this.group.add(object);
+    };
+    Object.entries(SHAPES).forEach(([kind, shapes], row) => {
+      const y = 2.75 - 2.45 * row;
+      const name = new THREE.Sprite(new THREE.SpriteMaterial({ map: letter(kind), transparent: true, depthWrite: false }));
+      name.scale.setScalar(0.75);
+      put(name, -3.95, y);
+      shapes.forEach((shape, i) => {
+        const x = 0.35 + 1.58 * (i - 2);
+        const lone = LONE_D.indexOf(shape);
+        const level = `3${kind}`;
+        put(cloud(places(level, shape, 3500), 0.5 / meanRadius(level), lone < 0 ? PAIR_COLOR : LONE_COLORS[lone], 0.085, 0.85), x, y, 'turns');
+        for (const s of lone < 0 ? [1, -1] : [1]) {
+          const spin = new THREE.Mesh(arrow, material({ vertexColors: true, emissive: lone < 0 ? 0 : 0x402000 }));
+          spin.scale.set(0.6 * s, 0.6, 0.6);
+          spin.userData.opacity = lone < 0 ? 0.6 : 1;
+          put(spin, x, y - 1.05 - (lone < 0 ? 0.1 * (1 - s) : 0.1), 'flat');
+        }
+      });
+    });
+  }
+  frame(t, camera) {
+    for (const { object, at, way } of this.items) {
+      object.position.set(at[0], at[1], 0).applyQuaternion(camera.quaternion);
+      if (way === 'flat') object.quaternion.copy(camera.quaternion);
+      else if (way === 'turns') object.rotation.y = 0.35 * t;
+    }
+  }
+}
+// one atom, drawn in the way that is asked for; the others fade away
+class Atom {
+  constructor() {
+    this.looks = { rings: new Rings(), clouds: new Clouds(), seats: new Seats() };
+    this.group = new THREE.Group();
+    for (const look of Object.values(this.looks)) this.group.add(look.group);
+    this.shares = {};
+    this.last = 0;
+  }
+  opacity(a) {
+    this.a = a;
+  }
+  frame(t, camera, asked) {
+    const now = performance.now(); // also while the picture is paused
+    const step = (now - this.last) / 400;
+    this.last = now;
+    for (const [key, look] of Object.entries(this.looks)) {
+      const to = key === asked ? 1 : 0;
+      const from = this.shares[key] ?? to;
+      this.shares[key] = from + THREE.MathUtils.clamp(to - from, -step, step);
+      setOpacity(look.group, this.a * this.shares[key]);
+      if (look.group.visible) look.frame(t, camera);
+    }
   }
 }
 

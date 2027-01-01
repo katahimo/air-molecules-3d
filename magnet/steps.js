@@ -8,6 +8,7 @@ export const ATOMS = 22; // cuts: from here on, single atoms can be drawn
 export const ATOM = 26; // cuts: one atom is left
 export const ELECTRON = 27; // no cut: a look at one electron of that atom
 export const STAGES = { magnet: 0, domains: DOMAINS, atoms: 23, atom: ATOM, electron: ELECTRON };
+export const ATOM_LOOKS = ['rings', 'clouds', 'seats']; // one atom: electrons on rings | where they are found | the seats of the third shell side by side
 export const stageOf = (n) => (n < DOMAINS ? 'magnet' : n < ATOMS - 1 ? 'domains' : n < ATOM ? 'atoms' : n === ATOM ? 'atom' : 'electron');
 
 const CELL = 2.866e-10; // m, edge of the cube with 2 atoms that iron repeats

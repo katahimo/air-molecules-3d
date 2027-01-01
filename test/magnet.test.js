@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { URL } from 'node:url';
 import { barLines, fieldAt, pointLines } from '../magnet/field.js';
+import { ANGULAR, LONE_D, PAIRS, SHAPES, meanRadius, places } from '../magnet/orbitals.js';
 import { ATOM, ATOMS, SHELLS, atomsAt, lengthAt, lattice, thingFor } from '../magnet/steps.js';
 import { GRAINS, alignment, borderDir, domainAt } from '../magnet/domains.js';
 import { HYDROGEN_BONDS, PARTNER, RISE, bondsOf, distance, pairOf } from '../common/dna.js';
@@ -140,4 +141,23 @@ test('the DNA model has the distances of real DNA, and its strands are right-han
   near(top[1] - below[1], RISE, 1e-9, 'rise');
   // going up, a right-handed strand turns from z towards x (counterclockwise seen from above)
   assert.ok(below[2] * top[0] - below[0] * top[2] > 0, 'right-handed');
+});
+
+test('the electron clouds hold the electrons of iron and have the shape and size of their orbitals', () => {
+  const pairs = SHELLS.reduce((sum, s) => sum + s.pairs, 0);
+  assert.equal(PAIRS.length, pairs);
+  assert.equal(LONE_D.length, SHELLS[2].single);
+  // the shapes of a filled p or d shell add up to a ball
+  for (const kind of ['p', 'd']) {
+    const sum = (x, y, z) => SHAPES[kind].reduce((a, k) => a + ANGULAR[k](x, y, z) * (k === 'dz2' ? 4 / 3 : 1), 0);
+    near(sum(0.6, 0.48, 0.64), sum(0, 0, 1), 1e-9, `${kind} shell`);
+  }
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const [level, shape] of [['3d', 'dz2'], ['4s', 's'], ['3p', 'px']]) {
+    const at = places(level, shape, 20000, random);
+    let r = 0;
+    for (let i = 0; i < at.length; i += 3) r += Math.hypot(at[i], at[i + 1], at[i + 2]) / 20000;
+    near(r / meanRadius(level), 1, 0.01, `mean radius of ${level}`);
+  }
 });
