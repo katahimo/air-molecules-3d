@@ -1,7 +1,7 @@
 // 3D rendering: turns the state of a simulation into a picture and never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { atomMaterial, atomMesh } from '../common/atoms.js';
+import { atomMaterial, atomMesh, drawAtoms } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
@@ -16,7 +16,7 @@ const stageH = atomMaterial({ roughness: 0.45 });
 
 function makeMolecules(scene, sim, materialO, materialH) {
   const meshO = atomMesh(sphereGeo, materialO, sim.n);
-  const meshH = atomMesh(sphereGeo, materialH, sim.n * 2);
+  const meshH = atomMesh(sphereGeo, materialH, sim.n * 2, { balls: 2 });
   scene.add(meshO, meshH);
   const m4 = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -114,7 +114,7 @@ export function makeView(panel, sim, { refBox = false } = {}) {
     setTopView,
     render() {
       controls.update();
-      renderer.render(scene, camera);
+      drawAtoms(renderer, scene, camera);
     },
   };
 }
@@ -302,7 +302,7 @@ export function makeStage(sim) {
       drawTrail();
       follow(dt);
       controls.update();
-      renderer.render(scene, camera);
+      drawAtoms(renderer, scene, camera);
     },
     pxPerNm,
   };
@@ -328,7 +328,7 @@ export function makeEvapStage(sim) {
   scene.add(box, lid);
 
   const water = makeMolecules(scene, { n: N_FILM, pos: sim.pos, quat: sim.quat }, stageO, stageH);
-  const air = atomMesh(sphereGeo, stageO, 2 * N_AIR);
+  const air = atomMesh(sphereGeo, stageO, 2 * N_AIR, { first: N_FILM, balls: 2 });
   AIR.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: VAPOR }), DOTS);
   trail.frustumCulled = false;
@@ -394,8 +394,11 @@ export function makeEvapStage(sim) {
   return {
     resize,
     pxPerNm,
-    restart() {
+    // the dots carry the time of the experiment, so they must go when it starts again from 0
+    clearTrail() {
       dots = [];
+    },
+    restart() {
       controls.target.set(w / 2, h * 0.46, w / 2);
       camera.position
         .set(0.62, 0.3, 0.78)
@@ -412,7 +415,7 @@ export function makeEvapStage(sim) {
       updateAir(atomScale);
       drawTrail();
       controls.update();
-      renderer.render(scene, camera);
+      drawAtoms(renderer, scene, camera);
     },
   };
 }
@@ -426,8 +429,6 @@ export function makeCoolStage(sim) {
   const water = makeMolecules(scene, sim, stageO, stageH);
   const warm = new THREE.Color(0x12303c);
   const cold = new THREE.Color(0x0a1a4a);
-  const iceO = new THREE.Color(0x4fc3ff);
-  const iceH = new THREE.Color(0xe2f5ff);
   const cO = new THREE.Color();
   const cH = new THREE.Color();
   return {
@@ -446,17 +447,17 @@ export function makeCoolStage(sim) {
       scene.background.lerpColors(warm, cold, Math.min(1, Math.max(0, -sim.tC / 40)));
       water.update(atomScale);
       for (let i = 0; i < sim.n; i++) {
-        const held = 1 - sim.free[i];
-        const glow = sim.siteOf[i] >= 0 && sim.nucleus?.grows !== false ? Math.min(1, held * 3) * (1 - sim.settle[i]) : 0; // latent heat being released
-        cO.set(0xd42020).lerp(iceO, held).lerp(FLASH, glow);
-        cH.set(0xf4f4f4).lerp(iceH, held).lerp(FLASH, glow * 0.7);
+        // latent heat being released: the molecule shines for a moment. Water and ice have the same colours
+        const glow = sim.siteOf[i] >= 0 && sim.nucleus?.grows !== false ? Math.min(1, 3 * (1 - sim.free[i])) * (1 - sim.settle[i]) : 0;
+        cO.set(0xd42020).multiplyScalar(1 + 1.2 * glow);
+        cH.set(0xf4f4f4).multiplyScalar(1 + 1.2 * glow);
         water.meshO.setColorAt(i, cO);
         water.meshH.setColorAt(2 * i, cH);
         water.meshH.setColorAt(2 * i + 1, cH);
       }
       water.meshO.instanceColor.needsUpdate = water.meshH.instanceColor.needsUpdate = true;
       controls.update();
-      renderer.render(scene, camera);
+      drawAtoms(renderer, scene, camera);
     },
   };
 }

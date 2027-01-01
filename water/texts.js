@@ -36,8 +36,7 @@ const TEXTS = {
       ice: '氷（固体）',
     },
     coolCount: (n, r) =>
-      `氷になった分子 ${n} / 240<br />臨界半径 r* ${r < 1000 ? `${fmt(r, 1)} nm` : '—（0 ℃ 以上）'}<br />` +
-      '<i class="key" style="background:#ffd34d"></i>凍って熱を出した直後<i class="key" style="background:#4fc3ff"></i>氷',
+      `氷になった分子 ${n} / 240<br />臨界半径 r* ${r < 1000 ? `${fmt(r, 1)} nm` : '—（0 ℃ 以上）'}<br />明るい分子：凍って熱を出した直後`,
     coolCurve: '水の温度（℃）',
     coolText: li([
       '氷の核は、臨界半径 r* より大きければ成長し、小さければ消える。冷えているほど r* は小さく、凍りやすい。',
@@ -166,8 +165,7 @@ const TEXTS = {
       ice: '氷',
     },
     coolCount: (n) =>
-      `氷に なった つぶ ${n}こ（ぜんぶで 240こ）<br />` +
-      '<i class="key" style="background:#ffd34d"></i>こおった ばかり<i class="key" style="background:#4fc3ff"></i>氷',
+      `氷に なった つぶ ${n}こ（ぜんぶで 240こ）<br />明るい つぶ：こおった ばかり`,
     coolCurve: '水の 温度（℃）',
     coolText: li([
       '水が こおるには、氷の「たね」が いる。小さすぎる たねは、すぐに きえてしまう。',

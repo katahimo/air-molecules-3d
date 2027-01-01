@@ -346,7 +346,7 @@
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
           "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
           "./air/sim.js": "./air/sim.js?v=4e13b6eb",
-          "./common/atoms.js": "./common/atoms.js?v=0bb63410",
+          "./common/atoms.js": "./common/atoms.js?v=1febebd1",
           "./common/format.js": "./common/format.js?v=de67bd8e",
           "./common/page.js": "./common/page.js?v=c7c036ac"
         }
@@ -472,7 +472,7 @@
     <script type="module">
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-      import { CLEAR_NOTE, CLEAR_TEXT, atomMaterial, clearSwitch, showFront } from './common/atoms.js';
+      import { CLEAR_NOTE, CLEAR_TEXT, atomMaterial, clearSwitch, drawAtoms, showLayers } from './common/atoms.js';
       import { fillTexts, firstTextMode, onTextMode } from './common/page.js';
       import { AirSim, DRIFT_T, DT, KB as KB_SIM, quantumExcess } from './air/sim.js';
 
@@ -1497,10 +1497,10 @@
       // speed snapshots for the time-averaged distribution: { t: display seconds, speeds: [{ species, v }] }
       const speedSamples = [];
 
-      function buildMesh(species) {
+      function buildMesh(species, number) {
         const group = new THREE.Group();
         for (const a of species.atoms) {
-          const m = showFront(new THREE.Mesh(unitSphere, atomMaterials[a.el]));
+          const m = showLayers(new THREE.Mesh(unitSphere, atomMaterials[a.el]), { first: number });
           m.scale.setScalar(ATOMS[a.el].radius * sizeFactor);
           m.position.set(...a.pos.map((v) => pm(v) * sizeFactor));
           group.add(m);
@@ -1515,7 +1515,7 @@
         sim = new AirSim({ size: boxSize().map((edge) => edge / SCENE_PER_A), species, T: targetT, sizeFactor });
         sim.thermostat = ui.thermostat.checked;
         sim.quantum = quantum;
-        meshes = SPECIES.flatMap((sp) => Array.from({ length: sp.count }, () => buildMesh(sp)));
+        meshes = SPECIES.flatMap((sp) => Array.from({ length: sp.count }, () => sp)).map(buildMesh);
         boxView.scale.set(...boxSize());
         condensed = false;
         speedSamples.length = 0;
@@ -1936,7 +1936,7 @@
         }
 
         controls.update();
-        renderer.render(scene, camera);
+        drawAtoms(renderer, scene, camera);
       }
       drawDistribution();
       refreshState();

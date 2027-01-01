@@ -1,7 +1,7 @@
 // The wall of molecules: drawing and camera. The motion is in wall.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BEHIND_ATOMS, atomMaterial, atomMesh, isClear } from '../common/atoms.js';
+import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, isClear } from '../common/atoms.js';
 import { R_H, R_O } from '../water/physics.js';
 import { app } from './state.js';
 import { makeSteel } from './steel.js';
@@ -26,7 +26,7 @@ export function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-export const render = () => renderer.render(scene, camera);
+export const render = () => drawAtoms(renderer, scene, camera);
 // screen pixels per metre at the distance `dist` (m)
 export const pixels = (dist) => canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist);
 
@@ -74,8 +74,8 @@ export function setup(base = 0) {
   plate?.dispose();
   sim = new WallSim(app.size, app.steelC.zoom, base, base ? sim : null);
   sim.fast = app.fast * sim.boost;
-  const make = (n, material) => {
-    const m = atomMesh(sphere.clone(), material, n);
+  const make = (n, material, balls) => {
+    const m = atomMesh(sphere.clone(), material, n, { balls });
     m.instanceMatrix.array.fill(0);
     for (let k = 0; k < n; k++) m.instanceMatrix.array[16 * k + 15] = 1;
     m.geometry.setAttribute('mark', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
@@ -83,8 +83,8 @@ export function setup(base = 0) {
     scene.add(m);
     return m;
   };
-  meshO = make(sim.cap, matO);
-  meshH = make(2 * sim.cap, matH);
+  meshO = make(sim.cap, matO, 1);
+  meshH = make(2 * sim.cap, matH, 2);
   const { y, z } = frame();
   plate = makeSteel(y, z);
   plate.visible = !base;
@@ -102,6 +102,8 @@ export function setup(base = 0) {
   controls.target.copy(view.target);
   camera.position.set(0.5, 0.32, 0.8).normalize().multiplyScalar(view.dist).add(view.target);
 }
+// between small atoms, or through clear ones
+const insideSeen = () => app.small || isClear();
 // Moves the molecules for `span` ps, or for `ms` of computing time: a slow computer runs slower instead of stuttering.
 export function run(span, ms) {
   const t0 = performance.now();
@@ -111,7 +113,7 @@ export function run(span, ms) {
     sim.advance(piece);
     ran += piece;
   }
-  sim.vibrate(ran, app.small);
+  sim.vibrate(ran, insideSeen());
   draw(ran);
 }
 // the camera draws back as the wall grows; turning and zooming by hand stay as they are
@@ -126,7 +128,7 @@ export function follow(dt) {
 }
 function draw(ran) {
   const scale = app.small ? 0.45 : 1;
-  const showAll = scale < 1; // small atoms leave gaps through which the inside can be seen
+  const showAll = insideSeen();
   const mo = meshO.instanceMatrix.array;
   const mh = meshH.instanceMatrix.array;
   const co = meshO.geometry.attributes.mark.array;

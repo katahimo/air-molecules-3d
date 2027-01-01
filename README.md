@@ -63,7 +63,7 @@ http://localhost:8000/ を開く。
 
 | ファイル | 内容 |
 |---|---|
-| `atoms.js` | 原子の球の材質と「分子を透明にする」スイッチ（説明文を含む）。`air_molecules.html`・`water/`・`ice/` が使う。スイッチの選択は localStorage（キー `airModelClear`）に保存され、3 ページで共有される。`?look=clear` で透明、`?look=solid` で不透明 |
+| `atoms.js` | 原子の球の材質と「分子を透明にする」スイッチ（説明文を含む）。`air_molecules.html`・`water/`・`ice/` が使う。スイッチの選択は localStorage（キー `airModelClear`）に保存され、3 ページで共有される。透明のときは、いちばん手前の分子と、そのすぐ奥の分子の 2 つを描く（`drawAtoms`）。`?look=clear` で透明、`?look=solid` で不透明 |
 | `page.js` | 「くわしい」「やさしい」の選択と文言の書き込み、内容が変わったときだけ書き換える `show`、縮尺の線。`air_molecules.html` と 4 つのフォルダーが使う |
 | `dialog.js` | 解説の窓と話題の一覧。`circuit/`・`water/`・`ice/`・`magnet/` が使う。話題・題名・本文と、開いている間に更新する値を渡す |
 | `format.js` | 数値・長さ・時間の書式 |

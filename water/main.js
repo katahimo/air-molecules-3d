@@ -119,6 +119,7 @@ function applyEvapControls() {
 const airButtons = [...document.querySelectorAll('#airs button')];
 function restartEvap() {
   app.evap.sim.reset();
+  app.evap.stage.clearTrail();
   app.evap.history = [];
 }
 // another amount of air starts a new experiment
