@@ -35,12 +35,14 @@ export function atomMaterial({ onLight = false, ...options } = {}) {
   m.defines.ON_LIGHT = onLight ? 1 : 0;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.clearBall = clear;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 look;\nvarying vec2 vLook;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = look;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float clearBall;')
+      .replace('#include <common>', '#include <common>\nuniform float clearBall;\nvarying vec2 vLook;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, clearBall);')
       .replace('#include <opaque_fragment>', `
+        float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+        vec3 solid = outgoingLight;
         if (clearBall > 0.5) {
-          float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
           // the light from above gathers at the far side of a glass ball
           float focus = pow(saturate(0.55 - 0.75 * dot(normal, normalize(vec3(0.35, 0.8, 0.2)))), 2.0) * (1.0 - edge);
           vec3 shine = 1.3 * reflectedLight.directSpecular;
@@ -52,7 +54,11 @@ export function atomMaterial({ onLight = false, ...options } = {}) {
             outgoingLight = mix(vec3(0.045, 0.14, 0.3), body, 0.16 + 0.5 * edge) * (0.55 + 0.5 * edge) + body * focus * 0.75 + pow(edge, 3.0) * vec3(0.32, 0.42, 0.5) + shine;
             diffuseColor.a = min(0.42 + 0.5 * edge + 0.4 * focus + dot(shine, vec3(0.3)), 1.0);
           #endif
+          outgoingLight = mix(outgoingLight, solid, 0.8 * vLook.x);
+          diffuseColor.a = mix(diffuseColor.a, 1.0, 0.85 * vLook.x);
         }
+        outgoingLight += vLook.y * (0.5 + 0.4 * clearBall) * (diffuseColor.rgb + edge * edge);
+        diffuseColor.a = min(diffuseColor.a + 0.3 * vLook.y * clearBall, 1.0);
         #include <opaque_fragment>`);
   };
   materials.push(m);
@@ -134,11 +140,19 @@ export function showLayers(mesh, { first = 0, balls = 1 } = {}) {
   mesh.renderOrder = -2;
   return mesh;
 }
-// n balls in one mesh
-export function atomMesh(geometry, material, n, ids) {
-  const mesh = new THREE.InstancedMesh(geometry, material, n);
+// n balls in one mesh. looks: each ball can get its own look with setLook()
+export function atomMesh(geometry, material, n, { looks = false, ...ids } = {}) {
+  const mesh = new THREE.InstancedMesh(looks ? geometry.clone() : geometry, material, n);
+  if (looks) mesh.geometry.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2)); // without it the shader reads 0
   mesh.frustumCulled = false; // the cached bounds do not follow moving balls
   return showLayers(mesh, ids);
+}
+
+// solid (0 to 1): less clear than the others while the balls are clear | shine (0 to 1): brighter, in the same colour
+export function setLook(mesh, i, { solid = 0, shine = 0 }) {
+  const { look } = mesh.geometry.attributes;
+  look.setXY(i, solid, shine);
+  look.needsUpdate = true;
 }
 
 const targets = new WeakMap(); // renderer -> picture of the molecule numbers

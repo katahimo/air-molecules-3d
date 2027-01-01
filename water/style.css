@@ -14,10 +14,14 @@ main {
   margin-right: 4px;
   vertical-align: -5px;
 }
+.mol.shines {
+  overflow: visible;
+  filter: brightness(1.35) drop-shadow(0 0 3px #fff);
+}
 #evapKey {
   max-width: 270px; /* the molecules are to the right of it */
 }
-#evapKey span {
+#evapKey span:not([hidden]) {
   display: inline-block;
   margin-right: 10px;
 }

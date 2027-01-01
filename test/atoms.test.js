@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { atomMaterial, atomMesh, isClear, showLayers } from '../common/atoms.js';
+import { atomMaterial, atomMesh, isClear, setLook, showLayers } from '../common/atoms.js';
 
 test('atoms are opaque until the switch is used', () => {
   assert.equal(isClear(), false);
@@ -25,4 +25,12 @@ test('the numbers of the molecules are not part of the normal picture', () => {
   const camera = new THREE.PerspectiveCamera();
   const { children } = atomMesh(new THREE.SphereGeometry(1, 8, 6), atomMaterial(), 1);
   assert.equal(children.filter((m) => !m.layers.test(camera.layers)).length, 1);
+});
+
+test('every layer of clear balls shows the look of a ball', () => {
+  const geometry = new THREE.SphereGeometry(1, 8, 6);
+  const mesh = atomMesh(geometry, atomMaterial(), 3, { looks: true });
+  setLook(mesh, 1, { solid: 1, shine: 0.5 });
+  assert.equal(geometry.attributes.look, undefined); // the shared geometry stays as it is
+  for (const { geometry: g } of [mesh, ...mesh.children]) assert.deepEqual([...g.attributes.look.array], [0, 0, 1, 0.5, 0, 0]);
 });

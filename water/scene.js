@@ -1,7 +1,7 @@
 // 3D rendering: turns the state of a simulation into a picture and never changes it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { atomMaterial, atomMesh, drawAtoms } from '../common/atoms.js';
+import { atomMaterial, atomMesh, drawAtoms, setLook } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
@@ -14,9 +14,18 @@ const matH = atomMaterial({ color: 0xf4f4f4, roughness: 0.45, onLight: true });
 const stageO = atomMaterial({ roughness: 0.35 });
 const stageH = atomMaterial({ roughness: 0.45 });
 
+const OXYGEN = 0xd42020;
+const HYDROGEN = 0xf4f4f4;
+const MARKS = [0xffd21f, 0x35e07a, 0x4fc3ff]; // colours of the three marked molecules
+const markedH = (color) => new THREE.Color(HYDROGEN).lerp(new THREE.Color(color), 0.7);
+const style = (c) => new THREE.Color(c).getStyle();
+// for the keys
+export const WATER_COLORS = { o: style(OXYGEN), h: style(HYDROGEN) };
+export const MARK_COLORS = MARKS.map((color) => ({ o: style(color), h: markedH(color).getStyle() }));
+
 function makeMolecules(scene, sim, materialO, materialH) {
-  const meshO = atomMesh(sphereGeo, materialO, sim.n);
-  const meshH = atomMesh(sphereGeo, materialH, sim.n * 2, { balls: 2 });
+  const meshO = atomMesh(sphereGeo, materialO, sim.n, { looks: true });
+  const meshH = atomMesh(sphereGeo, materialH, sim.n * 2, { balls: 2, looks: true });
   scene.add(meshO, meshH);
   const m4 = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -41,7 +50,18 @@ function makeMolecules(scene, sim, materialO, materialH) {
     meshH.instanceMatrix.needsUpdate = true;
   }
 
-  return { meshO, meshH, update };
+  // color: of a marked molecule, or undefined
+  function paint(i, color) {
+    meshO.setColorAt(i, new THREE.Color(color ?? OXYGEN));
+    for (const k of [0, 1]) meshH.setColorAt(2 * i + k, color === undefined ? new THREE.Color(HYDROGEN) : markedH(color));
+    meshO.instanceColor.needsUpdate = meshH.instanceColor.needsUpdate = true;
+  }
+  function look(i, how) {
+    setLook(meshO, i, how);
+    for (const k of [0, 1]) setLook(meshH, 2 * i + k, how);
+  }
+
+  return { meshO, meshH, update, paint, look };
 }
 
 function addLights(scene) {
@@ -121,12 +141,10 @@ export function makeView(panel, sim, { refBox = false } = {}) {
 
 // the single large view of a PhaseSim: box, floor grid and camera all follow the size of the box
 const MARKED = [
-  { near: [23, 9, 12], color: 0xffd21f },
-  { near: [8, 9, 23], color: 0x35e07a },
-  { near: [15, 16, 14], color: 0x4fc3ff },
+  { near: [23, 9, 12], color: MARKS[0] },
+  { near: [8, 9, 23], color: MARKS[1] },
+  { near: [15, 16, 14], color: MARKS[2] },
 ]; // the molecules closest to these points (Å) in the starting crystal, one on each visible face
-const markedH = (color) => new THREE.Color(0xf4f4f4).lerp(new THREE.Color(color), 0.45);
-export const MARK_COLORS = MARKED.map(({ color }) => ({ o: new THREE.Color(color).getStyle(), h: markedH(color).getStyle() })); // for the key
 const TRAIL = 45; // dots per marked molecule
 const TRAIL_PS = 0.15; // time between dots
 const BACKDROP = [
@@ -214,7 +232,7 @@ export function makeStage(sim) {
     gridPos.needsUpdate = true;
   }
 
-  const { meshO, meshH, update } = makeMolecules(scene, sim, stageO, stageH);
+  const { update, paint, look } = makeMolecules(scene, sim, stageO, stageH);
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), marked.length * TRAIL);
   trail.frustumCulled = false;
   scene.add(trail);
@@ -227,12 +245,9 @@ export function makeStage(sim) {
   function setMarks(on) {
     for (let i = 0; i < sim.n; i++) {
       const mark = on && marked.find((m) => m.i === i);
-      meshO.setColorAt(i, new THREE.Color(mark ? mark.color : 0xd42020));
-      for (let k = 0; k < 2; k++) {
-        meshH.setColorAt(2 * i + k, mark ? markedH(mark.color) : new THREE.Color(0xf4f4f4));
-      }
+      paint(i, mark?.color);
+      look(i, { solid: mark ? 1 : 0 });
     }
-    meshO.instanceColor.needsUpdate = meshH.instanceColor.needsUpdate = true;
     trail.visible = on;
   }
 
@@ -309,18 +324,12 @@ export function makeStage(sim) {
   };
 }
 
-const FLASH = new THREE.Color(0xffd34d);
-const VAPOR = new THREE.Color(0x4fc3ff);
-const style = (c) => new THREE.Color(c).getStyle();
-export const EVAP_COLORS = {
-  water: { o: style(0xd42020), h: style(0xf4f4f4) },
-  vapor: { o: VAPOR.getStyle(), h: style(0xf4f4f4) },
-  hit: { o: FLASH.getStyle(), h: new THREE.Color(0xf4f4f4).lerp(FLASH, 0.7).getStyle() },
-}; // for the key
+const PATH = new THREE.Color(0xa9c4d6); // trail of an evaporated molecule
 const FLASH_PS = 0.6; // fading time of the glow after a collision with air ...
 const FLASH_S = 0.06; // ... but at least this long on the screen, s
-const DOTS = 900; // trail of the evaporated molecules
+const DOTS = 900; // trails of the evaporated and the marked molecules
 const DOT_LIFE = 4; // ps
+const EVAP_MARKED = [[40, 12, 20], [20, 12, 40], [32, 12, 32]]; // the water molecules closest to these points (Å) at the start: on the surface, towards the viewer
 
 export function makeEvapStage(sim) {
   const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#evapStage canvas'));
@@ -337,52 +346,60 @@ export function makeEvapStage(sim) {
   const water = makeMolecules(scene, { n: N_FILM, pos: sim.pos, quat: sim.quat }, stageO, stageH);
   const air = atomMesh(sphereGeo, stageO, 2 * N_AIR, { first: N_FILM, balls: 2 });
   AIR.forEach(({ color }, k) => [0, 1].forEach((e) => air.setColorAt(2 * k + e, new THREE.Color(color))));
-  const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: VAPOR }), DOTS);
+  const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), DOTS);
   trail.frustumCulled = false;
   scene.add(air, trail);
 
-  let dots = []; // { p, born }, oldest first
+  let marks = new Map(); // molecule -> colour
+  let marksOn = true;
+  let dots = []; // { p, born, i }, oldest first
   let sinceDot = 0;
   const m4 = new THREE.Matrix4();
   const v = new THREE.Vector3();
   const size = new THREE.Vector3();
-  const cO = new THREE.Color();
-  const cH = new THREE.Color();
+  const c = new THREE.Color();
 
   function track(span) {
     sinceDot += span;
     if (sinceDot >= 0.25) {
       sinceDot = 0;
       for (let i = 0; i < N_FILM; i++)
-        if (sim.vapor[i] && !sim.gone[i]) dots.push({ p: [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE), born: sim.time });
+        if ((sim.vapor[i] || marks.has(i)) && !sim.gone[i]) dots.push({ p: [0, 1, 2].map((d) => sim.pos[3 * i + d] * SCENE), born: sim.time, i, hidden: !sim.vapor[i] });
     }
   }
 
   function drawTrail() {
     dots = dots.filter((d) => sim.time - d.born < DOT_LIFE).slice(-DOTS);
-    dots.forEach(({ p, born }, k) => {
-      const r = 0.0028 * (1 - (sim.time - born) / DOT_LIFE);
+    dots.forEach(({ p, born, i, hidden }, k) => {
+      const color = marksOn ? marks.get(i) : undefined;
+      const r = hidden && color === undefined ? 0 : (color === undefined ? 0.0028 : 0.0045) * (1 - (sim.time - born) / DOT_LIFE);
+      trail.setColorAt(k, color === undefined ? PATH : c.set(color));
       trail.setMatrixAt(k, m4.makeScale(r, r, r).setPosition(...p));
     });
     trail.count = dots.length;
     trail.instanceMatrix.needsUpdate = true;
+    if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
   }
 
-  // fade = ps for the glow to die away
-  function updateColors(fade) {
-    for (let i = 0; i < N_FILM; i++) {
-      const glow = Math.exp(-(sim.time - sim.hitAt[i]) / fade);
-      cO.set(0xd42020);
-      cH.set(0xf4f4f4);
-      if (sim.vapor[i]) cO.copy(VAPOR);
-      cO.lerp(FLASH, glow);
-      cH.lerp(FLASH, glow * 0.7);
-      water.meshO.setColorAt(i, cO);
-      water.meshH.setColorAt(2 * i, cH);
-      water.meshH.setColorAt(2 * i + 1, cH);
-    }
-    water.meshO.instanceColor.needsUpdate = water.meshH.instanceColor.needsUpdate = true;
+  // the colours always stay the same; a molecule that air has just hit shines. fade = ps for that to die away
+  function updateLooks(fade) {
+    for (let i = 0; i < N_FILM; i++) water.look(i, { solid: marksOn && marks.has(i) ? 1 : 0, shine: Math.exp(-(sim.time - sim.hitAt[i]) / fade) });
   }
+  function paintAll() {
+    for (let i = 0; i < N_FILM; i++) water.paint(i, marksOn ? marks.get(i) : undefined);
+  }
+  // also when the experiment starts again: the dots carry its time, and the molecules lie elsewhere
+  function begin() {
+    dots = [];
+    marks = new Map();
+    EVAP_MARKED.forEach((near, k) => {
+      const far = (i) => Math.hypot(...near.map((x, d) => x - sim.pos[3 * i + d]));
+      const free = Array.from({ length: N_FILM }, (_, i) => i).filter((i) => !marks.has(i));
+      marks.set(free.reduce((best, i) => (far(i) < far(best) ? i : best)), MARKS[k]);
+    });
+    paintAll();
+  }
+  begin();
 
   function updateAir(atomScale) {
     air.count = 2 * sim.nAir;
@@ -401,12 +418,13 @@ export function makeEvapStage(sim) {
   return {
     resize,
     pxPerNm,
-    // the dots carry the time of the experiment, so they must go when it starts again from 0
-    clearTrail() {
-      dots = [];
+    begin,
+    setMarks(on) {
+      marksOn = on;
+      paintAll();
     },
     restart() {
-      controls.target.set(w / 2, h * 0.46, w / 2);
+      controls.target.set(w / 2, h * (camera.aspect < 1 ? 0.37 : 0.46), w / 2); // on a phone the key needs room below the box
       camera.position
         .set(0.62, 0.3, 0.78)
         .normalize()
@@ -418,7 +436,7 @@ export function makeEvapStage(sim) {
     render(atomScale) {
       lid.visible = sim.lid;
       water.update(atomScale);
-      updateColors(Math.max(FLASH_PS, FLASH_S * app.psPerSecond));
+      updateLooks(Math.max(FLASH_PS, FLASH_S * app.psPerSecond));
       updateAir(atomScale);
       drawTrail();
       controls.update();
@@ -436,8 +454,7 @@ export function makeCoolStage(sim) {
   const water = makeMolecules(scene, sim, stageO, stageH);
   const warm = new THREE.Color(0x12303c);
   const cold = new THREE.Color(0x0a1a4a);
-  const cO = new THREE.Color();
-  const cH = new THREE.Color();
+  for (let i = 0; i < sim.n; i++) water.paint(i);
   return {
     resize,
     pxPerNm,
@@ -456,13 +473,8 @@ export function makeCoolStage(sim) {
       for (let i = 0; i < sim.n; i++) {
         // latent heat being released: the molecule shines for a moment. Water and ice have the same colours
         const glow = sim.siteOf[i] >= 0 && sim.nucleus?.grows !== false ? Math.min(1, 3 * (1 - sim.free[i])) * (1 - sim.settle[i]) : 0;
-        cO.set(0xd42020).multiplyScalar(1 + 1.2 * glow);
-        cH.set(0xf4f4f4).multiplyScalar(1 + 1.2 * glow);
-        water.meshO.setColorAt(i, cO);
-        water.meshH.setColorAt(2 * i, cH);
-        water.meshH.setColorAt(2 * i + 1, cH);
+        water.look(i, { shine: glow });
       }
-      water.meshO.instanceColor.needsUpdate = water.meshH.instanceColor.needsUpdate = true;
       controls.update();
       drawAtoms(renderer, scene, camera);
     },

@@ -57,7 +57,7 @@ const TEXTS = {
     evapPhase: (lid, left) => (left === 0 ? 'すべて蒸発' : lid ? '蒸発と凝縮（ふたあり）' : '蒸発（ふたなし）'),
     evapCount: (c, sim) =>
       `水に残る ${c.liquid}・空気中の水 ${c.air}・外へ出た ${c.out}<br />蒸発 のべ ${sim.evaporated} 回・水に戻った ${sim.returned} 回・空気の衝突 ${sim.hits} 回`,
-    evapKey: { water: '水', vapor: '蒸発した水', hit: '空気が当たった直後の水', n2: '空気の窒素', o2: '空気の酸素' },
+    evapKey: { water: '水', path: '蒸発した水の跡', hit: '空気が当たった直後の水（光る）', n2: '空気の窒素', o2: '空気の酸素', marks: '目印の水' },
     evapCurve: '水に残る分子の数',
     evapText: li([
       '水の分子の速さはまちまちで、絶えずぶつかってエネルギーをやり取りしている。表面で大きなエネルギーを得た分子が、まわりの引力を振り切って飛び出す。',
@@ -184,7 +184,7 @@ const TEXTS = {
     evapPhase: (lid, left) => (left === 0 ? '全部 かわいた' : lid ? 'ふたを している' : '水が かわいていく'),
     evapCount: (c) =>
       `水に のこっている つぶ ${c.liquid}こ<br />空気の 中の 水 ${c.air}こ・外へ 出た ${c.out}こ`,
-    evapKey: { water: '水', vapor: '蒸発した 水', hit: '空気が ぶつかった 水', n2: '空気の <ruby>窒素<rt>ちっそ</rt></ruby>', o2: '空気の <ruby>酸素<rt>さんそ</rt></ruby>' },
+    evapKey: { water: '水', path: '蒸発した 水の あと', hit: '空気が ぶつかって 光った 水', n2: '空気の <ruby>窒素<rt>ちっそ</rt></ruby>', o2: '空気の <ruby>酸素<rt>さんそ</rt></ruby>', marks: '目じるしの 水' },
     evapCurve: '水に のこった つぶの 数',
     evapText: li([
       '水の つぶの 速さは ばらばら。水面で とくに いきおいが ついた つぶが、空気の 中へ 飛び出す。これが <ruby>蒸発<rt>じょうはつ</rt></ruby>。',

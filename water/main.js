@@ -10,9 +10,9 @@ import { Sim } from './sim.js';
 import { CURVE, H_MAX, START_C, segOf } from './phase-sim.js';
 import { COOL_BATH_C, CoolSim, criticalRadius } from './cool-sim.js';
 import { EVAP_START_C, EvapSim, N2, N_AIR_1ATM, N_FILM, O2 } from './evap-sim.js';
-import { EVAP_COLORS, MARK_COLORS, makeCoolStage, makeEvapStage, makeStage, makeView } from './scene.js';
+import { MARK_COLORS, WATER_COLORS, makeCoolStage, makeEvapStage, makeStage, makeView } from './scene.js';
 import { phaseSim, sims } from './models.js';
-import { pairIcon, waterIcon } from './icons.js';
+import { pairIcon, pathIcon, waterIcon } from './icons.js';
 import { dialog } from './dialog.js';
 
 const SPEED_PRESETS_PS = [1, 2, 5, 10, 20, 50, 100];
@@ -111,6 +111,7 @@ function openEvap() {
   const sim = new EvapSim();
   app.evap = { sim, stage: makeEvapStage(sim), history: [] };
   app.evap.stage.resize();
+  app.evap.stage.setMarks(ui.mark.checked);
   app.evap.stage.restart();
 }
 function applyEvapControls() {
@@ -120,7 +121,7 @@ function applyEvapControls() {
 const airButtons = [...document.querySelectorAll('#airs button')];
 function restartEvap() {
   app.evap.sim.reset();
-  app.evap.stage.clearTrail();
+  app.evap.stage.begin();
   app.evap.history = [];
 }
 // another amount of air starts a new experiment
@@ -231,10 +232,11 @@ setQuantum(true);
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
 clearSwitch(document.getElementById('clear'));
 // the key shows the marked molecules as they look in the picture
-document.getElementById('markIcons').innerHTML = MARK_COLORS.map(waterIcon).join('');
+const markIcons = MARK_COLORS.map((c) => waterIcon(c)).join('');
+document.getElementById('markIcons').innerHTML = markIcons;
 ui.mark.addEventListener('change', () => {
-  stage.setMarks(ui.mark.checked);
-  document.getElementById('markKey').hidden = !ui.mark.checked;
+  for (const s of [stage, app.evap?.stage]) s?.setMarks(ui.mark.checked);
+  for (const el of document.querySelectorAll('#markKey, [data-key=marks]')) el.hidden = !ui.mark.checked;
 });
 
 function setView(next) {
@@ -248,7 +250,7 @@ function setView(next) {
     openCool();
     applyBath();
   }
-  document.getElementById('markCtl').hidden = app.view !== 'morph';
+  document.getElementById('markCtl').hidden = app.view !== 'morph' && app.view !== 'evap';
   for (const b of document.querySelectorAll('#viewMode button')) b.classList.toggle('active', b.dataset.view === app.view);
   ui.speed.max = SPEED_MAX_INDEX[app.view];
   ui.speed.value = speedIndex[app.view];
@@ -261,10 +263,10 @@ for (const b of document.querySelectorAll('#viewMode button')) {
     setView(b.dataset.view);
   });
 }
-const evapIcons = { water: waterIcon(EVAP_COLORS.water), vapor: waterIcon(EVAP_COLORS.vapor), hit: waterIcon(EVAP_COLORS.hit), n2: pairIcon(N2), o2: pairIcon(O2) };
+const evapIcons = { water: waterIcon(WATER_COLORS), path: pathIcon, hit: waterIcon(WATER_COLORS, true), n2: pairIcon(N2), o2: pairIcon(O2), marks: markIcons };
 function applyTextMode() {
   fillTexts(tx(), app.textMode);
-  document.getElementById('evapKey').innerHTML = Object.entries(evapIcons).map(([key, icon]) => `<span>${icon}${tx().evapKey[key]}</span>`).join('');
+  document.getElementById('evapKey').innerHTML = Object.entries(evapIcons).map(([key, icon]) => `<span data-key="${key}"${key === 'marks' && !ui.mark.checked ? ' hidden' : ''}>${icon}${tx().evapKey[key]}</span>`).join('');
   dialog.listTopics();
   refreshLabels();
 }
