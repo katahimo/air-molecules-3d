@@ -4,20 +4,25 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BEHIND_ATOMS, atomMaterial, atomMesh, drawAtoms, setLook } from '../common/atoms.js';
 import { BOX_CONDENSED, H_LOCAL, R_H, R_O, SCENE } from './physics.js';
 import { app } from './state.js';
+import { onLight, tint, withBackdrop } from './backdrop.js';
 import { H_MAX, MID, segOf } from './phase-sim.js';
 import { ROOM_R } from './outside.js';
 import { AIR, EVAP_H, EVAP_W, N_AIR, N_FILM } from './evap-sim.js';
 
 const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
-// the panels to compare have a light background; on the dark stages the colours are given to each ball
-const matO = atomMaterial({ color: 0xd42020, roughness: 0.35, onLight: true });
-const matH = atomMaterial({ color: 0xf4f4f4, roughness: 0.45, onLight: true });
-const stageO = atomMaterial({ roughness: 0.35 });
-const stageH = atomMaterial({ roughness: 0.45 });
+// the colours are given to each ball
+const stageO = atomMaterial({ roughness: 0.35, onLight });
+const stageH = atomMaterial({ roughness: 0.45, onLight });
 
 const OXYGEN = 0xd42020;
 const HYDROGEN = 0xf4f4f4;
 const MARKS = [0xffd21f, 0x35e07a, 0x4fc3ff]; // colours of the three marked molecules
+const WHITE = 0xf4f2ec;
+const lineMaterial = () => {
+  const m = new THREE.LineBasicMaterial();
+  tint(m.color, 0xd8ecff, 0x222222);
+  return m;
+};
 const markedH = (color) => new THREE.Color(HYDROGEN).lerp(new THREE.Color(color), 0.7);
 const style = (c) => new THREE.Color(c).getStyle();
 // for the keys
@@ -79,18 +84,20 @@ export function makeView(panel, sim, { refBox = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xfbfaf7);
+  scene.background = tint(new THREE.Color(), 0x0a2b42, WHITE);
   addLights(scene);
 
   const L = sim.box * SCENE;
   const boxGeo = new THREE.BoxGeometry(L, L, L);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x222222 }));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), lineMaterial());
   edges.position.set(L / 2, L / 2, L / 2);
   scene.add(edges);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(L, L),
-    new THREE.MeshBasicMaterial({ color: 0xd8d2c4, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide })
   );
+  tint(floor.material.color, 0x8fc4e8, 0xcfc8b8);
+  withBackdrop((light) => (floor.material.opacity = light ? 0.5 : 0.15));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(L / 2, 0, L / 2);
   scene.add(floor);
@@ -100,14 +107,19 @@ export function makeView(panel, sim, { refBox = false } = {}) {
     const l = BOX_CONDENSED * SCENE;
     const ref = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(l, l, l)),
-      new THREE.LineDashedMaterial({ color: 0x555555, dashSize: 0.015, gapSize: 0.012 })
+      new THREE.LineDashedMaterial({ dashSize: 0.015, gapSize: 0.012 })
     );
+    tint(ref.material.color, 0xffd34d, 0x555555);
     ref.computeLineDistances();
     ref.position.set(L / 2, l / 2, L / 2);
     scene.add(ref);
   }
 
-  const { update } = makeMolecules(scene, sim, matO, matH);
+  const { update, paint, look } = makeMolecules(scene, sim, stageO, stageH);
+  for (let i = 0; i < sim.n; i++) {
+    paint(i);
+    if (sim.kind === 'vapor') look(i, { solid: 0.6 }); // small in the picture, so less clear
+  }
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
   const target = new THREE.Vector3(L / 2, L * 0.42, L / 2);
@@ -155,14 +167,14 @@ const BACKDROP = [
   [segOf('melt').end, 0x0a2b42],
   [segOf('boil').start, 0x12303c],
   [H_MAX, 0x33191f],
-].map(([h, c]) => [h, new THREE.Color(c)]);
+].map(([h, c]) => [h, tint(new THREE.Color(), c, WHITE)]);
 
 // canvas, lights, camera and mouse control shared by the large views
 function makeScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a2b42);
+  scene.background = tint(new THREE.Color(), 0x0a2b42, WHITE);
   addLights(scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
   const controls = new OrbitControls(camera, canvas);
@@ -193,12 +205,13 @@ export function makeStage(sim) {
   const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#stage canvas'));
 
   const unitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
-  const box = new THREE.LineSegments(unitEdges, new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+  const box = new THREE.LineSegments(unitEdges, lineMaterial());
   const small = BOX_CONDENSED * SCENE;
   const ref = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(small, small, small)),
-    new THREE.LineDashedMaterial({ color: 0xffd34d, dashSize: 0.02, gapSize: 0.014, transparent: true })
+    new THREE.LineDashedMaterial({ dashSize: 0.02, gapSize: 0.014, transparent: true })
   );
+  tint(ref.material.color, 0xffd34d, 0x8a5a00);
   ref.computeLineDistances();
   const mid = MID * SCENE;
   ref.position.set(mid, small / 2, mid);
@@ -218,7 +231,8 @@ export function makeStage(sim) {
   const gridGeo = new THREE.BufferGeometry();
   const gridPos = new THREE.BufferAttribute(new Float32Array(3 * 4 * 64), 3);
   gridGeo.setAttribute('position', gridPos);
-  const grid = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.22 }));
+  const grid = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.22 }));
+  tint(grid.material.color, 0xbfe0ff, 0x55504a);
   grid.frustumCulled = false;
   scene.add(grid);
   function updateGrid(half) {
@@ -327,7 +341,7 @@ export function makeStage(sim) {
   };
 }
 
-const PATH = new THREE.Color(0xa9c4d6); // trail of an evaporated molecule
+const PATH = tint(new THREE.Color(), 0xa9c4d6, 0x5b7486); // trail of an evaporated molecule
 const FLASH_PS = 0.6; // fading time of the glow after a collision with air ...
 const FLASH_S = 0.06; // ... but at least this long on the screen, s
 const DOTS = 900; // trails of the evaporated and the marked molecules
@@ -337,7 +351,7 @@ const EVAP_MARKED = [[40, 12, 20], [20, 12, 40], [32, 12, 32]]; // the water mol
 export function makeEvapStage(sim) {
   const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#evapStage canvas'));
   const [w, h] = [EVAP_W * SCENE, EVAP_H * SCENE];
-  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, w)), new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, w)), lineMaterial());
   box.position.set(w / 2, h / 2, w / 2);
   const lid = new THREE.Mesh(
     new THREE.BoxGeometry(w * 1.04, 0.012, w * 1.04),
@@ -352,8 +366,9 @@ export function makeEvapStage(sim) {
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      uniforms: { color: { value: tint(new THREE.Color(), 0xc4e0f0, 0x8a7f6a) } },
       vertexShader: 'varying vec2 p; void main() { p = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4(0.55, 0.75, 0.88, 0.2 * pow(max(1.0 - length(p), 0.0), 1.3)); }',
+      fragmentShader: 'varying vec2 p; uniform vec3 color; void main() { gl_FragColor = vec4(color, 0.2 * pow(max(1.0 - length(p), 0.0), 1.3));\n#include <colorspace_fragment>\n}',
     })
   );
   ground.rotation.x = -Math.PI / 2;
@@ -474,12 +489,12 @@ export function makeEvapStage(sim) {
 export function makeCoolStage(sim) {
   const { renderer, scene, camera, controls, resize, pxPerNm } = makeScene(document.querySelector('#coolStage canvas'));
   const L = BOX_CONDENSED * SCENE;
-  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, L, L)), new THREE.LineBasicMaterial({ color: 0xd8ecff }));
+  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, L, L)), lineMaterial());
   box.position.setScalar(L / 2);
   scene.add(box);
   const water = makeMolecules(scene, sim, stageO, stageH);
-  const warm = new THREE.Color(0x12303c);
-  const cold = new THREE.Color(0x0a1a4a);
+  const warm = tint(new THREE.Color(), 0x12303c, WHITE);
+  const cold = tint(new THREE.Color(), 0x0a1a4a, WHITE);
   for (let i = 0; i < sim.n; i++) water.paint(i);
   return {
     resize,

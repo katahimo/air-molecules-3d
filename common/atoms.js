@@ -29,15 +29,16 @@ function setClear(on) {
 }
 
 // Make a material once and use it again: it is kept for the switch.
-// onLight: the background is light, so the edge of the clear ball is dark instead of bright
+// onLight: the background is light, so the edge of the clear ball is dark instead of bright.
+// A page whose background changes gives { value: 0 or 1 } instead of true or false
 export function atomMaterial({ onLight = false, ...options } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.4, ...options, transparent: isClear() });
-  m.defines.ON_LIGHT = onLight ? 1 : 0;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.clearBall = clear;
+    shader.uniforms.onLight = typeof onLight === 'object' ? onLight : { value: onLight ? 1 : 0 };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 look;\nvarying vec2 vLook;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = look;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float clearBall;\nvarying vec2 vLook;')
+      .replace('#include <common>', '#include <common>\nuniform float clearBall;\nuniform float onLight;\nvarying vec2 vLook;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, clearBall);')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
@@ -46,18 +47,22 @@ export function atomMaterial({ onLight = false, ...options } = {}) {
           // the light from above gathers at the far side of a glass ball
           float focus = pow(saturate(0.55 - 0.75 * dot(normal, normalize(vec3(0.35, 0.8, 0.2)))), 2.0) * (1.0 - edge);
           vec3 shine = 1.3 * reflectedLight.directSpecular;
-          #if ON_LIGHT
+          if (onLight > 0.5) {
             outgoingLight = diffuseColor.rgb * (0.85 - 0.6 * edge * edge + 0.5 * focus) + shine;
             diffuseColor.a = min(0.5 + 0.5 * edge + 0.2 * focus + dot(shine, vec3(0.3)), 1.0);
-          #else
+          } else {
             vec3 body = min(1.4 * diffuseColor.rgb, vec3(1.0));
-            outgoingLight = mix(vec3(0.045, 0.14, 0.3), body, 0.16 + 0.5 * edge) * (0.55 + 0.5 * edge) + body * focus * 0.75 + pow(edge, 3.0) * vec3(0.32, 0.42, 0.5) + shine;
+            // strong colours stay strong: more of them, and less white at the edge
+            float strong = max(max(body.r, body.g), body.b) - min(min(body.r, body.g), body.b);
+            outgoingLight = mix(vec3(0.045, 0.14, 0.3), body, 0.16 + 0.5 * edge + 0.22 * strong) * (0.55 + 0.5 * edge) + body * focus * 0.75 + pow(edge, 3.0) * (1.0 - 0.6 * strong) * vec3(0.32, 0.42, 0.5) + shine;
             diffuseColor.a = min(0.42 + 0.5 * edge + 0.4 * focus + dot(shine, vec3(0.3)), 1.0);
-          #endif
+          }
           outgoingLight = mix(outgoingLight, solid, 0.8 * vLook.x);
           diffuseColor.a = mix(diffuseColor.a, 1.0, 0.85 * vLook.x);
         }
-        outgoingLight += vLook.y * (0.5 + 0.4 * clearBall) * (diffuseColor.rgb + edge * edge);
+        // on a light background brighter is not seen: there the edge glows like an ember
+        if (onLight > 0.5) outgoingLight = mix(outgoingLight + 0.25 * vLook.y * diffuseColor.rgb, vec3(1.0, 0.42, 0.0), min(1.6 * vLook.y * edge, 1.0));
+        else outgoingLight += vLook.y * (0.5 + 0.4 * clearBall) * (diffuseColor.rgb + edge * edge);
         diffuseColor.a = min(diffuseColor.a + 0.3 * vLook.y * clearBall, 1.0);
         #include <opaque_fragment>`);
   };
@@ -75,7 +80,6 @@ const moleculeUniforms = ({ first, balls }) => ({ firstMolecule: { value: first 
 // A material that draws only what lies behind the nearest molecule.
 function behindFront(material, ids) {
   const m = material.clone();
-  m.defines = { ...material.defines }; // clone() keeps only those of three.js
   m.transparent = true;
   m.visible = isClear();
   m.onBeforeCompile = (shader, renderer) => {

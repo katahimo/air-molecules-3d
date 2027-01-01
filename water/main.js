@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fillTexts, onTextMode, show } from '../common/page.js';
 import { clearSwitch } from '../common/atoms.js';
+import { backdropSwitch } from './backdrop.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
 import { DENSE_MAX_PS, app } from './state.js';
 import { formatC } from '../common/format.js';
@@ -70,7 +71,7 @@ function drawCurve() {
   show(
     ui.curve,
     `<svg viewBox="0 0 190 78" aria-hidden="true">
-      <polyline points="0,${curveY(ABS_ZERO_C)} ${pts}" fill="none" stroke="#fff9" stroke-width="2" stroke-linejoin="round" />
+      <polyline points="0,${curveY(ABS_ZERO_C)} ${pts}" fill="none" stroke="var(--hudLine)" stroke-width="2" stroke-linejoin="round" />
       <text x="${curveX(segOf('melt').start)}" y="${curveY(0) - 5}">0 ℃</text>
       <text x="${curveX(segOf('boil').start)}" y="${curveY(100) - 5}">100 ℃</text>
       <text x="190" y="76" text-anchor="end">${tx().curveX}</text>
@@ -154,8 +155,8 @@ function refreshEvapHud() {
   show(
     eui.evapCurve,
     `<svg viewBox="0 0 190 78" aria-hidden="true">
-      <path d="M0 14V66H190" fill="none" stroke="#fff6" />
-      <polyline points="${line}" fill="none" stroke="#ffd34d" stroke-width="2" />
+      <path d="M0 14V66H190" fill="none" stroke="var(--hudLine)" />
+      <polyline points="${line}" fill="none" stroke="var(--hudCurve)" stroke-width="2" />
       <text x="0" y="9">${tx().evapCurve}</text>
       <text x="190" y="77" text-anchor="end">${Math.round(sim.time)} ps</text></svg>`
   );
@@ -207,8 +208,8 @@ function refreshCoolHud() {
   show(
     cui.coolCurve,
     `<svg viewBox="0 0 190 78" aria-hidden="true">
-      <path d="M22 12V66H190" fill="none" stroke="#fff6" /><path d="M22 ${Y(0)}H190" stroke="#8fd0f5" stroke-dasharray="4 3" />
-      <polyline points="${line}" fill="none" stroke="#ffd34d" stroke-width="2" />
+      <path d="M22 12V66H190" fill="none" stroke="var(--hudLine)" /><path d="M22 ${Y(0)}H190" stroke="var(--hudZero)" stroke-dasharray="4 3" />
+      <polyline points="${line}" fill="none" stroke="var(--hudCurve)" stroke-width="2" />
       <text x="22" y="8">${tx().coolCurve}</text><text x="18" y="${+Y(0) + 3}" text-anchor="end">0</text><text x="18" y="${+Y(-40) + 3}" text-anchor="end">−40</text>
       <text x="190" y="77" text-anchor="end">${Math.round(sim.time)} ps</text></svg>`
   );
@@ -231,6 +232,7 @@ for (const b of motionButtons) b.addEventListener('click', () => setQuantum(b.da
 setQuantum(true);
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setTarget(Number(b.dataset.temp)));
 clearSwitch(document.getElementById('clear'));
+backdropSwitch(document.getElementById('whiteBack'));
 // the key shows the marked molecules as they look in the picture
 const markIcons = MARK_COLORS.map((c) => waterIcon(c)).join('');
 document.getElementById('markIcons').innerHTML = markIcons;
