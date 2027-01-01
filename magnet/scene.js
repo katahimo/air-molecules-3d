@@ -67,8 +67,9 @@ const setBarLines = (name, magnets, n) =>
   setLines(`${name}${n >= DOMAINS}`, () => barLines(magnets), (...p) => n >= DOMAINS && magnets.some((m) => inside(m, ...p)));
 const linesOf = (n) => (n < ATOM ? setBarLines('bar', BAR, n) : setLines(`point${n}`, () => pointLines(n === ATOM ? 1.85 : 0.45)));
 
+const seats = (n) => n === ATOM && app.atom === 'seats'; // no picture of the whole atom: without poles, field and size
 // how clearly the two colours of the bar and its letters are seen
-const bodyOf = (n) => (n >= ATOM ? [0, 0.35] : n >= ATOMS ? [0.06, 0.41] : n >= DOMAINS ? [0, 0.95] : app.glass ? [0.25, 0.6] : [1, 0.95]);
+const bodyOf = (n) => (n >= ATOM ? [0, seats(n) ? 0 : 0.35] : n >= ATOMS ? [0.06, 0.41] : n >= DOMAINS ? [0, 0.95] : app.glass ? [0.25, 0.6] : [1, 0.95]);
 function show(contents, a, parent, x = 0, scale = 1) {
   if (!contents || a <= 0.01) return;
   parent.add(contents.group);
@@ -76,7 +77,7 @@ function show(contents, a, parent, x = 0, scale = 1) {
   contents.group.scale.setScalar(scale);
   contents.opacity(a);
   for (const part of contents.parts ?? []) part.position.set(0, 0, 0);
-  contents.frame(time);
+  contents.frame(time, camera, app.atom);
 }
 
 function draw() {
@@ -182,9 +183,9 @@ function draw() {
     }
   }
   if (view.n === ATOM) Object.assign(view, ATOM_SIZE);
-  if (view.n === ELECTRON || view.opacity < 0.02) view = null;
+  if (view.n === ELECTRON || seats(view.n) || view.opacity < 0.02) view = null;
   ribbons.uniforms.opacity.value = lineOpacity * (step >= ATOM - 1 && step < ELECTRON ? 0.8 : 1);
-  ribbons.mesh.visible = app.lines && lineOpacity > 0.01;
+  ribbons.mesh.visible = app.lines && lineOpacity > 0.01 && !(app.atom === 'seats' && shown === `point${ATOM}`);
   compasses.mesh.visible = app.compasses && Boolean(magnets);
   return magnets;
 }
@@ -204,7 +205,8 @@ function finish() {
 export function deeper(quick) {
   finish();
   if (step >= ELECTRON) return;
-  move = { kind: step === ATOM ? 'closer' : 'cut', to: step + 1, t: 0, pace: quick ? PACE.quick : seen ? PACE.usual : PACE.first };
+  // the way to one electron starts at an electron on a ring
+  move = { kind: step < ATOM ? 'cut' : app.atom === 'rings' ? 'closer' : 'jump', to: step + 1, t: 0, pace: quick ? PACE.quick : seen ? PACE.usual : PACE.first };
   seen = true;
 }
 export function jump(to) {

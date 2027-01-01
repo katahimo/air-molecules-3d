@@ -138,6 +138,7 @@ http://localhost:8000/ を開く。
 | `steps.js` | 割った回数ごとの長さと原子の数、矢印・原子・電子の並び |
 | `domains.js`・`block.js`・`iron.js` | 磁区の形と向き、磁区と粒の境目が見える表面（両方の画面で使う）、「鉄と磁石の違い」の 3D 描画 |
 | `scene.js` | 3D 描画の全体、割る・近づく動き |
+| `orbitals.js` | 鉄の原子の電子の雲（s・p・d の形、スレーターの規則による広がり）。「電子の表し方」の雲と席の形で使う（`?stage=atom&atom=clouds`・`seats`） |
 | `pieces.js`・`ribbons.js` | 磁石・矢印・原子・電子・方位磁針、磁力線の帯 |
 | `ruler.js` | 磁石の下に比べるものと寸法線を描く。3D モデルがないもの（虫など）は `common/things/` の絵を使う |
 | `texts.js`・`info.js` | 画面の文言、解説文 |
