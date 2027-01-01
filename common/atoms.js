@@ -1,20 +1,27 @@
 // The balls that stand for atoms, the same on every page of molecules: opaque, or clear like coloured glass.
-// A page makes its balls with atomMaterial() and atomMesh() (or showFront()), and joins its checkbox with clearSwitch().
+// A page makes its balls with atomMaterial() and atomMesh() (or showLayers()), draws with drawAtoms(),
+// and joins its checkbox with clearSwitch().
 import * as THREE from 'three';
 
 export const BEHIND_ATOMS = -4; // render order of what must be drawn before the balls
 const KEY = 'airModelClear'; // the choice holds for all pages
 const clear = { value: 0 }; // shared by all shaders
 const materials = [];
-// Clear balls: first the depth alone, so that only the nearest ones are drawn and the background shows through them.
+// Clear balls: the nearest molecule and the next one behind it are drawn, and the background shows through both.
 // Seeing through all of them would add up to a white blur.
+// 1. drawAtoms() notes for each pixel which molecule is nearest   2. the next molecule: what does not belong to that one
+// 3. the nearest molecule over it. In 2 and 3 the depth goes first, so that one surface of each is drawn.
+const FRONT_ID_LAYER = 1; // three.js layer of the meshes for step 1
+const frontIds = { value: null }; // texture: number of the nearest molecule + 1, 0 = none
 const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 depthOnly.visible = false;
+const nextMaterials = []; // of step 2
 
 export const isClear = () => clear.value === 1;
 function setClear(on) {
   clear.value = on ? 1 : 0;
   depthOnly.visible = on;
+  for (const m of nextMaterials) m.visible = on;
   for (const m of materials) {
     m.transparent = on;
     m.needsUpdate = true;
@@ -52,30 +59,114 @@ export function atomMaterial({ onLight = false, ...options } = {}) {
   return m;
 }
 
-// Lets a mesh of atomMaterial() hide what is behind its own surface while it is clear.
-export function showFront(mesh) {
-  const front = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, depthOnly, 0) : new THREE.Mesh(mesh.geometry, depthOnly);
-  if (mesh.isInstancedMesh) {
-    front.instanceMatrix = mesh.instanceMatrix;
-    Object.defineProperty(front, 'count', { get: () => mesh.count });
-  }
-  front.frustumCulled = mesh.frustumCulled;
+const MOLECULE_ID = `
+  uniform int firstMolecule;
+  uniform int ballsPerMolecule;
+  flat varying int vMolecule;`;
+const SET_MOLECULE_ID = 'vMolecule = firstMolecule + gl_InstanceID / ballsPerMolecule + 1;';
+const moleculeUniforms = ({ first, balls }) => ({ firstMolecule: { value: first }, ballsPerMolecule: { value: balls } });
+
+// A material that draws only what lies behind the nearest molecule.
+function behindFront(material, ids) {
+  const m = material.clone();
+  m.defines = { ...material.defines }; // clone() keeps only those of three.js
+  m.transparent = true;
+  m.visible = isClear();
+  m.onBeforeCompile = (shader, renderer) => {
+    material.onBeforeCompile(shader, renderer);
+    Object.assign(shader.uniforms, moleculeUniforms(ids), { frontIds });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${MOLECULE_ID}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${SET_MOLECULE_ID}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${MOLECULE_ID}\nuniform sampler2D frontIds;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        ivec2 front = ivec2(texelFetch(frontIds, ivec2(gl_FragCoord.xy), 0).rg * 255.0 + 0.5);
+        int nearest = front.r + 256 * front.g;
+        if (nearest == 0 || nearest == vMolecule) discard;`);
+  };
+  m.customProgramCacheKey = () => `behind ${material.customProgramCacheKey()}`;
+  nextMaterials.push(m);
+  return m;
+}
+const idMaterial = (ids) =>
+  new THREE.ShaderMaterial({
+    uniforms: moleculeUniforms(ids),
+    vertexShader: `${MOLECULE_ID}
+      void main() {
+        #include <begin_vertex>
+        #include <project_vertex>
+        ${SET_MOLECULE_ID}
+      }`,
+    fragmentShader: `${MOLECULE_ID}
+      void main() {
+        gl_FragColor = vec4(float(vMolecule % 256) / 255.0, float(vMolecule / 256) / 255.0, 0.0, 1.0);
+      }`,
+  });
+// a page that makes its meshes again gets the same materials again
+const made = new Map();
+function materialsFor(material, ids) {
+  const key = `${material.uuid} ${ids.first} ${ids.balls}`;
+  if (!made.has(key)) made.set(key, { nextDepth: behindFront(depthOnly, ids), next: behindFront(material, ids), id: idMaterial(ids) });
+  return made.get(key);
+}
+
+// Adds to a mesh of atomMaterial() what it needs while it is clear.
+// first: number of its first molecule in the picture (the balls of one molecule share it, also across meshes)
+// balls: how many balls in a row of an instanced mesh belong to one molecule
+export function showLayers(mesh, { first = 0, balls = 1 } = {}) {
+  const copy = (material, renderOrder) => {
+    const m = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, material, 0) : new THREE.Mesh(mesh.geometry, material);
+    if (mesh.isInstancedMesh) {
+      m.instanceMatrix = mesh.instanceMatrix;
+      Object.defineProperty(m, 'count', { get: () => mesh.count });
+      Object.defineProperty(m, 'instanceColor', { get: () => mesh.instanceColor });
+    }
+    m.frustumCulled = mesh.frustumCulled;
+    m.renderOrder = renderOrder;
+    mesh.add(m);
+    return m;
+  };
   // before other transparent things, which may lie in front of the balls
-  front.renderOrder = -3;
+  const { nextDepth, next, id } = materialsFor(mesh.material, { first, balls });
+  copy(depthOnly, -3);
+  copy(nextDepth, -3.8);
+  copy(next, -3.6);
+  copy(id, 0).layers.set(FRONT_ID_LAYER);
   mesh.renderOrder = -2;
-  mesh.add(front);
   return mesh;
 }
 // n balls in one mesh
-export function atomMesh(geometry, material, n) {
+export function atomMesh(geometry, material, n, ids) {
   const mesh = new THREE.InstancedMesh(geometry, material, n);
   mesh.frustumCulled = false; // the cached bounds do not follow moving balls
-  return showFront(mesh);
+  return showLayers(mesh, ids);
+}
+
+const targets = new WeakMap(); // renderer -> picture of the molecule numbers
+const size = new THREE.Vector2();
+// renderer.render() for a scene with atoms
+export function drawAtoms(renderer, scene, camera) {
+  if (isClear()) {
+    if (!targets.has(renderer)) targets.set(renderer, new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+    const target = targets.get(renderer);
+    renderer.getDrawingBufferSize(size);
+    target.setSize(size.x, size.y);
+    const { background } = scene;
+    const { mask } = camera.layers;
+    scene.background = null;
+    camera.layers.set(FRONT_ID_LAYER);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    camera.layers.mask = mask;
+    scene.background = background;
+    frontIds.value = target.texture;
+  }
+  renderer.render(scene, camera);
 }
 
 export const CLEAR_TEXT = { detail: '分子を透明にする', easy: 'つぶを すきとおらせる' };
 export const CLEAR_NOTE = {
-  detail: '<p><b>透明にする：</b>球を色ガラスのように描き、手前の分子を通して背景を見せる。奥の分子は描かない。全部を透かすと、重なって白く濁るため。原子に色や、はっきりした表面はなく、不透明な球も透明な球も表し方の一つ。</p>',
+  detail: '<p><b>透明にする：</b>球を色ガラスのように描き、手前の分子を通して、そのすぐ奥の分子と背景を見せる。さらに奥の分子は描かない。全部を透かすと、重なって白く濁るため。原子に色や、はっきりした表面はなく、不透明な球も透明な球も表し方の一つ。</p>',
   easy: '<p>「すきとおらせる」を おすと、つぶが ガラスの 玉の ように なるよ。ほんとうの つぶには、色も かたい 表面も ない。どちらも、見やすく かいた 絵なんだ。</p>',
 };
 // The checkbox of the page. ?look=clear or ?look=solid in the address goes before the remembered choice.
