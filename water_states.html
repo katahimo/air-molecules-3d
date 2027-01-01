@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>氷・水・水蒸気の分子モデル 3D</title>
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
-    <link rel="stylesheet" href="common/stage.css?v=4a7eff29" />
+    <link rel="stylesheet" href="common/stage.css?v=16bf1567" />
     <link rel="stylesheet" href="common/look.css?v=5169c35d" />
-    <link rel="stylesheet" href="water/style.css?v=1afe4d59" />
+    <link rel="stylesheet" href="water/style.css?v=db7cc674" />
     <link rel="stylesheet" href="common/fullscreen.css?v=dc1ba3e6" />
     <script src="common/fullscreen.js?v=d2873fc1" defer></script>
     <script type="importmap">
@@ -20,14 +20,14 @@
           "./common/dialog.js": "./common/dialog.js?v=ea65937f",
           "./common/format.js": "./common/format.js?v=de67bd8e",
           "./common/look.js": "./common/look.js?v=a2e89489",
-          "./common/page.js": "./common/page.js?v=c7c036ac",
+          "./common/page.js": "./common/page.js?v=66f310b6",
           "./water/cool-sim.js": "./water/cool-sim.js?v=4d06672a",
           "./water/dialog.js": "./water/dialog.js?v=18189bbe",
           "./water/evap-sim.js": "./water/evap-sim.js?v=88b23018",
           "./water/figures.js": "./water/figures.js?v=905c110d",
           "./water/icons.js": "./water/icons.js?v=4662d37b",
           "./water/info.js": "./water/info.js?v=b849cfce",
-          "./water/main.js": "./water/main.js?v=387abf83",
+          "./water/main.js": "./water/main.js?v=79a54cd2",
           "./water/models.js": "./water/models.js?v=5b17cb00",
           "./water/outside.js": "./water/outside.js?v=ff530a96",
           "./water/phase-sim.js": "./water/phase-sim.js?v=afa133eb",
@@ -87,7 +87,7 @@
       </section>
     </main>
 
-    <section id="morph" hidden>
+    <section class="scene" id="morph" hidden>
       <div id="stage" class="stage">
         <canvas></canvas>
         <div id="hudLeft" class="hud">
@@ -102,29 +102,31 @@
         <div class="hud hudTR"><div id="curveTitle"><span data-t="curveTitle"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></div><div id="curve"></div></div>
         <div class="hud hudBR"><span id="scaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="scaleBar" class="scaleBar"></div></div>
       </div>
-      <div class="heat">
-        <div class="heatRow">
-          <label for="target"><span data-t="targetLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button> <output id="targetVal" for="target"></output></label>
-          <div id="presets">
-            <button data-temp="-273.15" data-t="toZero"></button><button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
+      <div class="side">
+        <div class="heat">
+          <div class="heatRow">
+            <label for="target"><span data-t="targetLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button> <output id="targetVal" for="target"></output></label>
+            <div id="presets">
+              <button data-temp="-273.15" data-t="toZero"></button><button data-temp="-20" data-t="toIce"></button><button data-temp="25" data-t="toWater"></button><button data-temp="120" data-t="toVapor"></button>
+            </div>
+          </div>
+          <div id="track">
+            <div id="nowMark" class="at" aria-hidden="true">▼</div>
+            <input id="target" class="tempSlider" type="range" min="-275" max="200" step="5" />
+            <div id="ticks">
+              <span class="at" data-tick="0" data-t="tickMelt"></span><span class="at" data-tick="100" data-t="tickBoil"></span>
+            </div>
+          </div>
+          <div id="motionRow" class="heatRow">
+            <span><span data-t="motionLbl"></span><button type="button" class="info" data-info="zero" aria-label="解説"></button></span>
+            <div id="motions"><button data-quantum="1" data-t="quantumLbl"></button><button data-quantum="0" data-t="classicalLbl"></button></div>
           </div>
         </div>
-        <div id="track">
-          <div id="nowMark" class="at" aria-hidden="true">▼</div>
-          <input id="target" class="tempSlider" type="range" min="-275" max="200" step="5" />
-          <div id="ticks">
-            <span class="at" data-tick="0" data-t="tickMelt"></span><span class="at" data-tick="100" data-t="tickBoil"></span>
-          </div>
-        </div>
-        <div id="motionRow" class="heatRow">
-          <span><span data-t="motionLbl"></span><button type="button" class="info" data-info="zero" aria-label="解説"></button></span>
-          <div id="motions"><button data-quantum="1" data-t="quantumLbl"></button><button data-quantum="0" data-t="classicalLbl"></button></div>
-        </div>
+        <ul id="morphText" class="stageText"></ul>
+        <p class="stageNote" data-t="morphNote"></p>
       </div>
-      <ul id="morphText" class="stageText"></ul>
-      <p class="stageNote" data-t="morphNote"></p>
     </section>
-    <section id="evap" hidden>
+    <section class="scene" id="evap" hidden>
       <div id="evapStage" class="stage">
         <canvas></canvas>
         <div class="hud hudTL">
@@ -135,19 +137,21 @@
         <div class="hud hudBL"><span id="evapCount"></span><div id="evapKey"></div></div>
         <div class="hud hudBR"><span id="evapScaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="evapScaleBar" class="scaleBar"></div></div>
       </div>
-      <div class="heat">
-        <div class="heatRow">
-          <label for="evapTarget"><span data-t="evapTargetLbl"></span> <output id="evapTargetVal" for="evapTarget"></output></label>
-          <div id="airs"><button data-air="4" data-t="air1Lbl"></button><button data-air="47" data-t="air11Lbl"></button></div>
-          <label id="lidCtl"><input id="lid" type="checkbox" /><span data-t="lidLbl"></span></label>
+      <div class="side">
+        <div class="heat">
+          <div class="heatRow">
+            <label for="evapTarget"><span data-t="evapTargetLbl"></span> <output id="evapTargetVal" for="evapTarget"></output></label>
+            <div id="airs"><button data-air="4" data-t="air1Lbl"></button><button data-air="47" data-t="air11Lbl"></button></div>
+            <label id="lidCtl"><input id="lid" type="checkbox" /><span data-t="lidLbl"></span></label>
+          </div>
+          <input id="evapTarget" class="tempSlider" type="range" min="5" max="60" step="5" />
         </div>
-        <input id="evapTarget" class="tempSlider" type="range" min="5" max="60" step="5" />
+        <ul class="stageText" data-t="evapText"></ul>
+        <p class="stageNote" data-t="evapNote"></p>
       </div>
-      <ul class="stageText" data-t="evapText"></ul>
-      <p class="stageNote" data-t="evapNote"></p>
     </section>
 
-    <section id="cool" hidden>
+    <section class="scene" id="cool" hidden>
       <div id="coolStage" class="stage">
         <canvas></canvas>
         <div class="hud hudTL">
@@ -158,16 +162,18 @@
         <div class="hud hudBL"><span id="coolCount"></span></div>
         <div class="hud hudBR"><span id="coolScaleText"></span><button type="button" class="info" data-info="scale" aria-label="解説"></button><div id="coolScaleBar" class="scaleBar"></div></div>
       </div>
-      <div class="heat">
-        <div class="heatRow">
-          <label for="coolTarget"><span data-t="coolTargetLbl"></span> <output id="coolTargetVal" for="coolTarget"></output></label>
-          <div id="baths"><button data-bath="-5">−5 ℃</button><button data-bath="-20">−20 ℃</button></div>
-          <div id="nuclei"><button data-nucleus="tap" data-t="tapLbl"></button><button data-nucleus="seed" data-t="seedLbl"></button></div>
+      <div class="side">
+        <div class="heat">
+          <div class="heatRow">
+            <label for="coolTarget"><span data-t="coolTargetLbl"></span> <output id="coolTargetVal" for="coolTarget"></output></label>
+            <div id="baths"><button data-bath="-5">−5 ℃</button><button data-bath="-20">−20 ℃</button></div>
+            <div id="nuclei"><button data-nucleus="tap" data-t="tapLbl"></button><button data-nucleus="seed" data-t="seedLbl"></button></div>
+          </div>
+          <input id="coolTarget" class="tempSlider" type="range" min="-45" max="20" step="5" />
         </div>
-        <input id="coolTarget" class="tempSlider" type="range" min="-45" max="20" step="5" />
+        <ul class="stageText" data-t="coolText"></ul>
+        <p class="stageNote" data-t="coolNote"></p>
       </div>
-      <ul class="stageText" data-t="coolText"></ul>
-      <p class="stageNote" data-t="coolNote"></p>
     </section>
 
     <section id="topics">
@@ -187,6 +193,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="water/main.js?v=387abf83"></script>
+    <script type="module" src="water/main.js?v=79a54cd2"></script>
   </body>
 </html>

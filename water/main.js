@@ -1,6 +1,6 @@
 // Entry point: controls, readouts and the animation loop.
 import * as THREE from 'three';
-import { fillTexts, onTextMode, show } from '../common/page.js';
+import { fillTexts, onStageResize, onTextMode, show } from '../common/page.js';
 import { atomScale as scaleOfAtoms, lookSwitches } from '../common/look.js';
 import { ABS_ZERO_C, BOX_CONDENSED, C0 } from './physics.js';
 import { DENSE_MAX_PS, app } from './state.js';
@@ -25,7 +25,7 @@ const views = [
 ];
 const stage = makeStage(phaseSim);
 const resizeAll = () => [...views, stage, ...[app.evap, app.cool].filter(Boolean).map((o) => o.stage)].forEach((v) => v.resize());
-addEventListener('resize', resizeAll);
+onStageResize(resizeAll);
 
 const ui = {
   speed: document.getElementById('speed'),

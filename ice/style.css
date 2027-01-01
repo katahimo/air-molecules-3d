@@ -5,11 +5,6 @@
   border-radius: 4px;
   background: #fff;
 }
-#ice {
-  padding: 8px 18px 18px;
-  max-width: 1100px;
-  margin: 0 auto;
-}
 #macro,
 #tray {
   position: absolute;

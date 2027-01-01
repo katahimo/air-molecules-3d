@@ -26,6 +26,20 @@ export function fillTexts(texts, mode) {
   for (const b of buttons()) b.classList.toggle('active', b.dataset.mode === mode);
 }
 
+// Calls resize() when the picture may have another size: with the window, and when the texts above it take more or fewer lines.
+export function onStageResize(resize) {
+  const size = () => [...document.querySelectorAll('.stage')].map((el) => `${el.clientWidth}x${el.clientHeight}`).join();
+  let last;
+  const run = () => {
+    last = size();
+    resize();
+  };
+  addEventListener('resize', run);
+  new ResizeObserver(() => {
+    if (size() !== last) run();
+  }).observe(document.querySelector('header'));
+}
+
 // writes only when the content has changed
 const shown = new WeakMap();
 export function show(el, html) {
