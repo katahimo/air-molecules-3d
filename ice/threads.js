@@ -6,8 +6,6 @@ const D = HALF / NX;
 const PIECES = 6; // straight pieces of a pipe
 const LEAN = 0.09; // the direction strays by about 4 degrees on average, an assumption: real ice does not grow evenly
 
-export const isThread = (steelC) => bubblesAt(steelC).long > 6;
-
 function lot(seed) {
   let a = seed;
   return () => {
@@ -65,7 +63,7 @@ function room(size) {
 
 // r: result of freeze(). Returns [{ radius, path: [[x, y, z], …] }], the path from the end that froze first
 export function threads(r, steelC) {
-  const { width, long } = bubblesAt(steelC);
+  const { thread: width, long, threads: area } = bubblesAt(steelC);
   const random = lot(7);
   const list = [];
   const space = room(1.6 * width);
@@ -107,7 +105,7 @@ export function threads(r, steelC) {
       const at = c + NX * NX * Math.min(j, NY - 1);
       const top = FILL + r.height[c];
       if (!r.when[at] || (j + 0.5) * D > top) continue;
-      for (let due = (areaAt(steelC, r.left[at]) * D ** 3) / each; due > 0; due--) {
+      for (let due = (areaAt(area, r.left[at]) * D ** 3) / each; due > 0; due--) {
         if (random() >= due) continue;
         let made = null;
         for (let n = 0; n < 5 && !made; n++) made = pipe(c % NX, j, Math.floor(c / NX), top);
@@ -123,7 +121,7 @@ export const WIDE = 512; // texels in a row
 // For the shader: a grid of cubes, each with the pieces that touch it. First one texel per cube (start, number), then four per piece:
 // end and radius, other end and number of the pipe, the point of the pipe before and the one after.
 export function pack(list, steelC) {
-  const { width, long } = bubblesAt(steelC);
+  const { thread: width, long } = bubblesAt(steelC);
   const across = Math.round(HALF / (width * long * 0.45));
   const side = HALF / across;
   const up = Math.ceil((FILL + 7) / side);

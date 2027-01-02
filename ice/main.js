@@ -4,7 +4,7 @@ import { makeDialog } from '../common/dialog.js';
 import { fillTexts, onStageResize, onTextMode, show, showScale } from '../common/page.js';
 import { atomsShown, lookSwitches } from '../common/look.js';
 import { LIVE, TOPICS, topicBody, topicTitle } from './info.js';
-import { length } from '../common/format.js';
+import { formatC, length } from '../common/format.js';
 import { PS_PER_SECOND, camera, controls, follow, pixels, render, run, setup, sim } from './molecules.js';
 import { app } from './state.js';
 import { tx } from './texts.js';
@@ -14,7 +14,9 @@ const $ = (id) => document.getElementById(id);
 const NEAR_SPEEDS = [100, 250, 500, 1000]; // app.fast
 const FAR_SPEEDS = [1, 10, 30, 100]; // app.speed
 const SIZES = [['12,4,7', '2,700'], ['22,5,11', '1 万'], ['44,5,11', '2 万']];
-const STEEL = { zoom: [-10, -5, -2], tray: [-18, -10, -5, -2] }; // °C
+const STEEL = { zoom: [-10, -5, -2], tray: [-18, -10, -5, -2] }; // °C, buttons
+const COLDEST = { zoom: -10, tray: -25 }; // °C, left end of the slider: BETA in growth.js and the table in bubbles.js reach no further
+const WARMEST = -1;
 const LIKE = [[3e-4, 8e-4, 'lead'], [5e-5, 1.5e-4, 'hair'], [5e-6, 1.2e-5, 'cell'], [7e-7, 3e-6, 'germ'], [6e-8, 2e-7, 'virus']]; // m
 
 const compare = makeCompare($('thing'));
@@ -33,7 +35,11 @@ function refreshLabels() {
   $('speedLbl').innerHTML = near ? t.nearSpeedLbl : t.speedLbl;
   $('speed').innerHTML = speeds.map(([v, label, on]) => `<button type="button" data-speed="${v}" aria-pressed="${on}">${label}</button>`).join('');
   $('size').innerHTML = SIZES.map(([v, n]) => `<option value="${v}"${v === `${app.size}` ? ' selected' : ''}>${t.size(n)}</option>`).join('');
-  $('temps').innerHTML = STEEL[app.view].map((c) => `<button type="button" data-steel="${c}" aria-pressed="${c === app.steelC[app.view]}">−${-c} ℃</button>`).join('');
+  $('temps').innerHTML = STEEL[app.view].map((c) => `<button type="button" data-steel="${c}" aria-pressed="${c === app.steelC[app.view]}">${formatC(c)}</button>`).join('');
+  $('steel').min = COLDEST[app.view];
+  $('steel').max = WARMEST;
+  $('steel').value = app.steelC[app.view];
+  showSteel();
   $('mark').innerHTML = [false, true].map((on) => `<button type="button" data-mark="${on ? 1 : ''}" aria-pressed="${on === app.mark}">${t.mark(on)}</button>`).join('');
   $('stageText').innerHTML = t.text[phase];
   $('stageNote').innerHTML = t.note[phase];
@@ -43,12 +49,24 @@ function refreshLabels() {
   atomsShown(near);
   $('seekRow').hidden = phase !== 'tray';
 }
+// the temperature under the thumb; it counts once the thumb is let go
+function showSteel() {
+  $('steelVal').textContent = formatC(Number($('steel').value));
+  $('steel').setAttribute('aria-valuetext', $('steelVal').textContent);
+}
+function setSteel(c) {
+  app.steelC[app.view] = c;
+  refreshLabels();
+  restart();
+}
 function setPhase(next) {
   if (next === phase) return;
   phase = next;
   refreshLabels();
 }
+let starting = 0;
 function restart() {
+  window.clearTimeout(starting); // the arrow keys on the slider can ask faster than the molecules are set up
   zoom.close();
   state = null;
   ready = false;
@@ -56,7 +74,7 @@ function restart() {
   $('loading').hidden = false;
   $('loading').textContent = tx().preparing;
   // let the browser show the message first
-  window.setTimeout(() => {
+  starting = window.setTimeout(() => {
     setup();
     refreshLabels();
     if (app.view === 'tray') zoom.open(true);
@@ -169,11 +187,10 @@ $('compare').checked = app.compare;
 $('compare').addEventListener('change', () => (app.compare = $('compare').checked));
 $('temps').addEventListener('click', (e) => {
   const b = e.target.closest('[data-steel]');
-  if (!b) return;
-  app.steelC[app.view] = Number(b.dataset.steel);
-  refreshLabels();
-  restart();
+  if (b) setSteel(Number(b.dataset.steel));
 });
+$('steel').addEventListener('input', showSteel);
+$('steel').addEventListener('change', () => setSteel(Number($('steel').value)));
 $('seek').addEventListener('input', () => zoom.seek(Number($('seek').value)));
 $('seek').addEventListener('change', () => $('seek').blur()); // follow the time again
 function togglePause() {
