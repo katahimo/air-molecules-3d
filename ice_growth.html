@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="common/dialog.css?v=18fa95f9" />
     <link rel="stylesheet" href="common/stage.css?v=16bf1567" />
     <link rel="stylesheet" href="common/look.css?v=5169c35d" />
-    <link rel="stylesheet" href="ice/style.css?v=a9598bc9" />
+    <link rel="stylesheet" href="ice/style.css?v=3865848a" />
     <link rel="stylesheet" href="common/fullscreen.css?v=dc1ba3e6" />
     <script src="common/fullscreen.js?v=d2873fc1" defer></script>
     <script type="importmap">
@@ -25,21 +25,21 @@
           "./common/models.js": "./common/models.js?v=1f265d69",
           "./common/page.js": "./common/page.js?v=66f310b6",
           "./common/things.js": "./common/things.js?v=f7b9c07f",
-          "./ice/bubbles.js": "./ice/bubbles.js?v=a8c0c622",
+          "./ice/bubbles.js": "./ice/bubbles.js?v=5e4a868b",
           "./ice/figures.js": "./ice/figures.js?v=90547c02",
           "./ice/growth.js": "./ice/growth.js?v=11739819",
-          "./ice/info.js": "./ice/info.js?v=1b7d413b",
+          "./ice/info.js": "./ice/info.js?v=8b20acb7",
           "./ice/layer.js": "./ice/layer.js?v=ff9c6531",
           "./ice/macro.js": "./ice/macro.js?v=27ed3f6c",
-          "./ice/main.js": "./ice/main.js?v=13fa8082",
+          "./ice/main.js": "./ice/main.js?v=28e57c44",
           "./ice/molecules.js": "./ice/molecules.js?v=4735d391",
           "./ice/state.js": "./ice/state.js?v=f5536fb2",
           "./ice/steel.js": "./ice/steel.js?v=fcb40996",
           "./ice/terms.js": "./ice/terms.js?v=3b69df63",
-          "./ice/texts.js": "./ice/texts.js?v=cbe20fdb",
-          "./ice/threads.js": "./ice/threads.js?v=c696ce92",
+          "./ice/texts.js": "./ice/texts.js?v=6800d574",
+          "./ice/threads.js": "./ice/threads.js?v=a76526a6",
           "./ice/tray-job.js": "./ice/tray-job.js?v=0366eab5",
-          "./ice/tray-view.js": "./ice/tray-view.js?v=50090031",
+          "./ice/tray-view.js": "./ice/tray-view.js?v=44334fc7",
           "./ice/tray-worker.js": "./ice/tray-worker.js?v=5e663c66",
           "./ice/tray.js": "./ice/tray.js?v=e356650e",
           "./ice/wall.js": "./ice/wall.js?v=b84d7b21",
@@ -90,7 +90,9 @@
           </div>
           <div class="choiceRow"><span><span id="speedLbl"></span><button type="button" class="info" data-info="time" aria-label="解説"></button></span><div id="speed" class="choices"></div></div>
           <div id="seekRow"><label for="seek" data-t="seekLbl"></label><input id="seek" type="range" min="0" max="1" step="any" value="0" /></div>
-          <div class="choiceRow"><span><span data-t="steelLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></span><div id="temps" class="choices"></div></div>
+          <div class="choiceRow"><span><span id="steelLbl" data-t="steelLbl"></span><button type="button" class="info" data-info="heat" aria-label="解説"></button></span><div id="temps" class="choices"></div>
+            <div id="steelRow"><input id="steel" type="range" step="0.5" aria-labelledby="steelLbl" /><output id="steelVal" for="steel"></output></div>
+          </div>
           <div id="markRow" class="choiceRow"><span data-t="markLbl"></span><div id="mark" class="choices"></div></div>
           <div id="controls">
             <label id="sizeCtl"><span data-t="sizeLbl"></span><select id="size"></select></label>
@@ -119,6 +121,6 @@
       <div id="infoBody"></div>
     </dialog>
 
-    <script type="module" src="ice/main.js?v=13fa8082"></script>
+    <script type="module" src="ice/main.js?v=28e57c44"></script>
   </body>
 </html>

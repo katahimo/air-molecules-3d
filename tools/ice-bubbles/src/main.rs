@@ -480,6 +480,7 @@ fn main() {
         // area (width times length) of the bubbles and their width by the share of the water that was still liquid
         let at = [1., 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05, -1.];
         let mut sum = [(0f32, 0f32, 0f32); 10];
+        let mut long = [(0f32, 0f32); 10];
         let bin = |l: f32| at[1..].iter().position(|&x| l >= x).unwrap();
         for i in 0..nc {
             if d[6 + i] > 0. {
@@ -488,23 +489,31 @@ fn main() {
         }
         for b in &all {
             let m = 2. * b.k.iter().fold(0f32, |m, k| m.max(k.1));
+            let thread = b.k.last().unwrap().0 > 3. * 2. * m;
             for w in b.k.windows(2) {
                 let p = b.p + b.u * (0.5 * (w[0].0 + w[1].0));
                 let g = |x: f32, s: f32, n: usize| ((x / s * n as f32).max(0.) as usize).min(n - 1);
                 let ar = (w[1].0 - w[0].0) * (w[0].1 + w[1].1);
-                let q = &mut sum
-                    [bin(d[6 + nc + g(p.x, l, gx) + gx * (g(p.z, l, gx) + gx * g(p.y, f_, gy))])];
+                let n = bin(d[6 + nc + g(p.x, l, gx) + gx * (g(p.z, l, gx) + gx * g(p.y, f_, gy))]);
+                if thread {
+                    long[n].0 += ar;
+                    long[n].1 += ar * m
+                }
+                let q = &mut sum[n];
                 q.1 += ar;
                 q.2 += ar * m
             }
         }
         for (i, q) in sum.iter().enumerate() {
             println!(
-                "liquid share {:.2}-{:.2}: {:.3} mm2/mm3, width {:.3} mm",
+                "liquid share {:.2}-{:.2}: {:.3} mm2/mm3, width {:.3} mm, in threads {:.3}, their width {:.3}, eggs width {:.3}",
                 at[i],
                 at[i + 1].max(0.),
                 q.1 / q.0,
-                q.2 / q.1.max(1e-9)
+                q.2 / q.1.max(1e-9),
+                long[i].0 / q.0,
+                long[i].1 / long[i].0.max(1e-9),
+                (q.2 - long[i].1) / (q.1 - long[i].0).max(1e-9)
             )
         }
         if a.len() < 4 {

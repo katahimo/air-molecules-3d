@@ -62,11 +62,24 @@
   margin-top: 12px;
   font-size: 15px;
 }
-#seek {
+#seek,
+#steel {
   flex: 1;
+  min-width: 0;
   height: 26px;
   margin: 0;
   accent-color: #2b62c9;
+}
+#steelRow {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 10px;
+}
+#steelVal {
+  min-width: 4.6em;
+  font-size: 15px;
+  text-align: right;
 }
 /* the pictures can be bright behind the readouts */
 .hud {

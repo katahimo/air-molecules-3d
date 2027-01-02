@@ -55,17 +55,31 @@ test('far from the steel the wall starts with ice and grows at the speed of thic
 });
 
 test('ice is clear at the steel and cloudy in the middle, and colder steel gives more and finer bubbles', () => {
-  const steels = [-18, -10, -5, -2];
+  const steels = Array.from({ length: 49 }, (_, i) => -25 + i / 2); // every stop of the slider
+  const area = (steelC, left) => areaAt(bubblesAt(steelC).eggs, left) + areaAt(bubblesAt(steelC).threads, left);
   for (const steelC of steels) {
-    assert.equal(areaAt(steelC, 1), 0);
-    assert.ok(areaAt(steelC, 0) > 0.05);
-    for (let left = 0; left <= 1; left += 0.01) assert.ok(Number.isFinite(areaAt(steelC, left)));
+    assert.equal(area(steelC, 1), 0);
+    for (let left = 0; left <= 1; left += 0.01) assert.ok(area(steelC, left) >= 0);
   }
-  near(areaAt(-18, 0.3), 0.21, 1e-6); // half way between two entries
+  near(area(-18, 0.3), 0.21, 1e-6); // half way between two entries
   for (let i = 1; i < steels.length; i++) {
-    assert.ok(areaAt(steels[i], 0.5) < areaAt(steels[i - 1], 0.5));
-    assert.ok(bubblesAt(steels[i]).width > bubblesAt(steels[i - 1]).width);
+    assert.ok(area(steels[i], 0.5) <= area(steels[i - 1], 0.5) + 1e-9);
+    for (const width of ['egg', 'thread']) assert.ok(bubblesAt(steels[i])[width] >= bubblesAt(steels[i - 1])[width] - 1e-9);
   }
+});
+
+test('between two rows of the table the bubbles come close to a calculation for that temperature', () => {
+  // -7 and -22 °C from tools/ice-bubbles, left out of the table; where 35 %, 25 % and 15 % of the water was liquid
+  for (const [steelC, egg, calculated] of [[-7, 0.09, [0.212, 0.299, 0.459]], [-22, 0.049, [0.214, 0.236, 0.246]]]) {
+    const { egg: width, eggs, threads: long } = bubblesAt(steelC);
+    near(width, egg, 0.1);
+    [0.35, 0.25, 0.15].forEach((left, i) => near(areaAt(eggs, left) + areaAt(long, left), calculated[i], 0.1));
+  }
+});
+
+test('on steel just below 0 °C the ice stays clear', () => {
+  const { eggs, threads: long } = bubblesAt(-1);
+  assert.ok([...eggs, ...long].every((v) => v < 0.005));
 });
 
 test('long bubbles lie in the ice along its growth and cover the calculated area', () => {
@@ -80,7 +94,7 @@ test('long bubbles lie in the ice along its growth and cover the calculated area
   for (let j = 0; j < NY + 10; j++)
     for (let c = 0; c < NX * NX; c++) {
       const at = c + NX * NX * Math.min(j, NY - 1);
-      if (ice.when[at] && (j + 0.5) * cell < FILL + ice.height[c]) wanted += areaAt(-5, ice.left[at]) * cell ** 3;
+      if (ice.when[at] && (j + 0.5) * cell < FILL + ice.height[c]) wanted += areaAt(bubblesAt(-5).threads, ice.left[at]) * cell ** 3;
     }
   let drawn = 0;
   let turned = 0;
