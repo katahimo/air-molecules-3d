@@ -199,7 +199,7 @@ const TEXTS = {
     },
     ironNote: Object.fromEntries(['iron', 'magnet', 'border', 'near', 'away'].map((k) => [k, k === 'border' ? `本物の さかいめでは、もっと たくさんの ${GENSHI}が ならんで、ゆっくり 回って いるよ。` : `${JIKU}の 形は、本物を もとに した 絵。本物は、${TETSU}に よって 形も 大きさも ちがうよ。`])),
     looksLbl: `${DENSHI}の 見せ方`,
-    looks: { rings: 'わ（数を 見る）', clouds: '雲（本当の 広がり）', seats: 'せきの 形' },
+    looks: { rings: 'わ（数を 見る）', clouds: '雲（本当の 広がり）', seats: '雲の 形' },
     lookCount: {
       clouds: `<span class="key lone"></span>相手の いない 4こ<br /><span class="key pair"></span>組に なった 22こ`,
       seats: `<span class="key lone"></span>相手の いない 4こ<br /><span class="key pair"></span>組に なった 10こ`,
@@ -248,9 +248,9 @@ const TEXTS = {
         `うすい 雲は、組に なって 力を 消し合う ${DENSHI}。`,
       ]),
       seats: li([
-        `${DENSHI}には「せき」が ある。丸い 形、8の字の 形、四つ葉の 形など いろいろ。${infoIcon('orbital')}`,
-        '1つの せきには、反対向きの 2こまで すわれる。',
-        `いちばん 下の だんは、せきが 5つで ${DENSHI}が 6こ。4こは 1人で すわって、みんな 同じ 向き。だから ${JISHAKU}に なる！`,
+        `${DENSHI}の 雲には、いろいろな 形が ある。丸い 形、8の字の 形、四つ葉の 形など。${infoIcon('orbital')}`,
+        '1つの 雲には、反対向きの 2こまで 入れる。',
+        `いちばん 下の だんは、雲が 5つで ${DENSHI}が 6こ。4こは 1こずつ べつの 雲に 入って、みんな 同じ 向き。だから ${JISHAKU}に なる！`,
       ]),
       electron: li([
         `${DENSHI}は、1こだけでも ${JISHAKU}。この せいしつを「スピン」と いうよ。${infoIcon('spin')}`,
